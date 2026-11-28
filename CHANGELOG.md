@@ -140,6 +140,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
   longer used as the counterparty of money coming in. `AUDIT_CACHE_VERSION` 6 → 7 (cached audits are
   discarded and re-parsed; the crops already attached to the movements still need a force per row)
   (add-on 1.5.0).
+- Bank-statement parsing: on the Intesa estratto conto the dated row with the amount is printed **first**
+  and `MITT.`/`COD.DISP.`/causale/**`BENEF.`** follow under it. The first `MITT.` no longer opens the next
+  movement, so importo, descrizione, controparte and crop all belong to the same operation (2.250,00 no
+  longer carries the wording of the 100,00 transfer). The layout is declared by the model
+  (`description_after_date`, Intesa model 1.1.6); models that print the description above the row are
+  unchanged. `AUDIT_CACHE_VERSION` 7 → 8, and a pending verification must be re-analysed to get the new
+  crops (add-on 1.5.1).
 - Add-on packages: `socly_addons_publish_path()` now hands the package **and its folders** to the
   web-server group (`chgrp` + `0775`, group resolved from `SOCLY_WEB_GROUP` or
   `www-data/apache/nginx/httpd`), like `tools/addons build`. Publishing as the CLI/site user used to
