@@ -132,6 +132,14 @@ every 100 patches bump the series, and each bump is published to this rep come o
 - Bank-statement verify page: “Applica le modifiche ai **0** movimenti” starts **disabled** (it only
   disabled itself after the first tick) and the “dedotto”/“appreso” badges stay visible on values that
   **match** too, so where Tipologia/Voce comes from is checkable (add-on 1.4.100).
+- Bank-statement parsing (**P0**): two operations printed one under the other in the same account cell
+  are now **two movements**. Every `MITT.`/`MITTENTE`/`ORDINANTE` opens a block, each block keeps its own
+  highlights (one crop, no merged geometry), and a block with its amount but without its dated row is
+  declared **“da verificare”** instead of being swallowed by the next one. The counterparty now follows
+  the direction: sender for income, beneficiary for expenses — `BENEF.` (the association itself) is no
+  longer used as the counterparty of money coming in. `AUDIT_CACHE_VERSION` 6 → 7 (cached audits are
+  discarded and re-parsed; the crops already attached to the movements still need a force per row)
+  (add-on 1.5.0).
 - Add-on packages: `socly_addons_publish_path()` now hands the package **and its folders** to the
   web-server group (`chgrp` + `0775`, group resolved from `SOCLY_WEB_GROUP` or
   `www-data/apache/nginx/httpd`), like `tools/addons build`. Publishing as the CLI/site user used to
