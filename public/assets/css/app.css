@@ -3875,7 +3875,8 @@ td .muted { font-size: 0.88rem; margin-top: 0.15rem; }
 }
 .alert-success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
 .alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
-.alert-warn {
+.alert-warn,
+.alert-warning {
   background: #fff8e8;
   color: #7a5a00;
   border: 1px solid #f0d48a;
