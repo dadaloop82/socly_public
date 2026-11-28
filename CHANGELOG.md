@@ -125,6 +125,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
   amber left accent) while staying on **one line**: months as badges, description ellipsized (full
   text on hover), no wrapping into three paragraphs. The other audit alerts use the same class
   (add-on 1.4.98).
+- Bank-statement “Aggiungi a Prima cassa”: a row whose movement already exists is **linked**, never
+  refused with “collegalo invece di crearne un altro”. The card offers “Collega il movimento #N”
+  instead of the create form; if the add runs anyway, the service links that movement, completes only
+  its **empty** fields from the statement and discards a copy it had just created (add-on 1.4.99).
 - Add-on packages: `socly_addons_publish_path()` now hands the package **and its folders** to the
   web-server group (`chgrp` + `0775`, group resolved from `SOCLY_WEB_GROUP` or
   `www-data/apache/nginx/httpd`), like `tools/addons build`. Publishing as the CLI/site user used to
