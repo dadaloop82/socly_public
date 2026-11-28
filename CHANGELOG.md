@@ -129,6 +129,9 @@ every 100 patches bump the series, and each bump is published to this rep come o
   refused with “collegalo invece di crearne un altro”. The card offers “Collega il movimento #N”
   instead of the create form; if the add runs anyway, the service links that movement, completes only
   its **empty** fields from the statement and discards a copy it had just created (add-on 1.4.99).
+- Bank-statement verify page: “Applica le modifiche ai **0** movimenti” starts **disabled** (it only
+  disabled itself after the first tick) and the “dedotto”/“appreso” badges stay visible on values that
+  **match** too, so where Tipologia/Voce comes from is checkable (add-on 1.4.100).
 - Add-on packages: `socly_addons_publish_path()` now hands the package **and its folders** to the
   web-server group (`chgrp` + `0775`, group resolved from `SOCLY_WEB_GROUP` or
   `www-data/apache/nginx/httpd`), like `tools/addons build`. Publishing as the CLI/site user used to
