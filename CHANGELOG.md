@@ -114,6 +114,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- Bank-statement audit: the “pages with no rows” notice only reports a **real gap** — a page with
+  text and zero rows **between** the first and the last page that produced rows. Cover pages,
+  summary/signature pages at the end and blank separators are not a reading problem and are no longer
+  reported (the full list stays in `stats.pages_zero_rows` for diagnostics). Text: “Pagine con testo
+  ma senza righe” (add-on 1.4.97).
 - Add-on packages: `socly_addons_publish_path()` now hands the package **and its folders** to the
   web-server group (`chgrp` + `0775`, group resolved from `SOCLY_WEB_GROUP` or
   `www-data/apache/nginx/httpd`), like `tools/addons build`. Publishing as the CLI/site user used to
