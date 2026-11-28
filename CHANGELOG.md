@@ -121,9 +121,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
   ma senza righe” (add-on 1.4.97).
 - Bank-statement “Mesi senza operazioni”: it is now a real warning bar (`.alert-warn`, the class the
   design system actually styles — `.alert-warning` was a no-op, so the notice looked like plain
-  text; core CSS now accepts it as an alias) and it stays on **one line**: months as badges,
-  description ellipsized (full text on hover), no wrapping into three paragraphs. The other audit
-  alerts use the same class (add-on 1.4.98).
+  text; core CSS now accepts it as an alias) and it stands out as a warning (exclamation marker,
+  amber left accent) while staying on **one line**: months as badges, description ellipsized (full
+  text on hover), no wrapping into three paragraphs. The other audit alerts use the same class
+  (add-on 1.4.98).
 - Add-on packages: `socly_addons_publish_path()` now hands the package **and its folders** to the
   web-server group (`chgrp` + `0775`, group resolved from `SOCLY_WEB_GROUP` or
   `www-data/apache/nginx/httpd`), like `tools/addons build`. Publishing as the CLI/site user used to
