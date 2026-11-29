@@ -165,6 +165,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
 - Bank-statement verify screen: the excerpt image URL carries the add-on version and the response is
   cached for one minute instead of ten, so an update that re-cuts the excerpts is visible on the next
   reload instead of showing the picture of the previous release (add-on 1.5.7).
+- Bank-statement excerpts: the audit crop phase, the verify screen and “Ripara ritagli” now resolve the
+  same neighbour list — the row still carries the statement token only for two of them, so the token is
+  accepted from the caller too. All three produce the same band (0.82646…0.88002 for the 0,50 € fee of
+  the November 2025 statement, instead of running into the 386,00 € transfer under it), which matters now
+  that the archived excerpts are regenerated from scratch (add-on 1.5.8).
 - Bank-statement audit: the “pages with no rows” notice only reports a **real gap** — a page with
   text and zero rows **between** the first and the last page that produced rows. Cover pages,
   summary/signature pages at the end and blank separators are not a reading problem and are no longer
