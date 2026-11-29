@@ -323,7 +323,13 @@ really cannot be read the card offers **Copia log completo** / **Scarica log com
 attempt (crop box, OCR words, result) is appended to the same diagnostic log, so the operator can
 send it over instead of retyping the value. In the check-only screen the suggested fields keep the
 *inferred* badge, and a row missing from the cash book can be added straight away with **Aggiungi a
-Prima cassa** (bank account, confirmation, audit log).
+Prima cassa** (bank account, confirmation, audit log). The movement card itself is edited inside the
+same `<dialog>` (same-origin iframe, `?embed=1`), and the “close without saving?” question is decided
+by the form content: the values of `#treasury-form` are snapshotted when the card loads and compared
+on close **only after an operator input/change event**. Opening and closing, moving the focus, a
+pre-filled add card left untouched, autofill/normalised fields or an edit reverted by hand therefore
+never raise the question; a rejected save (`retry=1`) and real edits do, and a saved card
+(`socly:treasury-embed-saved` / `saved=1`) closes silently.
 
 Reconciliation is checked explicitly: when the declared totals and the sum of the detected rows
 differ, the review shows a red alert with the per-direction difference and the import asks for an
@@ -367,10 +373,19 @@ be read reliably (a PDF that cannot be re-read, a reading warning, or at most fi
 while some rows stay unread): differences, missing rows and cash-book-only movements are the audit's
 own output and must never abort the remaining PDFs. The progress overlay
 offers **Interrompi** while the run is active and, after a stop, shows the statement and the anomaly
-with **Copia log**, **Scarica log .txt** and **Apri report**. The audit report keeps the same banner
+with **Copia log**, **Scarica log .txt** and **Apri report**. The overlay never looks frozen between
+two slow PDFs: it names the phase (“Fase 1 di 2 · confronto con la Prima cassa” / “Fase 2 di 2 ·
+ritagli mancanti”), the statement the *next* tick is about to read (task labels are stored when the
+job starts, before the OCR), the total elapsed time and the time spent on the current step (a local
+1 s clock, no extra polling), the running counters (abbinati / differenze / mancanti / solo in Prima
+cassa) and the last three statements with their own row and match counts. When another tab holds the
+tick lock the clock says so instead of appearing stuck. The audit report keeps the same banner
 (so the reason and the partial results survive a reload) and links the verify cards; a stopped audit
 is never offered as “reuse recent results”. A per-job tick lock prevents a second tab from advancing
-the same job twice. Step 2
+the same job twice. The “Possibili doppi in Prima cassa” panel is only rendered when at least one
+pair is listed on the audit report (and the verify page): with zero visible pairs neither the title,
+the badge nor the empty table appear, and the pairs whose copies are already decided (accepted /
+ignored / paired with the statement) are just a counter inside the panel when it is shown. Step 2
 shows a live progress overlay (elapsed time and steps), marks every 0,00 row in red until a valid
 amount is typed, pulses the unreadable-amount alert and offers **Mostra log OCR**
 (`/treasury/bank-statements/ocr-log`, also copyable and downloadable) with the native text, the words

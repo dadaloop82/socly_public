@@ -147,6 +147,20 @@ every 100 patches bump the series, and each bump is published to this rep come o
   (`description_after_date`, Intesa model 1.1.6); models that print the description above the row are
   unchanged. `AUDIT_CACHE_VERSION` 7 → 8, and a pending verification must be re-analysed to get the new
   crops (add-on 1.5.1).
+- Bank-statement full audit (“Controlla tutti gli estratti”): the progress card no longer looks frozen
+  between two slow PDFs. It names the phase (statement comparison / missing excerpts), the statement the
+  **next** tick is about to read (labels are stored when the job starts, before the OCR), a local 1 s clock
+  (total elapsed + time spent on the current statement or excerpt), the live counters (matched,
+  differences, missing, cash-book-only) and the last three checked statements with their own row and match
+  counts. After “Interrompi” the partial counters stay visible above the log/report buttons (add-on 1.5.2).
+- Bank-statement audit and verify pages: the “Possibili doppi in Prima cassa” panel is only rendered when at
+  least one pair is listed, so a report without duplicates no longer shows a title, a “0” badge and an
+  empty table; the already-decided pairs remain a counter inside the panel when it is shown (add-on 1.5.2).
+- Bank-statement movement dialog (“Apri #id” and “Aggiungi a Prima cassa”): “Chiudere senza salvare?” is
+  asked only when the embedded card really holds unsaved values — the form is snapshotted when it loads and
+  compared after a real input/change/click, so opening and closing, moving the focus, a pre-filled add card
+  left untouched or an edit reverted by hand no longer raise the question. A rejected save still asks; a
+  saved card closes silently (add-on 1.5.2).
 - Add-on packages: `socly_addons_publish_path()` now hands the package **and its folders** to the
   web-server group (`chgrp` + `0775`, group resolved from `SOCLY_WEB_GROUP` or
   `www-data/apache/nginx/httpd`), like `tools/addons build`. Publishing as the CLI/site user used to
