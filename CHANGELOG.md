@@ -162,6 +162,9 @@ every 100 patches bump the series, and each bump is published to this rep come o
   row itself is found by the id after the first “-” (`a157-m22` → `m22`) — the audit rewrites `index`
   with its own counter, and excluding by that index removed the first movement of the statement instead
   of the current one (add-on 1.5.6).
+- Bank-statement verify screen: the excerpt image URL carries the add-on version and the response is
+  cached for one minute instead of ten, so an update that re-cuts the excerpts is visible on the next
+  reload instead of showing the picture of the previous release (add-on 1.5.7).
 - Bank-statement audit: the “pages with no rows” notice only reports a **real gap** — a page with
   text and zero rows **between** the first and the last page that produced rows. Cover pages,
   summary/signature pages at the end and blank separators are not a reading problem and are no longer
