@@ -114,6 +114,22 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- Bank-statement import: a real movement with the merchant code on the amount line (PayPal/POS, e.g.
+  `26.10.2026 Paypal *vimeo 4029357733 SI € -1.010,16`) is no longer discarded as a balance remnant —
+  the leftover-code noise rules made the movement disappear from the statement, so the ledger row was
+  reported as “non in estratto conto”. A dated row with an amount and any text is always a movement.
+- Bank-statement import: a row whose **amount cannot be read** no longer accuses the ledger. The row
+  cannot be compared, but it proves the day carries a movement: the audit index counts it and uses it
+  as a slot when no amount matches, instead of reporting a real movement as missing (add-on 1.5.3).
+- Bank-statement import: the OCR date of a full-page pass is applied only to rows that already carry a
+  native date or an amount. A match on the description line printed above the row used to invent a
+  second, amount-less movement that stole the description and the excerpt of the real one (1.5.3).
+- Bank-statement excerpts: **one crop, one movement**. The band is measured on the movement's dated
+  line and split at the midpoint with the neighbouring rows *before* the breathing room is added, so a
+  two-line description no longer leaks the movement above/below into the excerpt (and no crop is
+  squeezed to a sliver). The neighbour list is the whole statement, including the rows already
+  cropped. Verified on a real 520-movement statement: 520 crops, 520 distinct files, 0 overlaps
+  (add-on 1.5.3).
 - Bank-statement audit: the “pages with no rows” notice only reports a **real gap** — a page with
   text and zero rows **between** the first and the last page that produced rows. Cover pages,
   summary/signature pages at the end and blank separators are not a reading problem and are no longer
