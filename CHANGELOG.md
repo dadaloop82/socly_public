@@ -130,6 +130,20 @@ every 100 patches bump the series, and each bump is published to this rep come o
   squeezed to a sliver). The neighbour list is the whole statement, including the rows already
   cropped. Verified on a real 520-movement statement: 520 crops, 520 distinct files, 0 overlaps
   (add-on 1.5.3).
+- Bank-statement excerpts: a crop **never cuts a printed line in half**. The band comes from the text
+  runs of the PDF, while the glyphs of a centred description cell sit partly outside it, so the excerpt
+  opened/closed with half-height letters. The rendered page is now scanned row by row and the band is
+  **widened to the next blank scanline** (never narrowed, so the movement's own lines always stay
+  inside); when two movements are separated by a blank gap the split is placed **in the gap** instead
+  of at the anchored midpoint, which used to land inside the last description line of the row above.
+  A movement split by a page break (description at the bottom of page N, dated line on page N+1) is now
+  cropped from the page of its **dated line**: before, its excerpt showed the tail of the movement
+  above. The wrong page was born **at parse time** too: a wrapped CATEGORIA fragment (“commissioni”
+  under “Imposte, bolli e”) passed the operation-start test and opened the pending block on the page
+  above — only **OPERAZIONE**-column text starts a movement now, and `amount_region` is anchored to the
+  line that carries the amount instead of the first line of the block.
+  Verified on a real 520-movement statement: 520 crops, **0 borders on ink**, 0 sliced lines,
+  0 anchored lines lost, each excerpt holding exactly one date and its own amount (add-on 1.5.4).
 - Bank-statement audit: the “pages with no rows” notice only reports a **real gap** — a page with
   text and zero rows **between** the first and the last page that produced rows. Cover pages,
   summary/signature pages at the end and blank separators are not a reading problem and are no longer
