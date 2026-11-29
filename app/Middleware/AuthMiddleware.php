@@ -27,8 +27,8 @@ namespace Socly\Middleware;
 
 use Socly\Core\Http\Request;
 use Socly\Services\AuthService;
+use Socly\Services\MaintenanceService;
 use Socly\Services\PlatformMasterService;
-use Socly\Services\RecurringService;
 
 final class AuthMiddleware
 {
@@ -69,7 +69,7 @@ final class AuthMiddleware
         // after a rename (the header reads the session copy, not the DB).
         $this->auth->syncMasterIdentity();
         $this->refreshPermissionsIfStale();
-        $this->runRecurringGenerator($request);
+        $this->runScheduledJobs($request);
         // After auth, force setup wizard for admins with missing config.
         app('mw.setup')->handle($request);
         return true;
@@ -94,23 +94,21 @@ final class AuthMiddleware
     }
 
     /**
-     * Recurring journal entries must appear on their own: a throttled check on ordinary
-     * authenticated requests generates the entries that are due, without waiting for
-     * somebody to open the cash book. The marker file keeps the cost to a stat().
+     * Periodic operations must happen on their own: a throttled check on ordinary authenticated
+     * requests runs the jobs that are due (recurring cash-book entries, counterparties→members, …).
+     * The registry and the per-job state live in MaintenanceService; the marker file keeps the cost
+     * of an ordinary page to a stat().
      */
-    private function runRecurringGenerator(Request $request): void
+    private function runScheduledJobs(Request $request): void
     {
         try {
-            if (!RecurringService::runIsDue(3600)) {
-                return;
-            }
-            if (!function_exists('component_enabled') || !component_enabled('treasury')) {
+            if (!MaintenanceService::checkIsDue(MaintenanceService::CHECK_SECONDS)) {
                 return;
             }
             $userId = (int) (auth_user()['id'] ?? 0);
-            app(RecurringService::class)->runDueThrottled(3600, $request->ip(), $userId > 0 ? $userId : null);
+            app(MaintenanceService::class)->runDueThrottled($request->ip(), $userId > 0 ? $userId : null);
         } catch (\Throwable) {
-            // A broken rule must never block the page that is being served.
+            // A broken job must never block the page that is being served.
         }
     }
 

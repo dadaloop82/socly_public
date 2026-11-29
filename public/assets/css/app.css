@@ -1496,6 +1496,24 @@ body.app-embed .page-header {
   gap: 1.1rem;
 }
 .config-accordion-body > form > * { margin-block: 0; }
+/* Settings → Operazioni periodiche (“cron”): one row per job, actions inline. */
+.maintenance-table { width: 100%; border-collapse: collapse; }
+.maintenance-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted, #667085);
+  font-weight: 600;
+  padding: 0.3rem 0.45rem;
+  text-align: left;
+}
+.maintenance-table td {
+  padding: 0.55rem 0.45rem;
+  vertical-align: top;
+  border-top: 1px solid color-mix(in srgb, var(--line, #e5e7eb) 70%, transparent);
+}
+.maintenance-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.maintenance-actions form { display: contents; }
 /* Legacy bottom margins would add to the flex gap: neutralise them here so the
    rhythm is exactly `gap` (and hints can sit right under their control). */
 .config-accordion-body .sf-field,

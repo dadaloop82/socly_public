@@ -58,7 +58,6 @@ final class TreasuryController extends BaseController
     public function index(Request $request): void
     {
         require_component('treasury');
-        $this->runRecurringDue($request);
         $query = trim((string) $request->input('q', ''));
         if (mb_strlen($query) > 120) {
             $query = mb_substr($query, 0, 120);
@@ -189,20 +188,6 @@ final class TreasuryController extends BaseController
             'recurring_rules' => $this->recurring->all(),
             'similar_probe' => $similarProbe,
         ]);
-    }
-
-    /**
-     * Generates entries for expired recurring operations (at most every 15 minutes, so the journal
-     * entry doesn't pay a query for each load).
-     */
-    private function runRecurringDue(Request $request): void
-    {
-        try {
-            $userId = auth_user()['id'] ?? null;
-            $this->recurring->runDueThrottled(900, $request->ip(), $userId !== null ? (int) $userId : null);
-        } catch (\Throwable) {
-            // a broken rule does not have to block the first note
-        }
     }
 
     /** Sospende o riattiva un'operazione ricorrente. */
@@ -1277,6 +1262,31 @@ final class TreasuryController extends BaseController
             'count' => (string) $updated,
             'name' => mb_ucfirst($canonical),
         ]));
+        redirect('/treasury/suppliers');
+    }
+
+    /**
+     * Link the free-text counterparties that are members to their member card, so every movement
+     * shows the member instead of a generic supplier (both “First Last” and “Last First”).
+     */
+    public function linkSupplierMembers(Request $request): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->flash('errors', ['treasury' => __('errors.403')]);
+            redirect('/treasury/suppliers');
+        }
+        $result = $this->treasury->linkCounterpartiesToMembers($request->ip());
+        $movements = (int) ($result['movements'] ?? 0);
+        if ($movements < 1) {
+            $this->flash('success', __('treasury.suppliers_link_members_none'));
+        } else {
+            $this->flash('success', __('treasury.suppliers_link_members_done', [
+                'movements' => (string) $movements,
+                'members' => (string) (int) ($result['members'] ?? 0),
+            ]));
+        }
         redirect('/treasury/suppliers');
     }
 

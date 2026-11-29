@@ -200,6 +200,8 @@ $router->get('/treasury', [TreasuryController::class, 'index'], 'treasury.view',
 $router->get('/treasury/create', [TreasuryController::class, 'create'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/suppliers', [TreasuryController::class, 'suppliers'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->post('/treasury/suppliers/merge', [TreasuryController::class, 'mergeSuppliers'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+// Link the counterparties that are members to their profile (name in any order).
+$router->post('/treasury/suppliers/link-members', [TreasuryController::class, 'linkSupplierMembers'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 // Movements of one counterparty in the “Gestione controparti” dialog (bare layout, read-only).
 $router->get('/treasury/supplier-movements', [TreasuryController::class, 'supplierMovements'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/loans', [TreasuryController::class, 'loans'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
@@ -336,6 +338,9 @@ $router->post('/settings/fields', [SettingsController::class, 'saveFields'], 'se
 $router->post('/settings/fields/autosave', [SettingsController::class, 'autosaveFields'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/enrollment', [SettingsController::class, 'saveEnrollment'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/platform', [SettingsController::class, 'savePlatform'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+// Periodic operations (“cron” in Settings): enable/disable one job and run it now.
+$router->post('/settings/maintenance/{job}/toggle', [SettingsController::class, 'toggleMaintenanceJob'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/settings/maintenance/{job}/run', [SettingsController::class, 'runMaintenanceJob'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/mail', [SettingsController::class, 'saveMail'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/email-templates', [SettingsController::class, 'saveEmailTemplate'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/workflow', [SettingsController::class, 'saveWorkflow'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);

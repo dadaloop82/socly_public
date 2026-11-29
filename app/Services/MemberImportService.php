@@ -1678,6 +1678,17 @@ final class MemberImportService
             'skipped' => $report['skipped'],
             'failed' => $report['failed'],
         ], $ip);
+        // Counterparties already in the cash book that now match an imported member switch from the
+        // generic supplier to the member card (same rule as the single member save).
+        if (($report['created'] + $report['updated']) > 0) {
+            try {
+                if (component_enabled('treasury')) {
+                    $this->treasury->linkCounterpartiesToMembers($ip);
+                }
+            } catch (\Throwable) {
+                // Best effort: the import is already committed.
+            }
+        }
 
         return ['ok' => true, 'report' => $report];
     }

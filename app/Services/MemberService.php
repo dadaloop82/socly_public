@@ -2276,6 +2276,7 @@ final class MemberService
 
         $member = $this->find($id);
         $this->audit->log('member.created', 'member', (string) $id, null, $member, $ip);
+        $this->linkCounterparties($id, $ip);
         $this->plugins->fire('member.created', $member);
         return ['ok' => true, 'id' => $id];
     }
@@ -2389,8 +2390,26 @@ final class MemberService
         $this->saveFieldValues($id, $fieldData);
         $after = $this->find($id);
         $this->audit->log('member.updated', 'member', (string) $id, $before, $after, $ip);
+        $this->linkCounterparties($id, $ip);
         $this->plugins->fire('member.updated', $before, $after);
         return ['ok' => true];
+    }
+
+    /**
+     * A member whose name is already a free-text counterparty: the existing movements switch from
+     * the generic supplier to the member card at once. Best effort — a failure here must never
+     * break the member save (the periodic maintenance job retries it).
+     */
+    private function linkCounterparties(int $memberId, string $ip): void
+    {
+        try {
+            if (function_exists('component_enabled') && !component_enabled('treasury')) {
+                return;
+            }
+            $this->treasury->linkCounterpartiesForMember($memberId, $ip);
+        } catch (\Throwable) {
+            // Convenience only: the member is saved anyway.
+        }
     }
 
     public function delete(int $id, string $ip): bool

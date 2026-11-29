@@ -2835,6 +2835,160 @@ final class TreasuryService
     }
 
     /**
+     * Link the live cash-book rows whose free-text counterparty is a member to that member, so
+     * every movement shows the member card instead of a generic supplier.
+     *
+     * Both “First Last” and “Last First” are recognised, with the same normalisation as the
+     * “Socio” badge of Gestione controparti; a name shared by two members is left untouched
+     * (ambiguous: the movement would point at the wrong profile).
+     *
+     * The free text is cleared, exactly like the movement form when a member is chosen:
+     * `member_id` and `beneficiary` never coexist. The audit log keeps what was linked.
+     *
+     * @return array{movements:int,members:int,ambiguous:int}
+     */
+    public function linkCounterpartiesToMembers(string $ip = 'system'): array
+    {
+        $rows = $this->db->fetchAll(
+            "SELECT m.id, m.beneficiary
+             FROM treasury_movements m
+             WHERE (m.member_id IS NULL OR m.member_id = 0)
+               AND m.superseded_at IS NULL
+               AND m.beneficiary IS NOT NULL AND TRIM(m.beneficiary) <> ''"
+        );
+        $result = ['movements' => 0, 'members' => 0, 'ambiguous' => 0];
+        if ($rows === []) {
+            return $result;
+        }
+        // Distinct spellings are the only thing the member lookup needs.
+        $names = [];
+        foreach ($rows as $row) {
+            $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($row['beneficiary'] ?? '')));
+            if ($name !== '') {
+                $names[$name] = true;
+            }
+        }
+        $index = $this->memberNameIndex(array_keys($names));
+        if ($index === []) {
+            return $result;
+        }
+        $byMember = [];
+        $ambiguous = [];
+        $linkedNames = [];
+        foreach ($rows as $row) {
+            $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($row['beneficiary'] ?? '')));
+            $key = $this->normalizePartyName($name);
+            if ($key === '' || !array_key_exists($key, $index)) {
+                continue;
+            }
+            $memberId = (int) $index[$key];
+            if ($memberId < 1) {
+                $ambiguous[$name] = true;
+                continue;
+            }
+            $byMember[$memberId][] = (int) ($row['id'] ?? 0);
+            $linkedNames[$name] = true;
+        }
+        $result['ambiguous'] = count($ambiguous);
+        foreach ($byMember as $memberId => $ids) {
+            $ids = array_values(array_filter($ids, static fn (int $id): bool => $id > 0));
+            foreach (array_chunk($ids, 500) as $chunk) {
+                $placeholders = implode(', ', array_fill(0, count($chunk), '?'));
+                $this->db->query(
+                    "UPDATE treasury_movements
+                        SET member_id = ?, beneficiary = NULL
+                      WHERE id IN ({$placeholders})",
+                    array_merge([(int) $memberId], $chunk)
+                );
+                $result['movements'] += count($chunk);
+            }
+            if ($ids !== []) {
+                $result['members']++;
+            }
+        }
+        if ($result['movements'] > 0) {
+            $this->audit->log('treasury.counterparties_linked', 'treasury', null, null, [
+                'movements' => $result['movements'],
+                'members' => $result['members'],
+                'ambiguous' => $result['ambiguous'],
+                'names' => array_slice(array_keys($linkedNames), 0, 50),
+            ], $ip);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Same as linkCounterpartiesToMembers() for one member only: used right after a member is
+     * created (or renamed), so the movements already in the cash book switch to the profile at
+     * once instead of waiting for the periodic job.
+     *
+     * @return int linked movements
+     */
+    public function linkCounterpartiesForMember(int $memberId, string $ip = 'system'): int
+    {
+        if ($memberId < 1) {
+            return 0;
+        }
+        $rows = $this->db->fetchAll(
+            "SELECT d.`key`, v.value
+             FROM member_field_values v
+             INNER JOIN member_field_definitions d ON d.id = v.field_definition_id
+             WHERE v.member_id = :id AND d.`key` IN ('first_name', 'last_name')",
+            ['id' => $memberId]
+        );
+        $first = '';
+        $last = '';
+        foreach ($rows as $row) {
+            if ((string) ($row['key'] ?? '') === 'first_name') {
+                $first = trim((string) ($row['value'] ?? ''));
+            } else {
+                $last = trim((string) ($row['value'] ?? ''));
+            }
+        }
+        if ($first === '' || $last === '') {
+            return 0;
+        }
+        $labels = [];
+        foreach ([$first . ' ' . $last, $last . ' ' . $first] as $label) {
+            $key = $this->normalizePartyName($label);
+            if ($key !== '') {
+                $labels[$key] = $label;
+            }
+        }
+        if ($labels === []) {
+            return 0;
+        }
+        // Stored counterparties are already space-collapsed and case is compared ignoring it, so
+        // LOWER(TRIM(beneficiary)) matches the same normalisation used by memberNameIndex().
+        $keys = array_keys($labels);
+        $placeholders = implode(', ', array_fill(0, count($keys), '?'));
+        try {
+            $stmt = $this->db->query(
+                "UPDATE treasury_movements
+                    SET member_id = ?, beneficiary = NULL
+                  WHERE (member_id IS NULL OR member_id = 0)
+                    AND superseded_at IS NULL
+                    AND beneficiary IS NOT NULL AND TRIM(beneficiary) <> ''
+                    AND LOWER(TRIM(beneficiary)) IN ({$placeholders})",
+                array_merge([$memberId], $keys)
+            );
+            $updated = (int) $stmt->rowCount();
+        } catch (\Throwable) {
+            return 0;
+        }
+        if ($updated > 0) {
+            $this->audit->log('treasury.counterparties_linked', 'treasury', (string) $memberId, null, [
+                'movements' => $updated,
+                'member_id' => $memberId,
+                'names' => array_values($labels),
+            ], $ip);
+        }
+
+        return $updated;
+    }
+
+    /**
      * @param array{name:string,norm:string,tokens:list<string>} $left
      * @param array{name:string,norm:string,tokens:list<string>} $right
      */
@@ -5044,6 +5198,7 @@ final class TreasuryService
         $params['like_beneficiary'] = $like;
         $params['like_invoice_number'] = $like;
         $params['like_notes'] = $like;
+        $params['like_member'] = $like;
         $parts = [
             'm.description LIKE :like_desc',
             'm.notes LIKE :like_notes',
@@ -5053,6 +5208,13 @@ final class TreasuryService
             'm.invoice_title LIKE :like_invoice_title',
             'm.beneficiary LIKE :like_beneficiary',
             'm.invoice_number LIKE :like_invoice_number',
+            // A linked member is the counterparty: searching the person's name must keep finding
+            // the movements after the free text is replaced by the member card.
+            "EXISTS (SELECT 1 FROM member_field_values mfv
+                     INNER JOIN member_field_definitions mfd ON mfd.id = mfv.field_definition_id
+                     WHERE mfv.member_id = m.member_id
+                       AND mfd.`key` IN ('first_name', 'last_name')
+                       AND mfv.value LIKE :like_member)",
         ];
 
         $needle = mb_strtolower($query);

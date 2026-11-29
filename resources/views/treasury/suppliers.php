@@ -72,6 +72,13 @@ $reasonLabel = static function (string $reason): string {
         <p class="page-lede"><?= e(__('treasury.suppliers_lede')) ?></p>
     </div>
     <div class="actions">
+        <?php if ($canMerge): ?>
+            <form method="post" action="<?= e(url('/treasury/suppliers/link-members')) ?>"
+                  data-confirm="<?= e(__('treasury.suppliers_link_members_confirm')) ?>">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn-ghost"><?= e(__('treasury.suppliers_link_members')) ?></button>
+            </form>
+        <?php endif; ?>
         <a class="btn btn-ghost" href="<?= e(url('/treasury')) ?>"><?= e(__('treasury.suppliers_back')) ?></a>
     </div>
 </div>

@@ -40,6 +40,7 @@ use Socly\Services\DeadlineService;
 use Socly\Services\EmailTemplateService;
 use Socly\Services\InstallerService;
 use Socly\Services\MailService;
+use Socly\Services\MaintenanceService;
 use Socly\Services\MemberService;
 use Socly\Services\PlatformService;
 use Socly\Services\SettingsService;
@@ -69,7 +70,8 @@ final class SettingsController extends BaseController
         private readonly UserService $users,
         private readonly EmailTemplateService $emailTemplates,
         private readonly WorkflowService $workflow,
-        private readonly TreasuryService $treasury
+        private readonly TreasuryService $treasury,
+        private readonly MaintenanceService $maintenance
     ) {
         parent::__construct($view);
     }
@@ -161,6 +163,8 @@ final class SettingsController extends BaseController
             // “Genera ritagli mancanti” lives with the financial accounts (see the add-on summary).
             'excerpt_repair' => statement_excerpt_gap(),
             'treasuryOpeningBalances' => $this->treasury->openingBalances(),
+            // Periodic operations (“cron”): registry, last run and enable switch per job.
+            'maintenanceJobs' => $this->maintenance->jobsForUi(),
             'panelUsers' => $this->users->panelUsers(),
             'memberOptions' => $this->users->memberOptions(),
             'emailTemplates' => $this->emailTemplates->all(),
@@ -674,6 +678,39 @@ final class SettingsController extends BaseController
             'contacts' => $contacts,
         ], $request->ip());
         $this->settingsFinish($request, 'platform');
+    }
+
+    /**
+     * Periodic operations: enable/disable one job of the scheduler.
+     */
+    public function toggleMaintenanceJob(Request $request, string $job): void
+    {
+        $enabled = (string) $request->input('enabled', '0') === '1';
+        if (!$this->maintenance->setEnabled($job, $enabled, $request->ip())) {
+            $this->flash('errors', ['maintenance' => __('errors.404')]);
+        } else {
+            $this->flash('success', __('maintenance.saved'));
+        }
+        redirect('/settings#maintenance');
+    }
+
+    /**
+     * Periodic operations: run one job now, through the same registry the automatic check uses.
+     */
+    public function runMaintenanceJob(Request $request, string $job): void
+    {
+        $label = $this->maintenance->jobLabel($job);
+        $name = $label !== '' ? $label : $job;
+        $result = $this->maintenance->run($job, $request->ip(), auth_user()['id'] ?? null);
+        if (!$result['ok']) {
+            $this->flash('errors', ['maintenance' => __('maintenance.run_failed', ['job' => $name])]);
+        } else {
+            $this->flash('success', __('maintenance.run_done', [
+                'job' => $name,
+                'count' => (string) (int) $result['count'],
+            ]));
+        }
+        redirect('/settings#maintenance');
     }
 
     public function saveMail(Request $request): void

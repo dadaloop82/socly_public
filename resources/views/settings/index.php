@@ -121,6 +121,7 @@
                 'items' => [
                     'users' => ['settings.users_manage_title', 'users.lede'],
                     'platform' => ['settings.platform', 'settings.platform_lede'],
+                    'maintenance' => ['maintenance.panel_title', 'maintenance.panel_lede'],
                 ],
             ],
         ];
@@ -1101,6 +1102,71 @@
         </form>
     </div>
 </details>
+
+<?php if (can('settings.manage')): ?>
+<details class="config-accordion" id="maintenance" data-config-accordion data-settings-group="system">
+    <summary class="config-accordion-summary">
+        <span class="config-accordion-title"><?= e(__('maintenance.panel_title')) ?></span>
+        <span class="config-accordion-lede"><?= e(__('maintenance.panel_lede')) ?></span>
+    </summary>
+    <div class="config-accordion-body">
+        <p class="setup-hint muted"><?= e(__('maintenance.hint')) ?></p>
+        <div class="table-wrap embedded">
+            <table class="maintenance-table">
+                <thead>
+                <tr>
+                    <th><?= e(__('maintenance.column_job')) ?></th>
+                    <th><?= e(__('maintenance.column_frequency')) ?></th>
+                    <th><?= e(__('maintenance.column_last_run')) ?></th>
+                    <th><?= e(__('maintenance.column_next_run')) ?></th>
+                    <th><?= e(__('maintenance.column_status')) ?></th>
+                    <th><?= e(__('maintenance.column_actions')) ?></th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ((array) ($maintenanceJobs ?? []) as $job): ?>
+                    <?php
+                    $jobId = (string) ($job['id'] ?? '');
+                    $lastRun = (int) ($job['last_run'] ?? 0);
+                    $nextRun = (int) ($job['next_run'] ?? 0);
+                    $enabled = !empty($job['enabled']);
+                    ?>
+                    <tr>
+                        <td>
+                            <strong><?= e((string) ($job['label'] ?? '')) ?></strong>
+                            <div class="muted"><?= e((string) ($job['lede'] ?? '')) ?></div>
+                        </td>
+                        <td><?= e((string) ($job['frequency'] ?? '')) ?></td>
+                        <td><?= e($lastRun > 0 ? format_datetime(date('Y-m-d H:i:s', $lastRun)) : __('maintenance.never')) ?></td>
+                        <td><?= e($nextRun > 0 ? format_datetime(date('Y-m-d H:i:s', $nextRun)) : '—') ?></td>
+                        <td>
+                            <span class="badge <?= $enabled ? 'badge-ok' : 'badge-muted' ?>">
+                                <?= e($enabled ? __('maintenance.enabled') : __('maintenance.disabled')) ?>
+                            </span>
+                        </td>
+                        <td>
+                            <div class="maintenance-actions">
+                                <form method="post" action="<?= e(url('/settings/maintenance/' . rawurlencode($jobId) . '/run')) ?>"
+                                      data-confirm="<?= e(__('maintenance.run_confirm', ['job' => (string) ($job['label'] ?? '')])) ?>">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" class="btn btn-sm"><?= e(__('maintenance.run_now')) ?></button>
+                                </form>
+                                <form method="post" action="<?= e(url('/settings/maintenance/' . rawurlencode($jobId) . '/toggle')) ?>">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="enabled" value="<?= $enabled ? '0' : '1' ?>">
+                                    <button type="submit" class="btn btn-sm btn-ghost"><?= e($enabled ? __('maintenance.disable') : __('maintenance.enable')) ?></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <p class="setup-hint muted"><?= e(__('maintenance.cli_hint')) ?></p>
+    </div>
+</details>
+<?php endif; ?>
 
 <?php if (can('users.manage')): ?>
 <details class="config-accordion" id="users" data-config-accordion data-settings-group="system">

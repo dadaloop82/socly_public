@@ -113,6 +113,7 @@ use Socly\Services\SystemLogService;
 use Socly\Services\PresenceService;
 use Socly\Services\PauseGameService;
 use Socly\Services\RecurringService;
+use Socly\Services\MaintenanceService;
 use Socly\Services\VersionService;
 use Socly\Services\PluginAdminService;
 use Socly\Services\RateLimiter;
@@ -362,6 +363,14 @@ $app->bind(RecurringService::class, fn (App $a) => new RecurringService(
     $a->get(Validator::class),
     $a->get(AuditService::class)
 ));
+// Periodic operations (“cron” in Settings): one registry, run by the authenticated middleware,
+// the settings panel and bin/maintenance.php.
+$app->bind(MaintenanceService::class, fn (App $a) => new MaintenanceService(
+    $a->get(SettingsService::class),
+    $a->get(AuditService::class),
+    $a->get(RecurringService::class),
+    $a->get(TreasuryService::class)
+));
 $app->bind(SetupGate::class, fn (App $a) => new SetupGate($a->get(SetupService::class)));
 $app->bind('mw.setup', fn (App $a) => $a->get(SetupGate::class));
 $app->bind(SetupBootstrapMiddleware::class, fn (App $a) => new SetupBootstrapMiddleware($a->get(SetupService::class)));
@@ -599,7 +608,8 @@ $app->bind(SettingsController::class, fn (App $a) => new SettingsController(
     $a->get(UserService::class),
     $a->get(EmailTemplateService::class),
     $a->get(WorkflowService::class),
-    $a->get(TreasuryService::class)
+    $a->get(TreasuryService::class),
+    $a->get(MaintenanceService::class)
 ));
 $app->bind(TreasuryController::class, fn (App $a) => new TreasuryController(
     $a->get(View::class),
