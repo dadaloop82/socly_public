@@ -154,6 +154,14 @@ every 100 patches bump the series, and each bump is published to this rep come o
   handed to the widening and applied **after** it, so the cosmetic pass can never reopen the space
   already closed between two movements. Verified on the same statement (55 movements, 7 pages):
   before, 12 excerpts contained the dated line of another operation — after, 0 (add-on 1.5.5).
+- Bank-statement verify screen: the excerpt card crops against the **whole statement**, not against the
+  rows the session holds. The verify list built by the audit keeps only the movements still to check
+  (226 rows), so the card of a row had no neighbour above/below, the clamp had nothing to clamp and the
+  excerpt ran into the next operation: the 0,50 € fee of the November 2025 statement showed the 386,00 €
+  transfer under it. The parsed rows are reloaded from the run folder of the row (`audit_token`) and the
+  row itself is found by the id after the first “-” (`a157-m22` → `m22`) — the audit rewrites `index`
+  with its own counter, and excluding by that index removed the first movement of the statement instead
+  of the current one (add-on 1.5.6).
 - Bank-statement audit: the “pages with no rows” notice only reports a **real gap** — a page with
   text and zero rows **between** the first and the last page that produced rows. Cover pages,
   summary/signature pages at the end and blank separators are not a reading problem and are no longer
