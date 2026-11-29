@@ -29,6 +29,23 @@
 /** @var list<array{label:string,options:list<array{value:string,label:string}>}>|null $bulk_category_groups */
 /** @var list<array{key:string,label:string,active:bool}> $accounts */
 /** @var list<array{key:string,label:string,active:bool,income:float,expense:float,transfer_in:float,transfer_out:float,balance:float}> $account_balances */
+/**
+ * Top band of the page: today's liquidity plus the selected fiscal year.
+ *
+ * @var array{
+ *     year:int,
+ *     years:array<string,string>,
+ *     fiscal:array<string,mixed>,
+ *     budget:array<string,mixed>|null,
+ *     budget_expense_percent:float,
+ *     budget_income_percent:float,
+ *     budget_expense_status:string,
+ *     budget_income_status:string,
+ *     cash_liquidity:float,
+ *     bank_liquidity:float,
+ *     wallets_year:array<string,array<string,mixed>>
+ * } $overview
+ */
 /** @var list<array{label:string,keys:list<string>}> $payment_method_groups */
 /** @var string $default_category */
 /** @var string $search_query */
@@ -196,53 +213,171 @@ $noCounterpartyResetUrl = url('/treasury') . ($noCounterpartyResetParams !== [] 
     </div>
 </div>
 
-<section class="panel treasury-overview">
+<?php
+// ── Top band: “today” (liquidity) and “this year” (fiscal result) on two perspectives ──
+$overviewData = is_array($overview ?? null) ? $overview : [];
+$overviewYear = (int) ($overviewData['year'] ?? date('Y'));
+$overviewYearOptions = is_array($overviewData['years'] ?? null) ? $overviewData['years'] : [];
+$fiscal = is_array($overviewData['fiscal'] ?? null) ? $overviewData['fiscal'] : [];
+$fiscalIncome = (float) ($fiscal['income'] ?? 0);
+$fiscalExpense = (float) ($fiscal['expense'] ?? 0);
+$fiscalResult = (float) ($fiscal['result'] ?? 0);
+$fiscalOpening = (float) ($fiscal['opening'] ?? 0);
+$fiscalClosing = (float) ($fiscal['closing'] ?? 0);
+$restricted = is_array($fiscal['restricted'] ?? null) ? $fiscal['restricted'] : [];
+$restrictedDeposits = (float) ($restricted['deposits'] ?? 0);
+$restrictedLoans = (float) ($restricted['loans'] ?? 0);
+$restrictedTotal = (float) ($restricted['total'] ?? 0);
+$budgetSummary = is_array($overviewData['budget'] ?? null) ? $overviewData['budget'] : null;
+$budgetExpensePercent = (float) ($overviewData['budget_expense_percent'] ?? 0);
+$budgetIncomePercent = (float) ($overviewData['budget_income_percent'] ?? 0);
+$walletYearFlows = is_array($overviewData['wallets_year'] ?? null) ? $overviewData['wallets_year'] : [];
+$cashLiquidity = (float) ($overviewData['cash_liquidity'] ?? 0);
+$bankLiquidity = (float) ($overviewData['bank_liquidity'] ?? 0);
+// Same helpers of the budget comparison page: one bar per ceiling, traffic-light status.
+$percentLabel = static fn (float $value): string => number_format($value, 0, ',', '.') . '%';
+$barWidth = static fn (float $value): string => number_format(max(0.0, min(100.0, $value)), 1, '.', '');
+$freeLiquidity = (float) $ledger['balance'] - $restrictedTotal;
+?>
+<section class="panel treasury-overview" data-treasury-kpi-scope="<?= (int) $overviewYear ?>">
     <div class="treasury-overview-head">
         <div class="treasury-overview-balance">
-            <span class="treasury-overview-label"><?= e(__('treasury.balance')) ?></span>
+            <span class="treasury-overview-label"><?= e(__('treasury.overview_liquidity')) ?></span>
             <strong class="treasury-overview-value<?= (float) $ledger['balance'] < 0 ? ' is-negative' : '' ?>" data-treasury-kpi="balance"><?= e($currency->format((float) $ledger['balance'])) ?></strong>
+            <span class="treasury-overview-breakdown">
+                <span><?= e(__('treasury.overview_cash')) ?> <strong><?= e($currency->format($cashLiquidity)) ?></strong></span>
+                <span><?= e(__('treasury.overview_banks')) ?> <strong><?= e($currency->format($bankLiquidity)) ?></strong></span>
+            </span>
+            <span class="treasury-overview-hint"><?= e(__('treasury.overview_liquidity_hint')) ?></span>
         </div>
-        <div class="treasury-overview-flows">
-            <span class="is-income" data-treasury-kpi="income"><span aria-hidden="true">↓</span> <?= e($currency->format((float) $ledger['income'])) ?></span>
-            <span class="is-expense" data-treasury-kpi="expense"><span aria-hidden="true">↑</span> <?= e($currency->format((float) $ledger['expense'])) ?></span>
-        </div>
-        <div class="treasury-overview-actions">
-            <?php if ($canManage): ?>
-                <a class="btn btn-ghost btn-sm" href="<?= e(url('/budgets')) ?>"><?= e(__('budget.title')) ?></a>
-            <?php endif; ?>
-            <?php if (can('settings.manage')): ?>
-                <a class="btn btn-ghost btn-sm" href="<?= e(url('/settings#treasury-accounts')) ?>"><?= e(__('settings.treasury_accounts_title')) ?></a>
-            <?php endif; ?>
+        <div class="treasury-overview-period">
+            <form class="treasury-overview-year" method="get" action="<?= e(url('/treasury')) ?>" data-live-filter>
+                <?php foreach ($pagerQuery as $hiddenName => $hiddenValue): ?>
+                    <?php if ((string) $hiddenName === 'year') { continue; } ?>
+                    <input type="hidden" name="<?= e((string) $hiddenName) ?>" value="<?= e((string) $hiddenValue) ?>">
+                <?php endforeach; ?>
+                <?= field('select', [
+                    'name' => 'year',
+                    'id' => 'treasury-overview-year',
+                    'label' => (string) __('treasury.overview_period_label'),
+                    'value' => (string) $overviewYear,
+                    'context' => 'filter',
+                    'include_empty' => false,
+                    'options' => $overviewYearOptions,
+                ]) ?>
+                <noscript>
+                    <button type="submit" class="btn btn-ghost btn-sm"><?= e(__('treasury.overview_year_apply')) ?></button>
+                </noscript>
+            </form>
+            <div class="treasury-overview-actions">
+                <?php if ($canManage): ?>
+                    <a class="btn btn-ghost btn-sm" href="<?= e(url('/budgets')) ?>"><?= e(__('budget.title')) ?></a>
+                <?php endif; ?>
+                <?php if (can('settings.manage')): ?>
+                    <a class="btn btn-ghost btn-sm" href="<?= e(url('/settings#treasury-accounts')) ?>"><?= e(__('settings.treasury_accounts_title')) ?></a>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
+    <div class="treasury-overview-kpis">
+        <article class="treasury-kpi">
+            <span class="treasury-kpi-label"><?= e(__('treasury.overview_exercise', ['year' => (string) $overviewYear])) ?></span>
+            <strong class="treasury-kpi-value<?= $fiscalResult < 0 ? ' is-negative' : '' ?>" data-treasury-kpi="result"><?= e($currency->format($fiscalResult)) ?></strong>
+            <div class="treasury-overview-flows">
+                <span class="is-income" data-treasury-kpi="income"><span aria-hidden="true">↓</span> <?= e($currency->format($fiscalIncome)) ?></span>
+                <span class="is-expense" data-treasury-kpi="expense"><span aria-hidden="true">↑</span> <?= e($currency->format($fiscalExpense)) ?></span>
+            </div>
+            <p class="treasury-kpi-hint">
+                <?= e(__('treasury.overview_opening', ['amount' => $currency->format($fiscalOpening)])) ?><br>
+                <?= e(__('treasury.overview_closing', ['amount' => $currency->format($fiscalClosing)])) ?>
+            </p>
+        </article>
+        <article class="treasury-kpi">
+            <span class="treasury-kpi-label"><?= e(__('treasury.overview_budget', ['year' => (string) $overviewYear])) ?></span>
+            <?php if ($budgetSummary === null): ?>
+                <p class="treasury-kpi-hint"><?= e(__('treasury.overview_budget_none', ['year' => (string) $overviewYear])) ?></p>
+                <a class="treasury-kpi-link" href="<?= e(url('/budgets')) ?>"><?= e(__('treasury.overview_budget_create')) ?> →</a>
+            <?php else: ?>
+                <div class="treasury-kpi-bars">
+                    <div class="budget-progress" data-status="<?= e((string) ($overviewData['budget_expense_status'] ?? 'ok')) ?>" style="--pct: <?= e($barWidth($budgetExpensePercent)) ?>">
+                        <span class="budget-progress-track"><span class="budget-progress-bar"></span></span>
+                        <span class="budget-progress-label"><?= e($percentLabel($budgetExpensePercent)) ?></span>
+                    </div>
+                    <span class="treasury-kpi-bar-label"><?= e(__('treasury.overview_budget_expense', [
+                        'spent' => $currency->format($fiscalExpense),
+                        'planned' => $currency->format((float) ($budgetSummary['planned_expense'] ?? 0)),
+                    ])) ?></span>
+                    <div class="budget-progress" data-status="<?= e((string) ($overviewData['budget_income_status'] ?? 'ok')) ?>" style="--pct: <?= e($barWidth($budgetIncomePercent)) ?>">
+                        <span class="budget-progress-track"><span class="budget-progress-bar"></span></span>
+                        <span class="budget-progress-label"><?= e($percentLabel($budgetIncomePercent)) ?></span>
+                    </div>
+                    <span class="treasury-kpi-bar-label"><?= e(__('treasury.overview_budget_income', [
+                        'actual' => $currency->format($fiscalIncome),
+                        'planned' => $currency->format((float) ($budgetSummary['planned_income'] ?? 0)),
+                    ])) ?></span>
+                </div>
+                <a class="treasury-kpi-link" href="<?= e(url('/budgets/' . (int) ($budgetSummary['id'] ?? 0))) ?>"><?= e(__('treasury.overview_budget_open')) ?> →</a>
+            <?php endif; ?>
+        </article>
+        <article class="treasury-kpi">
+            <span class="treasury-kpi-label"><?= e(__('treasury.overview_restricted')) ?></span>
+            <?php if ($restrictedTotal > 0): ?>
+                <strong class="treasury-kpi-value"><?= e($currency->format($restrictedTotal)) ?></strong>
+                <p class="treasury-kpi-hint"><?= e(__('treasury.overview_restricted_meta', [
+                    'deposits' => $currency->format($restrictedDeposits),
+                    'loans' => $currency->format($restrictedLoans),
+                ])) ?></p>
+                <p class="treasury-kpi-hint"><?= e(__('treasury.overview_free', ['amount' => $currency->format($freeLiquidity)])) ?></p>
+            <?php else: ?>
+                <strong class="treasury-kpi-value is-muted"><?= e($currency->format(0.0)) ?></strong>
+                <p class="treasury-kpi-hint"><?= e(__('treasury.overview_restricted_none')) ?></p>
+            <?php endif; ?>
+            <p class="treasury-kpi-hint muted"><?= e(__('treasury.overview_restricted_hint')) ?></p>
+            <div class="treasury-kpi-links">
+                <a class="treasury-kpi-link" href="<?= e(url('/treasury/deposits')) ?>"><?= e(__('treasury.deposits_manage')) ?></a>
+                <a class="treasury-kpi-link" href="<?= e(url('/treasury/loans')) ?>"><?= e(__('treasury.loans_manage')) ?></a>
+            </div>
+        </article>
+    </div>
+
     <?php if (!empty($account_balances)): ?>
-        <div class="treasury-wallets-grid is-compact" data-treasury-wallets>
-            <?php foreach ($account_balances as $wallet): ?>
-                <?php
-                $walletKey = (string) ($wallet['key'] ?? '');
-                $walletBalance = (float) ($wallet['balance'] ?? 0);
-                $walletActive = !empty($wallet['active']);
-                $walletSelected = $walletKey !== '' && $filterAccount === $walletKey;
-                ?>
-                <a class="treasury-wallet<?= $walletSelected ? ' is-active' : '' ?><?= $walletActive ? '' : ' is-inactive' ?>"
-                   href="<?= e($accountFilterUrl($walletSelected ? '' : $walletKey)) ?>"
-                   title="<?= e($walletSelected ? __('treasury.filter_reset') : __('treasury.accounts_filter_hint')) ?>">
-                    <span class="treasury-wallet-label">
-                        <?= e((string) ($wallet['label'] ?? '')) ?>
-                        <?php if (!$walletActive): ?>
-                            <span class="treasury-wallet-flag"><?= e(__('treasury.account_inactive_suffix')) ?></span>
-                        <?php endif; ?>
-                    </span>
-                    <strong class="treasury-wallet-balance<?= $walletBalance < 0 ? ' is-negative' : '' ?>"><?= e($currency->format($walletBalance)) ?></strong>
-                    <span class="treasury-wallet-meta">
-                        <span class="is-income">+ <?= e($currency->format((float) ($wallet['income'] ?? 0))) ?></span>
-                        <span class="is-expense">− <?= e($currency->format((float) ($wallet['expense'] ?? 0))) ?></span>
-                        <?php if ((float) ($wallet['transfer_in'] ?? 0) !== 0.0 || (float) ($wallet['transfer_out'] ?? 0) !== 0.0): ?>
-                            <span class="is-transfer">↔ <?= e($currency->format((float) ($wallet['transfer_in'] ?? 0) - (float) ($wallet['transfer_out'] ?? 0))) ?></span>
-                        <?php endif; ?>
-                    </span>
-                </a>
-            <?php endforeach; ?>
+        <div>
+            <p class="treasury-overview-caption">
+                <strong><?= e(__('treasury.overview_wallets')) ?></strong>
+                <span class="muted"><?= e(__('treasury.overview_wallets_hint', ['year' => (string) $overviewYear])) ?></span>
+            </p>
+            <div class="treasury-wallets-grid is-compact" data-treasury-wallets>
+                <?php foreach ($account_balances as $wallet): ?>
+                    <?php
+                    $walletKey = (string) ($wallet['key'] ?? '');
+                    $walletBalance = (float) ($wallet['balance'] ?? 0);
+                    $walletActive = !empty($wallet['active']);
+                    $walletSelected = $walletKey !== '' && $filterAccount === $walletKey;
+                    $walletFlow = $walletYearFlows[$walletKey] ?? [];
+                    $walletIncome = (float) ($walletFlow['income'] ?? 0);
+                    $walletExpense = (float) ($walletFlow['expense'] ?? 0);
+                    $walletTransfer = (float) ($walletFlow['transfer_in'] ?? 0) - (float) ($walletFlow['transfer_out'] ?? 0);
+                    ?>
+                    <a class="treasury-wallet<?= $walletSelected ? ' is-active' : '' ?><?= $walletActive ? '' : ' is-inactive' ?>"
+                       href="<?= e($accountFilterUrl($walletSelected ? '' : $walletKey)) ?>"
+                       title="<?= e($walletSelected ? __('treasury.filter_reset') : __('treasury.accounts_filter_hint')) ?>">
+                        <span class="treasury-wallet-label">
+                            <?= e((string) ($wallet['label'] ?? '')) ?>
+                            <?php if (!$walletActive): ?>
+                                <span class="treasury-wallet-flag"><?= e(__('treasury.account_inactive_suffix')) ?></span>
+                            <?php endif; ?>
+                        </span>
+                        <strong class="treasury-wallet-balance<?= $walletBalance < 0 ? ' is-negative' : '' ?>"><?= e($currency->format($walletBalance)) ?></strong>
+                        <span class="treasury-wallet-meta">
+                            <span class="is-income">+ <?= e($currency->format($walletIncome)) ?></span>
+                            <span class="is-expense">− <?= e($currency->format($walletExpense)) ?></span>
+                            <?php if ($walletTransfer !== 0.0): ?>
+                                <span class="is-transfer">↔ <?= e($currency->format($walletTransfer)) ?></span>
+                            <?php endif; ?>
+                        </span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
         </div>
     <?php endif; ?>
 </section>

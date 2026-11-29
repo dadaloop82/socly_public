@@ -10,6 +10,14 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- Lists with endless scroll (treasury ledger and member archive): **“select all” now asks** whether
+  the operator means the **whole filtered set** or only the rows already loaded. The whole-set
+  choice posts the current filters instead of thousands of ids, so the server resolves the rows
+  with the same conditions as the list (PHP form limits never truncate the selection), the counter
+  shows the real total and the rows that arrive while scrolling join the selection. Unchecking one
+  row falls back to the visible rows; cancelling selects nothing.
+- Prima cassa: the top band shows **restricted funds** (security deposits and member loans, money
+  held for third parties) next to the **free liquidity**, each with a link to its register.
 - Pause mini-game (“Stiamo lavorando per te”): the bubbles no longer end after ten pops — the field
   is endless and every pop makes the bubbles faster. A proper scoreboard shows the current score,
   the operator's best and the **all-time record with the name of the holder**; the record is stored
@@ -57,6 +65,18 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- Prima cassa: the top band is now built on **two perspectives**. On the left the **liquidity
+  available today** (total, split between cash on hand and banks/other accounts, opening balances
+  included); on the right a **year picker** (“Visualizza dati per”, current year by default and the
+  same filter as the ledger) that drives the **result of the year**, the entrances/expenses of that
+  year, the **budget comparison** (expense and income percentages with the traffic-light status and
+  a link to the comparison) and the **restricted funds** with the free liquidity. Wallet cards keep
+  today's balance and show the flows of the selected year.
+- Live filters (members, treasury ledger, documents, deadlines, audit, suppliers): text fields now
+  apply **3 seconds after the last keystroke** (selects and checkboxes stay immediate), so typing a
+  word reloads the list once, when the “Aggiorno l'elenco” card is really needed. The focus is also
+  restored to the right field when a page carries more than one filter form (the year picker in
+  Prima cassa above the ledger filters).
 - Pause page (heavy job running): the heading now reads **“Procedura lunga in corso”** instead of
   “Stiamo lavorando per te”, the Socly mark is shown, and the overlay other sessions see carries the
   **estimated end** as well. The bank-statement audit refreshes that estimate at every heartbeat with
@@ -105,8 +125,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
   cash-book movement (same image is reused; a different cut replaces the previous one).
 - Gestione Controparti: list ordered by number of movements; similar spellings are suggested
   for aggregation into one canonical name.
-- Gestione Controparti: merge button reads “Aggrega tutti con …” using the spelling that already
-  has the most movements (the canonical target).
+- Gestione Controparti: the merge button reads “Aggrega tutti con …”; the canonical target is now
+  the **longest spelling** of the group (the most complete label, e.g. “Amazon Italia Srl” over
+  “Amazon”), and the number of movements only breaks a length tie. Trailing punctuation does not
+  make a name “longer”.
 - Gestione Controparti: each merge suggestion offers “Mostra questi movimenti” (secondary button)
   to open every spelling of the group in the movements dialog before aggregating.
 - Bilancio Preventivo: year cards oldest → newest; the current calendar year is highlighted when
@@ -114,6 +136,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- Navigation wait card (“Cambio sezione / Sto aprendo «…»”): it now disappears after at most
+  **5 seconds** instead of waiting for the 30-second safety cap, and immediately when the click opens
+  a dialog — a click that does not actually change page can no longer leave the overlay in the way.
+  Saving/deleting cards keep the longer cap (a save may legitimately take a while).
 - Bank-statement import: a real movement with the merchant code on the amount line (PayPal/POS, e.g.
   `26.10.2026 Paypal *vimeo 4029357733 SI € -1.010,16`) is no longer discarded as a balance remnant —
   the leftover-code noise rules made the movement disappear from the statement, so the ledger row was

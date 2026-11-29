@@ -15302,6 +15302,76 @@ select.is-remote-choice {
   letter-spacing: 0.05em;
   color: #9a1c12;
 }
+/*
+ * “Prima cassa” top band: today's liquidity on the left, the selected fiscal year on its own cards.
+ * The balance is money you have now; the cards say how the year is going and what is already spent.
+ */
+.treasury-overview-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin-top: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--muted, #667085);
+}
+.treasury-overview-breakdown strong { color: inherit; font-variant-numeric: tabular-nums; }
+.treasury-overview-hint { font-size: 0.76rem; color: var(--muted, #667085); }
+.treasury-overview-period {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem 0.9rem;
+  flex-wrap: wrap;
+}
+.treasury-overview-year { display: flex; align-items: flex-end; gap: 0.45rem; }
+.treasury-overview-year .sf-field { min-width: 8.5rem; }
+.treasury-overview-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.6rem;
+}
+.treasury-kpi {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ink, #16181d) 10%, transparent);
+  background: var(--surface, #fff);
+}
+.treasury-kpi-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted, #667085);
+}
+.treasury-kpi-value { font-size: 1.35rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.treasury-kpi-value.is-negative { color: #b42318; }
+.treasury-kpi-value.is-muted { color: var(--muted, #667085); }
+.treasury-kpi-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--ink, #16181d) 60%, transparent);
+}
+.treasury-kpi-hint.muted { color: var(--muted, #667085); }
+.treasury-kpi-bars { display: grid; gap: 0.2rem; }
+.treasury-kpi-bar-label { font-size: 0.78rem; color: var(--muted, #667085); font-variant-numeric: tabular-nums; }
+.treasury-kpi-link {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--brand-primary, #2563eb);
+  text-decoration: none;
+}
+.treasury-kpi-link:hover { text-decoration: underline; }
+.treasury-kpi-links { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.treasury-overview-caption {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+}
 
 /* ── Budget ── */
 .budget-eyebrow {

@@ -171,6 +171,45 @@ final class BudgetService
         return $row !== null ? $this->find((int) $row['id']) : null;
     }
 
+    /**
+     * One fiscal year's planned ceilings only (no sections and no items): the treasury overview
+     * shows how much of the estimate has been used, it does not need the grid.
+     *
+     * @return array{id:int,fiscal_year:int,title:string,status:string,is_approved:bool,planned_income:float,planned_expense:float,planned_need:float}|null
+     */
+    public function yearSummary(int $year): ?array
+    {
+        if ($year < 2000 || $year > 2100) {
+            return null;
+        }
+        $row = $this->db->fetch(
+            "SELECT b.id, b.fiscal_year, COALESCE(b.title, '') AS title, b.status,
+                    COALESCE((SELECT SUM(i.amount) FROM budget_items i
+                              WHERE i.budget_id = b.id AND i.direction = 'expense'), 0) AS planned_expense,
+                    COALESCE((SELECT SUM(i.amount) FROM budget_items i
+                              WHERE i.budget_id = b.id AND i.direction = 'income'), 0) AS planned_income
+             FROM budgets b
+             WHERE b.fiscal_year = :year",
+            ['year' => $year]
+        );
+        if ($row === null) {
+            return null;
+        }
+        $plannedExpense = round((float) ($row['planned_expense'] ?? 0), 2);
+        $plannedIncome = round((float) ($row['planned_income'] ?? 0), 2);
+
+        return [
+            'id' => (int) ($row['id'] ?? 0),
+            'fiscal_year' => (int) ($row['fiscal_year'] ?? $year),
+            'title' => (string) ($row['title'] ?? ''),
+            'status' => (string) ($row['status'] ?? 'draft'),
+            'is_approved' => (string) ($row['status'] ?? '') === self::STATUS_APPROVED,
+            'planned_income' => $plannedIncome,
+            'planned_expense' => $plannedExpense,
+            'planned_need' => round($plannedExpense - $plannedIncome, 2),
+        ];
+    }
+
     /** @param list<array<string,mixed>> $items */
     private function sumDirection(array $items, string $direction): float
     {

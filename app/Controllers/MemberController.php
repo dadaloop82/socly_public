@@ -84,17 +84,7 @@ final class MemberController extends BaseController
     public function index(Request $request): void
     {
         $this->guardMembers();
-        $filters = [
-            'q' => (string) $request->input('q', ''),
-            'status' => (string) $request->input('status', ''),
-            'member_type_id' => $request->input('member_type_id', ''),
-            'payment' => (string) $request->input('payment', ''),
-            'sort' => (string) $request->input('sort', ''),
-            'dir' => (string) $request->input('dir', ''),
-            'issues' => $this->normalizeIssuesFilter((string) $request->input('issues', '')),
-            // “New members this year”: the dashboard KPI links here.
-            'joined' => (string) $request->input('joined', ''),
-        ];
+        $filters = $this->listFilters($request);
         $page = max(1, (int) $request->input('page', 1));
         $result = $this->members->search($filters, $page, self::MEMBERS_PER_PAGE);
         $this->render('members/index', [
@@ -109,6 +99,29 @@ final class MemberController extends BaseController
             'summary' => $this->memberActions->listSummaryMetrics(),
             'mailReady' => $this->mail->isReady(),
         ]);
+    }
+
+    /**
+     * Filters of the members list (search, status, type, payments, anomalies, new this year).
+     *
+     * Shared by the list and by “select all filtered”, so a bulk action works on exactly the rows
+     * the operator was looking at — including the ones the endless feed has not painted yet.
+     *
+     * @return array<string,mixed>
+     */
+    private function listFilters(Request $request): array
+    {
+        return [
+            'q' => (string) $request->input('q', ''),
+            'status' => (string) $request->input('status', ''),
+            'member_type_id' => $request->input('member_type_id', ''),
+            'payment' => (string) $request->input('payment', ''),
+            'sort' => (string) $request->input('sort', ''),
+            'dir' => (string) $request->input('dir', ''),
+            'issues' => $this->normalizeIssuesFilter((string) $request->input('issues', '')),
+            // “New members this year”: the dashboard KPI links here.
+            'joined' => (string) $request->input('joined', ''),
+        ];
     }
 
     public function create(Request $request): void
@@ -531,6 +544,19 @@ final class MemberController extends BaseController
         $ids = $request->input('member_ids', []);
         if (!is_array($ids)) {
             $ids = [];
+        }
+        // “Select all” on a list that is still loading: the browser only knows the rows it has
+        // already painted, so the server resolves every member matching the current filters via
+        // the very same search the list uses.
+        if ((string) $request->input('select_all', '') === '1') {
+            // An explicit “all filtered” action can touch far more members than one page (e-mails,
+            // renewals, deletions): give the loop the time to finish instead of stopping half-way.
+            @set_time_limit(300);
+            $search = $this->members->search($this->listFilters($request), 1, 100000);
+            $ids = array_map(
+                static fn (array $member): int => (int) ($member['id'] ?? 0),
+                is_array($search['items'] ?? null) ? $search['items'] : []
+            );
         }
         $redirect = trim((string) $request->input('redirect', '/members'));
         $result = $this->memberActions->bulk($action, $ids, $request->all(), $request->ip());

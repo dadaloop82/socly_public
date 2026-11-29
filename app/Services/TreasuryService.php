@@ -1219,6 +1219,130 @@ final class TreasuryService
     }
 
     /**
+     * Ids of the movements matching exactly the same filters as the ledger.
+     *
+     * “Select all” must mean “every row that answers the current filters”, not only the rows the
+     * endless feed has already painted: this is the server-side list the bulk endpoint uses when
+     * the operator chooses the whole filtered set.
+     *
+     * @param array<string,mixed> $filters ledger filters (see ledgerConditions)
+     * @return list<int>
+     */
+    public function ledgerIds(string $query = '', array $filters = []): array
+    {
+        [$where, $params] = $this->ledgerConditions($query, $filters);
+        $sql = 'SELECT m.id FROM treasury_movements m LEFT JOIN members mem ON mem.id = m.member_id';
+        if ($where !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
+        }
+        $sql .= ' ORDER BY m.movement_date DESC, m.id DESC';
+        $ids = [];
+        foreach ($this->db->fetchAll($sql, $params) as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * One fiscal year of the cash book: what came in and went out between 1 January and 31 December,
+     * the liquidity the association had the day before and the money it holds for third parties.
+     *
+     * The balance of today ("saldo attuale") is a different figure and stays in `ledger()`: an
+     * association approves its accounts year by year, so the overview shows both perspectives.
+     *
+     * @return array{
+     *     year:int,
+     *     income:float,
+     *     expense:float,
+     *     result:float,
+     *     opening:float,
+     *     closing:float,
+     *     restricted:array{deposits:float,loans:float,total:float},
+     *     has_movements:bool
+     * }
+     */
+    public function yearSnapshot(int $year): array
+    {
+        $start = sprintf('%04d-01-01', $year);
+        $next = sprintf('%04d-01-01', $year + 1);
+        $flow = $this->db->fetch(
+            "SELECT
+                COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0) AS inc,
+                COALESCE(SUM(CASE WHEN direction = 'expense' THEN amount ELSE 0 END), 0) AS exp,
+                COUNT(*) AS cnt
+             FROM treasury_movements
+             WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+               AND movement_date >= :year_from AND movement_date < :year_to",
+            ['year_from' => $start, 'year_to' => $next]
+        );
+        $before = $this->db->fetch(
+            "SELECT
+                COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0)
+              - COALESCE(SUM(CASE WHEN direction = 'expense' THEN amount ELSE 0 END), 0) AS net
+             FROM treasury_movements
+             WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+               AND movement_date < :year_from",
+            ['year_from' => $start]
+        );
+        $income = round((float) ($flow['inc'] ?? 0), 2);
+        $expense = round((float) ($flow['exp'] ?? 0), 2);
+        // The opening balance of a wallet is money it already held before Socly: it was never a
+        // movement, so it belongs to the opening figure of every year.
+        $opening = round((float) ($before['net'] ?? 0) + array_sum($this->openingBalances()), 2);
+
+        return [
+            'year' => $year,
+            'income' => $income,
+            'expense' => $expense,
+            'result' => round($income - $expense, 2),
+            'opening' => $opening,
+            'closing' => round($opening + $income - $expense, 2),
+            'restricted' => $this->restrictedFunds(),
+            'has_movements' => (int) ($flow['cnt'] ?? 0) > 0,
+        ];
+    }
+
+    /**
+     * Money the association holds but does not own: security deposits received from third parties
+     * and loans received from members. Both are liabilities to be given back, so they cannot be
+     * spent as ordinary liquidity.
+     *
+     * The condition matches the loan/deposit registers (`positionOverview`), so the overview card
+     * and the registers always agree.
+     *
+     * @return array{deposits:float,loans:float,total:float}
+     */
+    private function restrictedFunds(): array
+    {
+        $totals = ['security_deposit' => 0.0, 'member_loan' => 0.0];
+        foreach ($this->db->fetchAll(
+            "SELECT category,
+                    COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0)
+                  - COALESCE(SUM(CASE WHEN direction = 'expense' THEN amount ELSE 0 END), 0) AS net
+             FROM treasury_movements
+             WHERE category IN ('security_deposit', 'member_loan')
+               AND superseded_at IS NULL
+               AND (approved_at IS NOT NULL OR account = 'cash')
+             GROUP BY category"
+        ) as $row) {
+            $key = (string) ($row['category'] ?? '');
+            if (array_key_exists($key, $totals)) {
+                $totals[$key] = round((float) ($row['net'] ?? 0), 2);
+            }
+        }
+
+        return [
+            'deposits' => $totals['security_deposit'],
+            'loans' => $totals['member_loan'],
+            'total' => round($totals['security_deposit'] + $totals['member_loan'], 2),
+        ];
+    }
+
+    /**
      * Wallets for the "Cash book" overview and its ledger filter: only the wallets the association
      * has actually enabled, plus the deactivated ones that still carry movements (a closed account
      * with a residual balance must remain visible, otherwise money would disappear from the
@@ -2604,9 +2728,18 @@ final class TreasuryService
             if (count($indexes) < 2) {
                 continue;
             }
+            // Canonical spelling of the group: the longest label carries the most information
+            // (“Amazon Italia Srl” is better than “Amazon”), so when in doubt the longer one wins.
+            // Trailing punctuation is ignored (a final dot is not a longer name); usage only breaks
+            // a length tie, then the natural order keeps the list stable.
             usort($indexes, static function (int $a, int $b) use ($items): int {
-                return ($items[$b]['movements'] <=> $items[$a]['movements'])
-                    ?: strnatcasecmp($items[$a]['name'], $items[$b]['name']);
+                $nameA = (string) $items[$a]['name'];
+                $nameB = (string) $items[$b]['name'];
+                $lengthA = mb_strlen(rtrim($nameA, " .,;:-"));
+                $lengthB = mb_strlen(rtrim($nameB, " .,;:-"));
+                return ($lengthB <=> $lengthA)
+                    ?: ($items[$b]['movements'] <=> $items[$a]['movements'])
+                    ?: strnatcasecmp($nameA, $nameB);
             });
             $names = [];
             $movements = 0;

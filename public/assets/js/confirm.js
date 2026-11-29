@@ -162,3 +162,78 @@ function appConfirm(message, options = {}) {
     }
   });
 }
+
+/** Lazily built dialog for questions with more than two answers (build once per page). */
+let appChooseDialog = null;
+
+function ensureAppChooseDialog() {
+  if (appChooseDialog) return appChooseDialog;
+  appChooseDialog = document.createElement('dialog');
+  appChooseDialog.className = 'setup-exit-dialog';
+  appChooseDialog.dataset.appChoose = '1';
+  appChooseDialog.innerHTML = `
+    <div class="setup-exit-shell">
+      <p class="setup-exit-text" data-app-choose-text></p>
+      <div class="setup-exit-actions" data-app-choose-actions></div>
+    </div>`;
+  document.body.appendChild(appChooseDialog);
+  return appChooseDialog;
+}
+
+/**
+ * In-app choice dialog: when a question needs more than “yes / no” (e.g. “select all the filtered
+ * rows or only the loaded ones?”). Same skin as `appConfirm`, no browser-native dialogs.
+ *
+ * @param {string} message
+ * @param {Array<{id:string,label:string,kind?:'primary'|'ghost'|'danger'}>} choices
+ * @param {{cancelLabel?:string}} [options]
+ * @returns {Promise<string>} chosen id, or '' when the operator cancels / closes the dialog
+ */
+function appChoose(message, choices, options = {}) {
+  const labels = appConfirmLabels();
+  const dialog = ensureAppChooseDialog();
+  const textEl = dialog.querySelector('[data-app-choose-text]');
+  const actionsEl = dialog.querySelector('[data-app-choose-actions]');
+  if (!(textEl instanceof HTMLElement) || !(actionsEl instanceof HTMLElement)) {
+    return Promise.resolve('');
+  }
+  textEl.textContent = String(message || '').trim();
+  textEl.style.whiteSpace = 'pre-line';
+  actionsEl.replaceChildren();
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      dialog.removeEventListener('cancel', onCancelEvent);
+      dialog.close();
+      // Defer resolve so the click that closed the modal cannot hit the control underneath.
+      window.setTimeout(() => resolve(result), 0);
+    };
+    const onCancelEvent = (event) => {
+      event.preventDefault();
+      finish('');
+    };
+    const addButton = (label, kind, onClick) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      btn.className = kind === 'primary' ? 'btn' : (kind === 'danger' ? 'btn btn-danger' : 'btn btn-ghost');
+      btn.addEventListener('click', onClick);
+      actionsEl.appendChild(btn);
+    };
+    addButton(options.cancelLabel || labels.cancel, 'ghost', () => finish(''));
+    (Array.isArray(choices) ? choices : []).forEach((choice) => {
+      const id = String(choice?.id ?? '');
+      if (id === '') return;
+      addButton(String(choice.label ?? id), String(choice.kind || 'primary'), () => finish(id));
+    });
+    dialog.addEventListener('cancel', onCancelEvent);
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else {
+      finish('');
+    }
+  });
+}

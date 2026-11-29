@@ -92,6 +92,13 @@ foreach ($pluginMenu as $item) {
         'search_title' => (string) __('common.busy_search_title'),
         'search_text' => (string) __('common.busy_search_text'),
     ], JSON_UNESCAPED_UNICODE)) ?>">
+    <meta name="bulk-select-messages" content="<?= e((string) json_encode([
+        // “Select all” on a list that is still loading: ask the operator whether the whole filtered
+        // set is meant or just the rows already on screen.
+        'text' => (string) __('common.bulk_select_all_text'),
+        'visible' => (string) __('common.bulk_select_all_visible'),
+        'all' => (string) __('common.bulk_select_all_all'),
+    ], JSON_UNESCAPED_UNICODE)) ?>">
     <title><?= e(($title ?? 'SOCLY') . ' · ' . $assocName) ?></title>
     <link rel="icon" href="<?= e(socly_icon_url()) ?>" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">

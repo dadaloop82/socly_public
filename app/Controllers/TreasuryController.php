@@ -84,6 +84,55 @@ final class TreasuryController extends BaseController
         $similarProbe = $this->similarProbe((int) $request->input('similar', 0));
         // Only the enabled wallets (+ deactivated ones with movements) are listed.
         $wallets = $this->treasury->overviewWallets();
+        // ── Top band: two perspectives, "today" and "this year" ──
+        // The year selector and the ledger share the same `year` filter, so the KPIs and the list
+        // below always describe the same period; today's year is the default when none is chosen.
+        $filterYear = (int) ($filters['year'] ?? 0);
+        $overviewYear = $filterYear > 0 ? $filterYear : (int) date('Y');
+        $movementYears = $this->treasury->movementYears();
+        $overviewYearOptions = [];
+        foreach ($movementYears as $movementYear) {
+            $overviewYearOptions[(string) (int) $movementYear] = (string) (int) $movementYear;
+        }
+        // A year typed by hand (or a drill-down from another page) stays selectable even when the
+        // cash book has no movement in it yet.
+        $overviewYearOptions[(string) $overviewYear] = (string) $overviewYear;
+        krsort($overviewYearOptions, SORT_NUMERIC);
+        $fiscal = $this->treasury->yearSnapshot($overviewYear);
+        $budgetSummary = $this->budgets->yearSummary($overviewYear);
+        $budgetExpensePercent = 0.0;
+        $budgetIncomePercent = 0.0;
+        if ($budgetSummary !== null) {
+            // Same convention as the comparison page: a movement without a matching ceiling already
+            // counts as “limit reached”, not as 0 %.
+            $plannedExpense = (float) $budgetSummary['planned_expense'];
+            $plannedIncome = (float) $budgetSummary['planned_income'];
+            $budgetExpensePercent = $plannedExpense > 0
+                ? ((float) $fiscal['expense'] / $plannedExpense) * 100
+                : ((float) $fiscal['expense'] > 0 ? 100.0 : 0.0);
+            $budgetIncomePercent = $plannedIncome > 0
+                ? ((float) $fiscal['income'] / $plannedIncome) * 100
+                : ((float) $fiscal['income'] > 0 ? 100.0 : 0.0);
+        }
+        // Wallet cards: the balance is today's liquidity, the small +/- pills follow the chosen year.
+        $walletYearFlows = [];
+        foreach ($this->treasury->accountBalances([
+            'from' => sprintf('%04d-01-01', $overviewYear),
+            'to' => sprintf('%04d-12-31', $overviewYear),
+        ]) as $walletYearRow) {
+            $walletYearFlows[(string) ($walletYearRow['key'] ?? '')] = $walletYearRow;
+        }
+        // Liquidity split: cash on hand vs every other account (bank, postal, PayPal, cards, other).
+        $cashLiquidity = 0.0;
+        $bankLiquidity = 0.0;
+        foreach ($wallets['balances'] as $walletBalanceRow) {
+            $walletAmount = (float) ($walletBalanceRow['balance'] ?? 0);
+            if ((string) ($walletBalanceRow['key'] ?? '') === 'cash') {
+                $cashLiquidity += $walletAmount;
+            } else {
+                $bankLiquidity += $walletAmount;
+            }
+        }
         $this->render('treasury/index', [
             'title' => __('treasury.title'),
             'ledger' => $ledger,
@@ -106,6 +155,19 @@ final class TreasuryController extends BaseController
             'bulk_category_groups' => $this->treasury->categorySelectGroups(false),
             'accounts' => $wallets['accounts'],
             'account_balances' => $wallets['balances'],
+            'overview' => [
+                'year' => $overviewYear,
+                'years' => $overviewYearOptions,
+                'fiscal' => $fiscal,
+                'budget' => $budgetSummary,
+                'budget_expense_percent' => $budgetExpensePercent,
+                'budget_income_percent' => $budgetIncomePercent,
+                'budget_expense_status' => BudgetService::budgetStatus('expense', $budgetExpensePercent),
+                'budget_income_status' => BudgetService::budgetStatus('income', $budgetIncomePercent),
+                'cash_liquidity' => $cashLiquidity,
+                'bank_liquidity' => $bankLiquidity,
+                'wallets_year' => $walletYearFlows,
+            ],
             'payment_method_groups' => $this->treasury->paymentMethodGroups(),
             'default_category' => $this->treasury->defaultCategory(),
             'search_query' => $query,
@@ -114,7 +176,7 @@ final class TreasuryController extends BaseController
             'hasAnyMovements' => $this->treasury->movementCount() > 0,
             'runts_filter_groups' => $this->runtsFilterGroups(),
             'budget_filter_groups' => $this->treasury->budgetItemFilterGroups(),
-            'filter_years' => $this->treasury->movementYears(),
+            'filter_years' => $movementYears,
             'advanced_filters_count' => $this->advancedFilterCount($filters),
             'pending_count' => $this->treasury->pendingCount(),
             'row_anomalies' => $this->treasury->ledgerAnomaliesById(
@@ -882,6 +944,21 @@ final class TreasuryController extends BaseController
                 }
             }
         }
+        // “Select all” on a ledger that is still loading: the browser cannot send rows it has not
+        // seen yet, so the server resolves the whole filtered set with the same conditions of the
+        // list. Only an explicit choice of the operator ends up here.
+        if ((string) $request->input('select_all', '') === '1') {
+            // An explicit “all filtered” action can touch far more rows than one page: give the
+            // per-row loop the time to finish instead of stopping half-way.
+            @set_time_limit(300);
+            $selectQuery = trim((string) $request->input('q', ''));
+            if (mb_strlen($selectQuery) > 120) {
+                $selectQuery = mb_substr($selectQuery, 0, 120);
+            }
+            foreach ($this->treasury->ledgerIds($selectQuery, $this->ledgerFilters($request)) as $id) {
+                $ids[$id] = $id;
+            }
+        }
         if ($ids === []) {
             if ((string) $request->input('ajax', '') === '1') {
                 header('Content-Type: application/json; charset=utf-8');
@@ -996,17 +1073,28 @@ final class TreasuryController extends BaseController
      * Updated totals (balance, income, expenses, to be approved) for updating in place after an
      * approval: the page does not need to reload to show them.
      *
-     * @return array{balance:string,income:string,expense:string,balance_negative:bool,pending:int}
+     * The top band of “Prima cassa” shows the flows of one fiscal year, so the payload also carries
+     * the figures of the current year: the front-end updates those pills only while that year is on
+     * screen (for any other year the page keeps its own numbers until the next load).
+     *
+     * @return array{balance:string,income:string,expense:string,balance_negative:bool,pending:int,year:int,year_income:string,year_expense:string,year_result:string,year_result_negative:bool}
      */
     private function totalsPayload(): array
     {
         $ledger = $this->treasury->ledger(1);
+        $fiscal = $this->treasury->yearSnapshot((int) date('Y'));
+
         return [
             'balance' => $this->currency->format((float) $ledger['balance']),
             'income' => $this->currency->format((float) $ledger['income']),
             'expense' => $this->currency->format((float) $ledger['expense']),
             'balance_negative' => (float) $ledger['balance'] < 0,
             'pending' => $this->treasury->pendingCount(),
+            'year' => (int) $fiscal['year'],
+            'year_income' => $this->currency->format((float) $fiscal['income']),
+            'year_expense' => $this->currency->format((float) $fiscal['expense']),
+            'year_result' => $this->currency->format((float) $fiscal['result']),
+            'year_result_negative' => (float) $fiscal['result'] < 0,
         ];
     }
 

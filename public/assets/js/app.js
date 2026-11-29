@@ -326,12 +326,17 @@ function initMembersFilterMobile() {
 }
 
 /**
- * Live filter form: selects/checkboxes apply on change, text inputs after a
- * short debounce (320 ms). Shared by the members list and the treasury ledger.
+ * Live filter form: selects/checkboxes apply on change, text inputs only after the operator has
+ * stopped typing for 3 seconds. A value typed letter by letter must not reload the list at every
+ * keystroke (and paint the “Aggiorno l'elenco” overlay): the wait card appears once, when the
+ * filter is actually applied. Shared by every list filter (members, treasury, documents, …).
  */
 function initLiveFilterForm(form) {
   if (!(form instanceof HTMLFormElement) || form.dataset.liveFilterBound === '1') return;
   form.dataset.liveFilterBound = '1';
+
+  // Wait for the end of the typing burst: 3 s of silence, then the list reloads once.
+  const typingDelay = 3000;
 
   const submitNow = () => {
     rememberFilterFocus(form);
@@ -340,7 +345,7 @@ function initLiveFilterForm(form) {
   };
   const submitLive = debounce(() => {
     submitNow();
-  }, 450);
+  }, typingDelay);
 
   form.querySelectorAll('select, input[type="checkbox"], input[type="radio"]').forEach((el) => {
     el.addEventListener('change', () => {
@@ -592,8 +597,15 @@ function restoreFilterFocus() {
   }
 
   if (!saved.name) return;
-  const form = document.querySelector('[data-members-filter], [data-treasury-filter], [data-live-filter], [data-documents-filter]');
-  const el = form ? form.querySelector(`[name="${saved.name}"]`) : null;
+  // Several live-filter forms may share a page (the year selector of “Prima cassa” sits above the
+  // ledger filters): look for the one that actually owns the field that had the focus.
+  const forms = document.querySelectorAll('[data-members-filter], [data-treasury-filter], [data-live-filter], [data-documents-filter]');
+  let el = null;
+  forms.forEach((candidate) => {
+    if (el) return;
+    const found = candidate.querySelector(`[name="${saved.name}"]`);
+    if (found instanceof HTMLElement) el = found;
+  });
   if (!(el instanceof HTMLElement)) return;
   el.focus({ preventScroll: true });
   if (saved.pos !== null && typeof el.setSelectionRange === 'function') {
@@ -3190,6 +3202,13 @@ function isAppPageNavigation(anchor) {
 
 /** Safety cap: never leave the generic wait card stuck forever. */
 const APP_BUSY_MAX_MS = 30000;
+/**
+ * “Cambio sezione / Sto aprendo «…»” is only an announcement of a navigation that is about to
+ * replace the page: if the click did not actually navigate (a dialog opened, a handler cancelled
+ * it late, a slow request) it must never stay on screen. Five seconds, then the old page is usable
+ * again — the operator can simply click once more.
+ */
+const APP_BUSY_OPEN_MAX_MS = 5000;
 let appBusyHideTimer = 0;
 
 function clearAppBusyHideTimer() {
@@ -3314,6 +3333,8 @@ function resolveBusyCopy(source) {
       return {
         title: msgs.open_title || fallback.title,
         text: String(msgs.open_text).replace(':name', short),
+        // “Sto aprendo…” announces a navigation: if it does not happen, the card goes away fast.
+        maxMs: APP_BUSY_OPEN_MAX_MS,
       };
     }
   }
@@ -3327,9 +3348,14 @@ function showAppBusyOverlay(messageOrOpts) {
   let root = document.getElementById('app-busy-overlay');
   let title = '';
   let text = '';
+  let maxMs = APP_BUSY_MAX_MS;
   if (messageOrOpts && typeof messageOrOpts === 'object') {
     title = String(messageOrOpts.title || '');
     text = String(messageOrOpts.text || messageOrOpts.message || '');
+    const customMax = Number(messageOrOpts.maxMs || 0);
+    if (Number.isFinite(customMax) && customMax > 0) {
+      maxMs = customMax;
+    }
   } else if (typeof messageOrOpts === 'string' && messageOrOpts !== '') {
     text = messageOrOpts;
   }
@@ -3360,7 +3386,7 @@ function showAppBusyOverlay(messageOrOpts) {
     appBusyHideTimer = 0;
     hideAppBusyOverlay();
     unlockBusyForms();
-  }, APP_BUSY_MAX_MS);
+  }, maxMs);
 }
 
 function hideAppBusyOverlay() {
@@ -3632,6 +3658,21 @@ function initActionBusyGuard() {
     hideAppBusyOverlay();
     unlockBusyForms();
   });
+
+  // A modal dialog means “we stay on this page”: a “Cambio sezione / Sto aprendo…” card opened by
+  // the very click that launched the dialog (a late-cancelled navigation, a slow handler) must go
+  // away immediately instead of sitting on top of the dialog until its cap.
+  if (typeof HTMLDialogElement !== 'undefined'
+    && typeof HTMLDialogElement.prototype.showModal === 'function'
+    && HTMLDialogElement.prototype.showModal.__soclyBusyAware !== true) {
+    const nativeShowModal = HTMLDialogElement.prototype.showModal;
+    const busyAwareShowModal = function (...args) {
+      hideAppBusyOverlay();
+      return nativeShowModal.apply(this, args);
+    };
+    busyAwareShowModal.__soclyBusyAware = true;
+    HTMLDialogElement.prototype.showModal = busyAwareShowModal;
+  }
 }
 
 function initSessionHeartbeat() {
@@ -5223,6 +5264,15 @@ function initTreasuryBulk() {
 
   const selectedIds = () => checkboxes().filter((cb) => cb.checked).map((cb) => cb.value);
 
+  // “Select all” when the endless feed has not painted every row yet: 0 = only the rows on screen,
+  // > 0 = the whole filtered set (the count of the filtered ledger). In the second case the bulk
+  // form posts the filters and the server resolves the ids, so the browser never posts thousands
+  // of hidden fields (which would hit PHP's form limits anyway).
+  let selectAllFiltered = 0;
+  const selectionCount = () => (selectAllFiltered > 0 ? selectAllFiltered : selectedIds().length);
+  const filteredTotal = () => Math.max(0, Number(root.getAttribute('data-endless-total') || '0'));
+  const loadedRowCount = () => root.querySelectorAll('[data-treasury-row]').length;
+
   // Totals of the selected movements: incomes and expenses are summed separately, the balance is
   // their difference; internal transfers move liquidity and are shown on their own.
   const totalsEl = bar.querySelector('[data-treasury-bulk-total]');
@@ -5266,37 +5316,63 @@ function initTreasuryBulk() {
 
   const sync = () => {
     const ids = selectedIds();
-    const open = ids.length > 0;
+    const phantom = selectAllFiltered > 0;
+    const open = phantom || ids.length > 0;
     if (approveBtn && unapproveBtn) {
-      const states = ids.map((id) => root.querySelector(`[data-treasury-row="${id}"]`)?.getAttribute('data-treasury-approved') || '0');
-      const allApproved = states.length > 0 && states.every((state) => state === '1');
-      const allPending = states.length > 0 && states.every((state) => state === '0');
-      approveBtn.hidden = allApproved;
-      unapproveBtn.hidden = allPending;
+      // With the whole filtered set selected the approval state of the rows still in flight is not
+      // known client-side: both actions stay available and the server skips what does not apply.
+      if (phantom) {
+        approveBtn.hidden = false;
+        unapproveBtn.hidden = false;
+      } else {
+        const states = ids.map((id) => root.querySelector(`[data-treasury-row="${id}"]`)?.getAttribute('data-treasury-approved') || '0');
+        const allApproved = states.length > 0 && states.every((state) => state === '1');
+        const allPending = states.length > 0 && states.every((state) => state === '0');
+        approveBtn.hidden = allApproved;
+        unapproveBtn.hidden = allPending;
+      }
     }
     const transferBtn = bar.querySelector('[data-treasury-bulk-action="transfer"]');
     const transferPick = bar.querySelector('[data-treasury-transfer-target]');
     const transferHint = bar.querySelector('[data-treasury-transfer-hint]');
     if (transferBtn) {
-      const accounts = ids.map((id) => root.querySelector(`[data-treasury-row="${id}"]`)?.getAttribute('data-treasury-account') || '');
-      const uniform = accounts.length > 0 && accounts.every((account) => account !== '' && account === accounts[0]);
-      transferBtn.disabled = !uniform;
-      transferBtn.title = uniform ? '' : (form?.getAttribute('data-msg-transfer-mixed') || '');
-      if (transferPick && uniform) {
-        [...transferPick.options].forEach((option) => {
-          option.hidden = option.value !== '' && option.value === accounts[0];
-        });
-      }
-      if (transferHint instanceof HTMLElement) {
-        const show = ids.length > 0 && !uniform;
-        transferHint.hidden = !show;
-        transferHint.textContent = show ? (form?.getAttribute('data-msg-transfer-mixed') || '') : '';
+      if (phantom) {
+        // The account of the rows not on screen is unknown: the server refuses the transfer when
+        // the filtered set mixes accounts, with its own message.
+        transferBtn.disabled = false;
+        transferBtn.title = '';
+        if (transferPick) {
+          [...transferPick.options].forEach((option) => {
+            option.hidden = false;
+          });
+        }
+        if (transferHint instanceof HTMLElement) {
+          transferHint.hidden = true;
+          transferHint.textContent = '';
+        }
+      } else {
+        const accounts = ids.map((id) => root.querySelector(`[data-treasury-row="${id}"]`)?.getAttribute('data-treasury-account') || '');
+        const uniform = accounts.length > 0 && accounts.every((account) => account !== '' && account === accounts[0]);
+        transferBtn.disabled = !uniform;
+        transferBtn.title = uniform ? '' : (form?.getAttribute('data-msg-transfer-mixed') || '');
+        if (transferPick && uniform) {
+          [...transferPick.options].forEach((option) => {
+            option.hidden = option.value !== '' && option.value === accounts[0];
+          });
+        }
+        if (transferHint instanceof HTMLElement) {
+          const show = ids.length > 0 && !uniform;
+          transferHint.hidden = !show;
+          transferHint.textContent = show ? (form?.getAttribute('data-msg-transfer-mixed') || '') : '';
+        }
       }
     }
     bar.classList.toggle('is-open', open);
     bar.setAttribute('aria-hidden', open ? 'false' : 'true');
-    if (count) count.textContent = String(ids.length);
-    renderTotals(ids);
+    if (count) count.textContent = String(phantom ? selectAllFiltered : ids.length);
+    // Amounts are only known for the rows on screen: the bar never shows a partial total as if it
+    // were the total of the whole filtered set.
+    renderTotals(phantom ? [] : ids);
   };
 
   // Endless ledger: rows appended while scrolling must join the bulk selection too, so the
@@ -5305,7 +5381,12 @@ function initTreasuryBulk() {
     checkboxes().forEach((cb) => {
       if (cb.dataset.bulkBound === '1') return;
       cb.dataset.bulkBound = '1';
-      cb.addEventListener('change', sync);
+      cb.addEventListener('change', () => {
+        // Unchecking one row after “all filtered” means “everything except this one”: the
+        // server-side scope cannot express that, so the selection falls back to the visible ids.
+        if (selectAllFiltered > 0 && !cb.checked) selectAllFiltered = 0;
+        sync();
+      });
     });
   };
 
@@ -5315,10 +5396,38 @@ function initTreasuryBulk() {
     root.querySelectorAll('[data-treasury-select-all]').forEach((master) => {
       if (master.dataset.bulkBound === '1') return;
       master.dataset.bulkBound = '1';
-      master.addEventListener('change', () => {
+      master.addEventListener('change', async () => {
         const table = master.closest('table');
-        (table ? [...table.querySelectorAll('[data-treasury-select]')] : []).forEach((cb) => {
-          cb.checked = master.checked;
+        const boxes = table ? [...table.querySelectorAll('[data-treasury-select]')] : [];
+        if (!master.checked) {
+          boxes.forEach((cb) => {
+            cb.checked = false;
+          });
+          selectAllFiltered = 0;
+          sync();
+          return;
+        }
+        // The ledger is fed while scrolling: when part of the filtered rows is still in flight,
+        // ask whether “all” means the whole filtered set or only what is on screen.
+        const total = filteredTotal();
+        let scope = 'visible';
+        if (total > loadedRowCount() && boxes.length > 0) {
+          const choice = await askBulkSelectAll(boxes.length, total);
+          if (choice === '') {
+            master.checked = false;
+            sync();
+            return;
+          }
+          scope = choice;
+        }
+        // “Select all” of the whole filtered set covers every group; “only the visible” stays on
+        // the table of the clicked checkbox. Re-queried after the dialog: rows may have arrived.
+        selectAllFiltered = scope === 'all' ? total : 0;
+        const targets = selectAllFiltered > 0
+          ? checkboxes()
+          : (table ? [...table.querySelectorAll('[data-treasury-select]')] : []);
+        targets.forEach((cb) => {
+          cb.checked = true;
         });
         sync();
       });
@@ -5328,9 +5437,47 @@ function initTreasuryBulk() {
         if (!(target instanceof HTMLInputElement) || !target.matches('[data-treasury-select]')) return;
         const boxes = [...table.querySelectorAll('[data-treasury-select]')];
         const checked = boxes.filter((box) => box.checked).length;
-        master.indeterminate = checked > 0 && checked < boxes.length;
-        master.checked = boxes.length > 0 && checked === boxes.length;
+        master.indeterminate = selectAllFiltered === 0 && checked > 0 && checked < boxes.length;
+        master.checked = selectAllFiltered > 0 || (boxes.length > 0 && checked === boxes.length);
       });
+    });
+  };
+
+  // Selection payload of a bulk action: explicit ids, or the current filters whenever the whole
+  // filtered set was chosen (the server resolves the rows, so the number of hidden fields stays
+  // small and PHP's form limits never truncate the selection).
+  const appendSelectionToBody = (body) => {
+    if (selectAllFiltered > 0) {
+      body.set('select_all', '1');
+      currentListFilterPairs().forEach(([name, value]) => body.set(name, value));
+      return;
+    }
+    selectedIds().forEach((id) => body.append('movement_ids[]', id));
+  };
+  const fillSelectionInputs = () => {
+    if (!idHost) return;
+    idHost.replaceChildren();
+    if (selectAllFiltered > 0) {
+      const flag = document.createElement('input');
+      flag.type = 'hidden';
+      flag.name = 'select_all';
+      flag.value = '1';
+      idHost.appendChild(flag);
+      currentListFilterPairs().forEach(([name, value]) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        idHost.appendChild(input);
+      });
+      return;
+    }
+    selectedIds().forEach((id) => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'movement_ids[]';
+      input.value = id;
+      idHost.appendChild(input);
     });
   };
 
@@ -5339,6 +5486,14 @@ function initTreasuryBulk() {
   root.addEventListener('socly:rows-appended', () => {
     bindCheckboxes();
     bindSelectAll();
+    // The whole filtered set was selected: rows that arrive later are part of it, so they show as
+    // selected too instead of appearing unchecked under a “N selezionati” bar.
+    if (selectAllFiltered > 0) {
+      checkboxes().forEach((cb) => {
+        cb.checked = true;
+      });
+      sync();
+    }
   });
 
   const pendingBanner = root.querySelector('[data-treasury-pending-banner]');
@@ -5358,6 +5513,9 @@ function initTreasuryBulk() {
   };
 
   // After an approval the totals (balance, income, expenses) change: they update immediately.
+  // The top band shows the flows of one fiscal year, so its pills are refreshed only while the page
+  // is displaying the year the payload refers to (for another year the boxes keep their own numbers
+  // until the next load, which is what the operator is looking at).
   const applyTotals = (totals) => {
     if (!totals || typeof totals !== 'object') return;
     const set = (key, text) => {
@@ -5367,10 +5525,16 @@ function initTreasuryBulk() {
       el.textContent = icon ? `${icon.outerHTML} ${text}` : text;
     };
     set('balance', totals.balance);
-    set('income', totals.income);
-    set('expense', totals.expense);
     const balanceEl = document.querySelector('[data-treasury-kpi="balance"]');
     if (balanceEl) balanceEl.classList.toggle('is-negative', !!totals.balance_negative);
+    const scopeEl = document.querySelector('[data-treasury-kpi-scope]');
+    const scope = scopeEl ? scopeEl.getAttribute('data-treasury-kpi-scope') || '' : '';
+    if (scope === '' || String(totals.year || '') !== scope) return;
+    set('income', totals.year_income);
+    set('expense', totals.year_expense);
+    set('result', totals.year_result);
+    const resultEl = document.querySelector('[data-treasury-kpi="result"]');
+    if (resultEl) resultEl.classList.toggle('is-negative', !!totals.year_result_negative);
   };
 
   // Approve one movement in place: no reload, filters and scroll position stay untouched.
@@ -5405,7 +5569,8 @@ function initTreasuryBulk() {
   bar.querySelectorAll('[data-treasury-bulk-action]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const ids = selectedIds();
-      if (ids.length === 0 || !form || !actionInput || !idHost) return;
+      const selected = selectionCount();
+      if (selected === 0 || !form || !actionInput || !idHost) return;
       const action = btn.getAttribute('data-treasury-bulk-action') || '';
       if (action === 'edit') return; // handled by the classification dialog below
       let message = btn.dataset.confirm || '';
@@ -5430,7 +5595,7 @@ function initTreasuryBulk() {
         }
         const template = form.getAttribute('data-msg-transfer-confirm') || '';
         if (template !== '') {
-          message = template.replace(':count', String(ids.length)).replace(':account', target);
+          message = template.replace(':count', String(selected)).replace(':account', target);
         }
       }
       if (message !== '') {
@@ -5450,14 +5615,7 @@ function initTreasuryBulk() {
           targetHidden.value = targetPick.value;
         }
         actionInput.value = 'transfer';
-        idHost.replaceChildren();
-        ids.forEach((id) => {
-          const input = document.createElement('input');
-          input.type = 'hidden';
-          input.name = 'movement_ids[]';
-          input.value = id;
-          idHost.appendChild(input);
-        });
+        fillSelectionInputs();
         form.hidden = false;
         form.requestSubmit();
         return;
@@ -5465,7 +5623,7 @@ function initTreasuryBulk() {
       const body = new FormData(form);
       body.set('action', action);
       body.append('ajax', '1');
-      ids.forEach((id) => body.append('movement_ids[]', id));
+      appendSelectionToBody(body);
       try {
         const res = await fetch(form.getAttribute('action') || '', {
           method: 'POST',
@@ -5497,6 +5655,7 @@ function initTreasuryBulk() {
             root.querySelector(`[data-treasury-row="${id}"]`)?.remove();
           });
         }
+        selectAllFiltered = 0;
         checkboxes.forEach((cb) => {
           cb.checked = false;
         });
@@ -5504,14 +5663,7 @@ function initTreasuryBulk() {
       } catch (err) {
         // Fallback: classic form submit (full reload) when AJAX is not available.
         actionInput.value = action;
-        idHost.replaceChildren();
-        ids.forEach((id) => {
-          const input = document.createElement('input');
-          input.type = 'hidden';
-          input.name = 'movement_ids[]';
-          input.value = id;
-          idHost.appendChild(input);
-        });
+        fillSelectionInputs();
         form.hidden = false;
         form.requestSubmit();
       }
@@ -5621,6 +5773,12 @@ function initTreasuryBulk() {
         const year = row instanceof HTMLElement ? String(row.getAttribute('data-movement-year') || '').trim() : '';
         if (/^\d{4}$/.test(year)) years.add(year);
       });
+      // Whole filtered set: the rows still in flight cannot tell their year, but the ledger filter
+      // can — when the list is filtered by year, every selected movement belongs to that year.
+      if (selectAllFiltered > 0 && years.size === 0) {
+        const filterYear = new URLSearchParams(window.location.search).get('year') || '';
+        if (/^\d{4}$/.test(filterYear)) years.add(filterYear);
+      }
       if (years.size !== 1) {
         [...budgetSelect.querySelectorAll('optgroup')].forEach((group) => group.remove());
         budgetSelect.value = '';
@@ -5655,12 +5813,11 @@ function initTreasuryBulk() {
       }
     };
     bar.querySelector('[data-treasury-bulk-action="edit"]')?.addEventListener('click', () => {
-      const ids = selectedIds();
-      if (ids.length === 0) return;
+      if (selectionCount() === 0) return;
       reset();
       syncBulkBudgetToMovementYear();
       if (summary instanceof HTMLElement) {
-        summary.textContent = msg('data-msg-summary').replace(':count', String(ids.length));
+        summary.textContent = msg('data-msg-summary').replace(':count', String(selectionCount()));
       }
       editDialog.showModal();
     });
@@ -5685,8 +5842,7 @@ function initTreasuryBulk() {
       if (notesToggle.checked && notesField instanceof HTMLTextAreaElement) notesField.focus();
     });
     applyBtn?.addEventListener('click', async () => {
-      const ids = selectedIds();
-      if (ids.length === 0) {
+      if (selectionCount() === 0) {
         editDialog.close();
         return;
       }
@@ -5739,14 +5895,14 @@ function initTreasuryBulk() {
       }
       const message = msg('data-msg-confirm')
         .replace(':changes', chosen.join(' · '))
-        .replace(':count', String(ids.length));
+        .replace(':count', String(selectionCount()));
       const ok = typeof appConfirm === 'function' ? await appConfirm(message) : window.confirm(message);
       if (!ok) return;
 
       const body = new FormData(form);
       body.set('action', 'update');
       body.append('ajax', '1');
-      ids.forEach((id) => body.append('movement_ids[]', id));
+      appendSelectionToBody(body);
       const setValue = (key, select) => {
         body.set(key, select instanceof HTMLSelectElement ? select.value : '');
       };
@@ -5804,6 +5960,63 @@ function initTreasuryBulk() {
   }
 }
 
+/**
+ * Copy of the “select all” question. The labels live in `messages.php` and reach the page through
+ * a layout meta, so no language is hardcoded here.
+ */
+function bulkSelectAllCopy() {
+  if (bulkSelectAllCopy._cache) return bulkSelectAllCopy._cache;
+  let copy = {};
+  try {
+    copy = JSON.parse(document.querySelector('meta[name="bulk-select-messages"]')?.content || '{}') || {};
+  } catch (err) {
+    copy = {};
+  }
+  bulkSelectAllCopy._cache = copy;
+  return copy;
+}
+
+/**
+ * “Select all” when the list is still loading (infinite scroll): the browser only knows the rows
+ * already painted. Ask whether the operator means every filtered row or just the visible ones.
+ *
+ * @param {number} visible rows currently on screen
+ * @param {number} total rows matching the filters
+ * @returns {Promise<'all'|'visible'|''>} the choice, '' when cancelled
+ */
+async function askBulkSelectAll(visible, total) {
+  const copy = bulkSelectAllCopy();
+  const fill = (template) => String(template || '')
+    .replace(':visible', String(visible))
+    .replace(':total', String(total));
+  const text = fill(copy.text);
+  if (typeof appChoose !== 'function') {
+    // No in-app dialog available: keep the conservative behaviour (visible rows only), never
+    // silently widen the selection to rows the operator cannot see.
+    return 'visible';
+  }
+  const choice = await appChoose(text, [
+    { id: 'visible', label: fill(copy.visible), kind: 'ghost' },
+    { id: 'all', label: fill(copy.all), kind: 'primary' },
+  ]);
+  return choice === 'all' || choice === 'visible' ? choice : '';
+}
+
+/**
+ * Current list state as query pairs, exactly the filters the server rendered (paging excluded):
+ * the bulk endpoints resolve “all filtered” with the same conditions as the list.
+ *
+ * @returns {Array<[string,string]>}
+ */
+function currentListFilterPairs() {
+  const pairs = [];
+  new URLSearchParams(window.location.search).forEach((value, key) => {
+    if (value === '' || key === 'page' || key === 'select_all') return;
+    pairs.push([key, value]);
+  });
+  return pairs;
+}
+
 function initMembersList() {
   const root = document.querySelector('[data-members-list]');
   if (!root) return;
@@ -5826,48 +6039,94 @@ function initMembersList() {
   const selectedIds = () =>
     checkboxes().filter((cb) => cb.checked).map((cb) => cb.value);
 
+  // “Select all” on a list that is still loading: 0 = only the rows on screen, > 0 = the whole
+  // filtered set. In the second case the bulk form posts the filters, not the ids: the server
+  // resolves them (a list of thousands of ids would not even fit the form limits).
+  let selectAllFiltered = 0;
+  const selectionCount = () => (selectAllFiltered > 0 ? selectAllFiltered : selectedIds().length);
+  const filteredTotal = () => Math.max(0, Number(root.getAttribute('data-members-total') || '0'));
+
   const syncBulkBar = () => {
     const ids = selectedIds();
     const boxes = checkboxes();
-    const open = ids.length > 0;
+    const phantom = selectAllFiltered > 0;
+    const open = phantom || ids.length > 0;
     if (bulkBar) {
       bulkBar.classList.toggle('is-open', open);
       bulkBar.setAttribute('aria-hidden', open ? 'false' : 'true');
     }
-    if (bulkCount) bulkCount.textContent = String(ids.length);
+    if (bulkCount) bulkCount.textContent = String(phantom ? selectAllFiltered : ids.length);
     if (selectAll) {
-      selectAll.indeterminate = ids.length > 0 && ids.length < boxes.length;
-      selectAll.checked = boxes.length > 0 && ids.length === boxes.length;
+      selectAll.indeterminate = !phantom && ids.length > 0 && ids.length < boxes.length;
+      selectAll.checked = phantom || (boxes.length > 0 && ids.length === boxes.length);
     }
   };
 
   root.addEventListener('change', (event) => {
     const target = event.target;
     if (target instanceof HTMLInputElement && target.matches('[data-member-select]')) {
+      // Unchecking one row after “all filtered” means “everything except this one”: the server-side
+      // scope can no longer express that, so the selection falls back to the visible ids.
+      if (selectAllFiltered > 0 && !target.checked) selectAllFiltered = 0;
       syncBulkBar();
     }
   });
-  selectAll?.addEventListener('change', () => {
-    const on = selectAll.checked;
+  selectAll?.addEventListener('change', async () => {
+    if (!selectAll.checked) {
+      selectAllFiltered = 0;
+      checkboxes().forEach((cb) => {
+        cb.checked = false;
+      });
+      syncBulkBar();
+      return;
+    }
+    const total = filteredTotal();
+    const visible = checkboxes().length;
+    let scope = 'visible';
+    if (total > visible && visible > 0) {
+      const choice = await askBulkSelectAll(visible, total);
+      if (choice === '') {
+        selectAll.checked = false;
+        syncBulkBar();
+        return;
+      }
+      scope = choice;
+    }
     checkboxes().forEach((cb) => {
-      cb.checked = on;
+      cb.checked = true;
     });
+    selectAllFiltered = scope === 'all' ? total : 0;
     syncBulkBar();
   });
 
   const submitBulk = (action, extra = {}) => {
     if (!bulkForm || !bulkActionInput || !bulkIdHost) return;
     const ids = selectedIds();
-    if (ids.length === 0) return;
+    if (selectionCount() === 0) return;
     bulkActionInput.value = action;
     bulkIdHost.replaceChildren();
-    ids.forEach((id) => {
-      const input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = 'member_ids[]';
-      input.value = id;
-      bulkIdHost.appendChild(input);
-    });
+    if (selectAllFiltered > 0) {
+      const flag = document.createElement('input');
+      flag.type = 'hidden';
+      flag.name = 'select_all';
+      flag.value = '1';
+      bulkIdHost.appendChild(flag);
+      currentListFilterPairs().forEach(([name, value]) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        bulkIdHost.appendChild(input);
+      });
+    } else {
+      ids.forEach((id) => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'member_ids[]';
+        input.value = id;
+        bulkIdHost.appendChild(input);
+      });
+    }
     if (extra.subject !== undefined && bulkForm.querySelector('[data-members-bulk-subject]')) {
       bulkForm.querySelector('[data-members-bulk-subject]').value = extra.subject;
     }
@@ -6007,6 +6266,13 @@ function initMembersList() {
         rows.forEach((row) => membersTableBody.appendChild(document.importNode(row, true)));
         nextPage += 1;
         if (typeof initDocumentRowLinks === 'function') initDocumentRowLinks(membersTableBody);
+        // Whole filtered set selected: rows arriving from the feed belong to it and are shown as
+        // selected, like the ones already on screen.
+        if (selectAllFiltered > 0) {
+          checkboxes().forEach((cb) => {
+            cb.checked = true;
+          });
+        }
         syncBulkBar();
         if (nextPage > totalPages || remainingRows() <= 0) {
           showMembersDone();
