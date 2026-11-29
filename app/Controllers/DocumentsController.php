@@ -531,7 +531,8 @@ final class DocumentsController extends BaseController
 
     /**
      * Start regenerating missing bank-statement excerpts for ledger movements in the period of
-     * the archived statement PDFs.
+     * the archived statement PDFs. With `movement_id` the job is scoped to the statement(s) that
+     * can contain that row (the “Genera ritaglio da estratto conto” button in the movement form).
      */
     public function repairExcerptsStart(Request $request): void
     {
@@ -544,7 +545,21 @@ final class DocumentsController extends BaseController
                 echo json_encode(['ok' => false, 'error' => __('documents.repair_excerpts_unavailable')], JSON_UNESCAPED_UNICODE);
                 return;
             }
-            $result = $service->startExcerptRepair($request->ip(), auth_user()['id'] ?? null);
+            $movementId = (int) $request->input('movement_id', 0);
+            // An older add-on does not know the scoped argument: fall back to the full repair
+            // instead of failing the request.
+            $supportsMovementScope = false;
+            if ($movementId > 0) {
+                try {
+                    $method = new \ReflectionMethod($service, 'startExcerptRepair');
+                    $supportsMovementScope = $method->getNumberOfParameters() >= 3;
+                } catch (\Throwable) {
+                    $supportsMovementScope = false;
+                }
+            }
+            $result = $supportsMovementScope
+                ? $service->startExcerptRepair($request->ip(), auth_user()['id'] ?? null, $movementId)
+                : $service->startExcerptRepair($request->ip(), auth_user()['id'] ?? null);
             if (empty($result['ok'])) {
                 $error = (string) ($result['error'] ?? 'empty');
                 if ($error === 'resource_busy') {
@@ -565,11 +580,19 @@ final class DocumentsController extends BaseController
                     ], JSON_UNESCAPED_UNICODE);
                     return;
                 }
+                // Scoped failures (one movement) have their own explanation; everything else keeps
+                // the generic “not available / already in place” copy.
+                $scopedMessages = [
+                    'not_found' => __('documents.repair_excerpt_not_found'),
+                    'not_imported' => __('documents.repair_excerpt_not_imported'),
+                    'already' => __('documents.repair_excerpt_already'),
+                    'no_statement' => __('documents.repair_excerpt_no_statement'),
+                ];
                 echo json_encode([
                     'ok' => false,
                     'error' => $error === 'empty'
                         ? __('documents.repair_excerpts_synced')
-                        : __('documents.repair_excerpts_unavailable'),
+                        : ($scopedMessages[$error] ?? __('documents.repair_excerpts_unavailable')),
                     'synced' => $error === 'empty',
                 ], JSON_UNESCAPED_UNICODE);
                 return;

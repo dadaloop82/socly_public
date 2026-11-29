@@ -4357,6 +4357,13 @@ return [
         'repair_excerpts_synced' => 'Every cash movement linked to a bank statement already has its excerpt.',
         'repair_excerpts_unavailable' => 'The bank-statement import add-on is not available.',
         'repair_excerpts_retry' => 'Excerpt generation stopped (the server returned a non-JSON response). Try again — crops already stored are kept.',
+        // “Generate excerpt” button on a single movement (statement add-on).
+        'repair_excerpt_movement' => 'Generate statement excerpt',
+        'repair_excerpt_movement_hint' => 'This movement has no excerpt yet: it can be cut from the archived statement.',
+        'repair_excerpt_not_found' => 'Movement not found.',
+        'repair_excerpt_not_imported' => 'This movement does not come from an imported statement.',
+        'repair_excerpt_already' => 'This movement already has its excerpt.',
+        'repair_excerpt_no_statement' => 'No archived statement covers this movement date.',
         'section_documents' => 'Minutes & documents',
         'section_treasury' => 'Cash book',
         'section_members' => 'Members',

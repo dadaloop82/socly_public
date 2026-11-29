@@ -17093,6 +17093,14 @@ select.is-remote-choice {
   align-items: center;
   gap: 0.35rem;
 }
+/* Missing excerpt: the “Genera ritaglio da estratto conto” action sits under the explanation. */
+.treasury-statement-repair {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: start;
+  margin-top: 0.55rem;
+}
+.treasury-statement-repair p { margin: 0; }
 .treasury-row-statement {
   display: flex;
   align-items: center;

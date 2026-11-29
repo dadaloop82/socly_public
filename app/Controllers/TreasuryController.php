@@ -421,6 +421,9 @@ final class TreasuryController extends BaseController
                 ['movement:' . (int) $movement['id']],
                 self::STATEMENT_SOURCE_SECTION
             )['movement:' . (int) $movement['id']] ?? [],
+            // Optional bank-statement add-on: the form offers “Genera ritaglio da estratto conto”
+            // only when the excerpt is missing and the add-on can cut it.
+            'statement_excerpt_repair' => statement_excerpt_gap(),
             // Same ledger anomalies as the list warning mark: shown next to the relevant fields.
             'movement_anomalies' => $this->treasury->ledgerAnomaliesById([(int) $movement['id']])[(int) $movement['id']] ?? [],
         ], $embed ? 'layouts/embed' : 'layouts/app');

@@ -10,6 +10,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- Prima cassa: when a movement imported from a bank statement has **no excerpt**, its card offers
+  **“Genera ritaglio da estratto conto”** (bank-statement add-on 1.5.10). The repair is scoped to
+  the archived statement(s) that can contain that row, runs with the usual progress overlay and
+  reloads the page so the crop appears; other movements of the same statement are completed in the
+  same pass. A movement that did not come from a statement, already has the excerpt, or has no
+  archived statement covering its date gets its own message instead of doing nothing.
 - **Settings → Operazioni periodiche**: a small scheduler for the tasks Socly runs by itself. Each
   operation has its frequency, an enable switch, the last/next run and a **Esegui ora** button; the
   same registry runs automatically on authenticated requests (a check at most every 5 minutes) and

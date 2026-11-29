@@ -761,6 +761,41 @@ $statementCrops = is_array($statement_crops ?? null) ? $statement_crops : [];
         </div>
     </dialog>
     <?php endif; ?>
+    <?php
+    // Missing excerpt on a movement imported from a bank statement: offer to cut it now, scoped to
+    // the statement(s) that can contain this row. Hidden when the optional add-on is not active.
+    $excerptRepair = is_array($statement_excerpt_repair ?? null) ? $statement_excerpt_repair : [];
+    $canRepairExcerpt = $statementCrops === []
+        && !empty($isEdit)
+        && (int) ($movementId ?? 0) > 0
+        && isset($anomalyByField['statement_evidence'])
+        && !empty($excerptRepair['available'])
+        && can('documents.manage');
+    ?>
+    <?php if ($canRepairExcerpt): ?>
+        <div class="treasury-statement-repair">
+            <p class="muted"><?= e(__('documents.repair_excerpt_movement_hint')) ?></p>
+            <button
+                type="button"
+                class="btn btn-sm"
+                data-repair-excerpts
+                data-no-busy
+                data-repair-start="<?= e(url('/documents/repair-excerpts?movement_id=' . (int) $movementId)) ?>"
+                data-repair-tick="<?= e(url('/documents/repair-excerpts/tick')) ?>"
+                data-repair-missing="1"
+                data-repair-addon="1"
+                data-repair-title="<?= e(__('documents.repair_excerpts_title')) ?>"
+                data-repair-starting="<?= e(__('documents.repair_excerpts_starting')) ?>"
+                data-repair-working="<?= e(__('documents.repair_excerpts_working')) ?>"
+                data-repair-eta="<?= e(__('documents.repair_excerpts_eta')) ?>"
+                data-repair-done="<?= e(__('documents.repair_excerpts_done')) ?>"
+                data-repair-failed="<?= e(__('documents.repair_excerpts_failed')) ?>"
+                data-repair-synced="<?= e(__('documents.repair_excerpts_synced')) ?>"
+                data-repair-unavailable="<?= e(__('documents.repair_excerpts_unavailable')) ?>"
+                data-repair-retry="<?= e(__('documents.repair_excerpts_retry')) ?>"
+            ><?= e(__('documents.repair_excerpt_movement')) ?></button>
+        </div>
+    <?php endif; ?>
     <?php if (can('documents.view')): ?>
         <p class="muted">
             <a href="<?= e(url('/documents?section=bank_statement_import')) ?>" target="_blank" rel="noopener"><?= e(__('treasury.statement_evidence_open')) ?></a>

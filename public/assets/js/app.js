@@ -18224,9 +18224,11 @@ function initRepairExcerpts() {
     try {
       const startData = await postJson(startUrl, new URLSearchParams({ _token: token }), 2);
       if (!startData?.ok || !startData.job) {
-        const emptyMsg = button.getAttribute('data-repair-synced')
+        // The server explains the scoped failure (“movimento non trovato”, “ritaglio già
+        // presente”, …): that message wins over the generic “already in place”.
+        const emptyMsg = startData?.error
+          || button.getAttribute('data-repair-synced')
           || button.getAttribute('data-repair-unavailable')
-          || startData?.error
           || 'start failed';
         throw new Error(emptyMsg);
       }

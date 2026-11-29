@@ -4357,6 +4357,13 @@ return [
         'repair_excerpts_synced' => 'Alle Kassabuchungen zu den Kontoauszügen haben bereits einen Ausschnitt.',
         'repair_excerpts_unavailable' => 'Das Add-on Kontoauszüge importieren ist nicht verfügbar.',
         'repair_excerpts_retry' => 'Die Ausschnitt-Erzeugung wurde unterbrochen (keine gültige JSON-Antwort). Erneut versuchen — bereits gespeicherte Ausschnitte bleiben erhalten.',
+        // “Generate excerpt” button on a single movement (statement add-on).
+        'repair_excerpt_movement' => 'Ritaglio aus Kontoauszug erzeugen',
+        'repair_excerpt_movement_hint' => 'Der Ausschnitt dieser Buchung fehlt: Er kann aus dem archivierten Kontoauszug erzeugt werden.',
+        'repair_excerpt_not_found' => 'Buchung nicht gefunden.',
+        'repair_excerpt_not_imported' => 'Diese Buchung stammt nicht aus einem importierten Kontoauszug.',
+        'repair_excerpt_already' => 'Der Ausschnitt dieser Buchung ist bereits vorhanden.',
+        'repair_excerpt_no_statement' => 'Kein archivierter Kontoauszug deckt das Datum dieser Buchung ab.',
         'section_documents' => 'Protokolle und Dokumente',
         'section_treasury' => 'Kassa',
         'section_members' => 'Mitglieder',

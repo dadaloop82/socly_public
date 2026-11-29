@@ -3738,6 +3738,13 @@ return [
         'repair_excerpts_synced' => 'Tutti i movimenti relativi agli estratti conto hanno già il ritaglio.',
         'repair_excerpts_unavailable' => 'L’add-on Import estratti conto non è disponibile.',
         'repair_excerpts_retry' => 'La generazione dei ritagli si è interrotta (risposta non valida dal server). Riprova: i ritagli già fatti restano.',
+        // “Generate excerpt” button on a single movement (statement add-on).
+        'repair_excerpt_movement' => 'Genera ritaglio da estratto conto',
+        'repair_excerpt_movement_hint' => 'Il ritaglio di questo movimento non c’è: puoi generarlo dall’estratto conto archiviato.',
+        'repair_excerpt_not_found' => 'Movimento non trovato.',
+        'repair_excerpt_not_imported' => 'Questo movimento non proviene da un estratto conto importato.',
+        'repair_excerpt_already' => 'Il ritaglio di questo movimento è già presente.',
+        'repair_excerpt_no_statement' => 'Nessun estratto conto archiviato copre la data di questo movimento.',
         'section_documents' => 'Verbali e documenti',
         'section_treasury' => 'Prima cassa',
         'section_members' => 'Soci',
