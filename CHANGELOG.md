@@ -170,6 +170,17 @@ every 100 patches bump the series, and each bump is published to this rep come o
   accepted from the caller too. All three produce the same band (0.82646…0.88002 for the 0,50 € fee of
   the November 2025 statement, instead of running into the 386,00 € transfer under it), which matters now
   that the archived excerpts are regenerated from scratch (add-on 1.5.8).
+- Bank-statement verify cards: a movement already confirmed — “Questo movimento è corretto”, “Applica le
+  modifiche”, “Aggiungi a prima cassa”, “Collega” — no longer comes back because the operator completes
+  the **classification** afterwards (cost centre, category, RUNTS line, payment method). The stored
+  confirmation covered all nine compared fields, so filling the cost centre of a row that had just been
+  checked reopened its card: the confirmation now has a second fingerprint over the **facts a statement
+  can prove** (date, direction, amount, description, counterparty), and confirmations saved by the
+  previous releases keep working while the statement still proves the same facts. “Aggiungi a prima
+  cassa”/“Collega” record the confirmation themselves, so a handled row never comes back. Measured on the
+  live archive (855 confirmations): 825 stay closed, 30 come back because the movement was edited after
+  the confirmation on a fact the statement proves — typically the POS value date vs operation date
+  (add-on 1.5.9).
 - Bank-statement audit: the “pages with no rows” notice only reports a **real gap** — a page with
   text and zero rows **between** the first and the last page that produced rows. Cover pages,
   summary/signature pages at the end and blank separators are not a reading problem and are no longer
