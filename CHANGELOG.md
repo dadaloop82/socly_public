@@ -140,10 +140,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
   cash-book movement (same image is reused; a different cut replaces the previous one).
 - Gestione Controparti: list ordered by number of movements; similar spellings are suggested
   for aggregation into one canonical name.
-- Gestione Controparti: the merge button reads “Aggrega tutti con …”; the canonical target is now
-  the **longest spelling** of the group (the most complete label, e.g. “Amazon Italia Srl” over
-  “Amazon”), and the number of movements only breaks a length tie. Trailing punctuation does not
-  make a name “longer”.
+- Gestione Controparti: the merge button reads “Aggrega tutti con …”; the canonical target is the
+  spelling used by **most movements** (the operators' habit wins), and only when the top spellings
+  are tied does the **longest** one win (the most complete label, e.g. “Amazon Italia Srl” over
+  “Amazon”). Trailing punctuation does not make a name “longer”.
 - Gestione Controparti: each merge suggestion offers “Mostra questi movimenti” (secondary button)
   to open every spelling of the group in the movements dialog before aggregating.
 - Bilancio Preventivo: year cards oldest → newest; the current calendar year is highlighted when

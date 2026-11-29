@@ -2728,17 +2728,36 @@ final class TreasuryService
             if (count($indexes) < 2) {
                 continue;
             }
-            // Canonical spelling of the group: the longest label carries the most information
-            // (“Amazon Italia Srl” is better than “Amazon”), so when in doubt the longer one wins.
-            // Trailing punctuation is ignored (a final dot is not a longer name); usage only breaks
-            // a length tie, then the natural order keeps the list stable.
-            usort($indexes, static function (int $a, int $b) use ($items): int {
+            // Canonical spelling: the spelling used by most movements wins — the operator's habit
+            // is the strongest signal, so the majority is never overridden by a longer label.
+            // Only a tie at the top is a doubt: then the longer label wins (it carries more
+            // information: “Amazon Italia Srl” over “Amazon”), ignoring trailing punctuation,
+            // and the natural order keeps the list stable.
+            $topMovements = 0;
+            foreach ($indexes as $idx) {
+                $topMovements = max($topMovements, (int) $items[$idx]['movements']);
+            }
+            usort($indexes, static function (int $a, int $b) use ($items, $topMovements): int {
                 $nameA = (string) $items[$a]['name'];
                 $nameB = (string) $items[$b]['name'];
+                $movesA = (int) $items[$a]['movements'];
+                $movesB = (int) $items[$b]['movements'];
+                $topA = $movesA === $topMovements;
+                $topB = $movesB === $topMovements;
+                // The names used by the most movements always come first: the canonical is one of
+                // them even when a longer spelling exists in the group.
+                if ($topA !== $topB) {
+                    return $topA ? -1 : 1;
+                }
                 $lengthA = mb_strlen(rtrim($nameA, " .,;:-"));
                 $lengthB = mb_strlen(rtrim($nameB, " .,;:-"));
-                return ($lengthB <=> $lengthA)
-                    ?: ($items[$b]['movements'] <=> $items[$a]['movements'])
+                if ($topA && $topB) {
+                    // Tie for the most used spelling: this is the doubt, the longer name wins.
+                    return ($lengthB <=> $lengthA) ?: strnatcasecmp($nameA, $nameB);
+                }
+                // Below the top: most used first, then the longer label, then the natural order.
+                return ($movesB <=> $movesA)
+                    ?: ($lengthB <=> $lengthA)
                     ?: strnatcasecmp($nameA, $nameB);
             });
             $names = [];
