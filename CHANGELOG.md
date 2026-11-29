@@ -144,6 +144,16 @@ every 100 patches bump the series, and each bump is published to this rep come o
   line that carries the amount instead of the first line of the block.
   Verified on a real 520-movement statement: 520 crops, **0 borders on ink**, 0 sliced lines,
   0 anchored lines lost, each excerpt holding exactly one date and its own amount (add-on 1.5.4).
+- Bank-statement excerpts: the excerpt **stays inside its own row**. The ruled table of the statement
+  inks the vertical rules on nearly every scanline, so the “widen to the next blank row” pass found no
+  blank row *inside* the table and walked past the last line of the movement, up to the end of the
+  table: on a real November 2025 statement the excerpt of the 0,50 € fee showed, under it, the
+  386,00 € transfer printed in the next row (and the fee line itself was sliced at the top). Table
+  rules are now recognised as columns dark on the whole page and ignored, so blank rows exist again
+  between printed lines; on top of that the borders computed against the movements above/below are
+  handed to the widening and applied **after** it, so the cosmetic pass can never reopen the space
+  already closed between two movements. Verified on the same statement (55 movements, 7 pages):
+  before, 12 excerpts contained the dated line of another operation — after, 0 (add-on 1.5.5).
 - Bank-statement audit: the “pages with no rows” notice only reports a **real gap** — a page with
   text and zero rows **between** the first and the last page that produced rows. Cover pages,
   summary/signature pages at the end and blank separators are not a reading problem and are no longer
