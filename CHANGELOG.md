@@ -151,6 +151,9 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- Navigation wait card (“Cambio sezione”): generic links such as **Indietro**, Chiudi, Annulla, the
+  pager arrows and the page numbers no longer read “Sto aprendo «Indietro»…”: they show a plain
+  “Sto caricando la pagina…”. Named destinations keep their label.
 - Prima cassa: the drill-down opened from **“Mostra questi movimenti”** (several spellings of the
   same counterparty) now stays with the ledger across paging, opening a movement and the prev/next
   arrows. The multi-name filter (`names[]`) is carried in the list state and in the `ret` handed to

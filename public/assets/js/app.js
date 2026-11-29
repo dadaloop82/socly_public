@@ -3239,6 +3239,20 @@ function busyMessageCatalog() {
   return busyMessageCatalog._cache;
 }
 
+/**
+ * Label compared ignoring case, quotes/arrows and repeated spaces. The “generic navigation”
+ * labels (back, close, cancel, pager) arrive localised from the layout meta, so the comparison
+ * stays language-neutral.
+ */
+function normalizeBusyLabel(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[«»‹›←→\u2190-\u21ff]/g, ' ')
+    .replace(/[.,;:!?]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function resolveBusyCopy(source) {
   const msgs = busyMessageCatalog();
   const fallback = {
@@ -3329,6 +3343,23 @@ function resolveBusyCopy(source) {
       || ''
     ).replace(/\s+/g, ' ').trim();
     if (label !== '' && msgs.open_text) {
+      // Generic navigation (back, close, cancel, pager, page numbers): quoting the label would
+      // read “Sto aprendo «Indietro»…”. A plain “loading the page” line is enough.
+      const plainLabel = normalizeBusyLabel(label);
+      const genericLabels = Array.isArray(msgs.generic_labels)
+        ? msgs.generic_labels.map(normalizeBusyLabel)
+        : [];
+      const rel = String(source.rel || '').toLowerCase();
+      const isGenericNavigation = rel === 'prev' || rel === 'next'
+        || genericLabels.includes(plainLabel)
+        || /^[0-9]+$/.test(plainLabel);
+      if (isGenericNavigation && msgs.open_text_plain) {
+        return {
+          title: msgs.open_title || fallback.title,
+          text: String(msgs.open_text_plain),
+          maxMs: APP_BUSY_OPEN_MAX_MS,
+        };
+      }
       const short = label.length > 42 ? `${label.slice(0, 39)}…` : label;
       return {
         title: msgs.open_title || fallback.title,

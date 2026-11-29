@@ -57,6 +57,15 @@ $year = date('Y');
         'filter_text' => (string) __('common.busy_filter_text'),
         'open_title' => (string) __('common.busy_open_title'),
         'open_text' => (string) __('common.busy_open_text'),
+        // Plain copy for back/close/pager links: quoting “Indietro” in the wait card is noise.
+        'open_text_plain' => (string) __('common.busy_open_text_plain'),
+        'generic_labels' => array_values(array_filter([
+            (string) __('common.back'),
+            (string) __('common.close'),
+            (string) __('common.cancel'),
+            (string) __('common.pager_prev'),
+            (string) __('common.pager_next'),
+        ])),
         'save_title' => (string) __('common.busy_save_title'),
         'save_text' => (string) __('common.busy_save_text'),
         'login_title' => (string) __('common.busy_login_title'),

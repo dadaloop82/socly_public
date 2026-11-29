@@ -4194,6 +4194,7 @@ return [
         'busy_filter_text' => 'Sto applicando i filtri…',
         'busy_open_title' => 'Cambio sezione',
         'busy_open_text' => 'Sto aprendo «:name»…',
+        'busy_open_text_plain' => 'Sto caricando la pagina…',
         'busy_save_title' => 'Salvataggio',
         'busy_save_text' => 'Sto salvando…',
         'busy_login_title' => 'Accesso',

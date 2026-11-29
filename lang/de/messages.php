@@ -2817,6 +2817,7 @@ return [
         'busy_filter_text' => 'Filter werden angewendet…',
         'busy_open_title' => 'Bereich wechseln',
         'busy_open_text' => 'Öffne „:name“…',
+        'busy_open_text_plain' => 'Seite wird geladen…',
         'busy_save_title' => 'Speichern',
         'busy_save_text' => 'Änderungen werden gespeichert…',
         'busy_login_title' => 'Anmeldung',

@@ -2817,6 +2817,7 @@ return [
         'busy_filter_text' => 'Applying your filters…',
         'busy_open_title' => 'Changing section',
         'busy_open_text' => 'Opening “:name”…',
+        'busy_open_text_plain' => 'Loading the page…',
         'busy_save_title' => 'Saving',
         'busy_save_text' => 'Saving your changes…',
         'busy_login_title' => 'Signing in',
