@@ -1737,6 +1737,32 @@ final class TreasuryController extends BaseController
                 $clean['page'] = (string) $page;
             }
         }
+        // Multi-spelling supplier drill-down (“Mostra questi movimenti” on a merge group): the
+        // filter is a list, so it cannot pass the scalar loop above. Keeping it here means the
+        // prev/next arrows of a movement stay inside that counterparty group.
+        $rawNames = $parsed['names'] ?? null;
+        if (is_string($rawNames)) {
+            $rawNames = [$rawNames];
+        }
+        if (is_array($rawNames)) {
+            $names = [];
+            foreach ($rawNames as $piece) {
+                if (!is_scalar($piece)) {
+                    continue;
+                }
+                $piece = trim((string) preg_replace('/\s+/u', ' ', (string) $piece));
+                if ($piece === '' || mb_strlen($piece) > 190) {
+                    continue;
+                }
+                $names[mb_strtolower($piece)] = $piece;
+                if (count($names) >= 40) {
+                    break;
+                }
+            }
+            if ($names !== []) {
+                $clean['names'] = array_values($names);
+            }
+        }
 
         return $clean;
     }

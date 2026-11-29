@@ -66,6 +66,18 @@ $filterRunts = (string) ($filters['runts_line'] ?? '');
 $filterApproval = (string) ($filters['approval'] ?? '');
 $filterAnomaly = (string) ($filters['anomaly'] ?? '');
 $filterBeneficiary = (string) ($filters['beneficiary'] ?? '');
+// “Mostra questi movimenti” on a merge group filters by several spellings at once (`names[]`).
+// They must travel with the pager, the drill-down links and the `ret` handed to the edit page:
+// otherwise the prev/next arrows of a movement navigate the whole register.
+$filterBeneficiaries = [];
+if (is_array($filters['beneficiaries'] ?? null)) {
+    foreach ($filters['beneficiaries'] as $beneficiaryName) {
+        $beneficiaryName = trim((string) $beneficiaryName);
+        if ($beneficiaryName !== '') {
+            $filterBeneficiaries[] = $beneficiaryName;
+        }
+    }
+}
 $filterNoCounterparty = (string) ($filters['no_counterparty'] ?? '');
 $rowAnomaliesMap = is_array($row_anomalies ?? null) ? $row_anomalies : [];
 $filterIds = trim((string) ($filters['ids'] ?? ''));
@@ -81,6 +93,7 @@ $hasActiveFilters = trim((string) ($search_query ?? '')) !== ''
     || $filterApproval !== ''
     || $filterAnomaly !== ''
     || $filterBeneficiary !== ''
+    || $filterBeneficiaries !== []
     || $filterNoCounterparty !== ''
     || $filterIds !== '';
 // Pager: keep search, filters and sort when moving between pages (cost centre and Model D line too:
@@ -102,6 +115,10 @@ $pagerQuery = array_filter([
     'sort' => $sort,
     'group' => !empty($group_by_category) ? '1' : '0',
 ], static fn ($value): bool => (string) $value !== '');
+// The multi-spelling supplier filter is a list, so it is added after the string filter above.
+if ($filterBeneficiaries !== []) {
+    $pagerQuery['names'] = $filterBeneficiaries;
+}
 $currentPage = (int) ($page ?? 1);
 $totalPages = (int) ($pages ?? 1);
 $pageUrl = static fn (int $p): string => url('/treasury?' . http_build_query(array_merge($pagerQuery, ['page' => $p])));
@@ -170,6 +187,9 @@ if ($filterAnomaly !== '') {
 if ($filterBeneficiary !== '') {
     $ledgerParams['beneficiary'] = $filterBeneficiary;
 }
+if ($filterBeneficiaries !== []) {
+    $ledgerParams['names'] = $filterBeneficiaries;
+}
 if ($filterNoCounterparty !== '') {
     $ledgerParams['no_counterparty'] = '1';
 }
@@ -185,11 +205,11 @@ $accountFilterUrl = static function (string $accountKey) use ($ledgerParams): st
 };
 // Supplier drill-down: “show every movement again” keeps the other filters.
 $supplierResetParams = $ledgerParams;
-unset($supplierResetParams['beneficiary'], $supplierResetParams['no_counterparty']);
+unset($supplierResetParams['beneficiary'], $supplierResetParams['names'], $supplierResetParams['no_counterparty']);
 $supplierResetUrl = url('/treasury') . ($supplierResetParams !== [] ? '?' . http_build_query($supplierResetParams) : '');
 // Register drill-down for a row without any counterparty: clearing the filter keeps the rest.
 $noCounterpartyResetParams = $ledgerParams;
-unset($noCounterpartyResetParams['no_counterparty'], $noCounterpartyResetParams['beneficiary']);
+unset($noCounterpartyResetParams['no_counterparty'], $noCounterpartyResetParams['beneficiary'], $noCounterpartyResetParams['names']);
 $noCounterpartyResetUrl = url('/treasury') . ($noCounterpartyResetParams !== [] ? '?' . http_build_query($noCounterpartyResetParams) : '');
 ?>
 <div class="page-header">
@@ -254,7 +274,13 @@ $freeLiquidity = (float) $ledger['balance'] - $restrictedTotal;
             <form class="treasury-overview-year" method="get" action="<?= e(url('/treasury')) ?>" data-live-filter>
                 <?php foreach ($pagerQuery as $hiddenName => $hiddenValue): ?>
                     <?php if ((string) $hiddenName === 'year') { continue; } ?>
-                    <input type="hidden" name="<?= e((string) $hiddenName) ?>" value="<?= e((string) $hiddenValue) ?>">
+                    <?php if (is_array($hiddenValue)): ?>
+                        <?php foreach ($hiddenValue as $hiddenItem): ?>
+                            <input type="hidden" name="<?= e((string) $hiddenName) ?>[]" value="<?= e((string) $hiddenItem) ?>">
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <input type="hidden" name="<?= e((string) $hiddenName) ?>" value="<?= e((string) $hiddenValue) ?>">
+                    <?php endif; ?>
                 <?php endforeach; ?>
                 <?= field('select', [
                     'name' => 'year',
@@ -654,10 +680,11 @@ if ($filterYear !== '' && !isset($yearFilterOptions[$filterYear])) {
     </div>
 <?php endif; ?>
 
-<?php if ($filterBeneficiary !== ''): ?>
+<?php $supplierFilterLabel = $filterBeneficiary !== '' ? $filterBeneficiary : implode(' · ', $filterBeneficiaries); ?>
+<?php if ($supplierFilterLabel !== ''): ?>
     <div class="setup-hint muted treasury-supplier-notice" data-treasury-supplier-notice>
         <span><?= e(__('treasury.suppliers_filter_active', [
-            'name' => $filterBeneficiary,
+            'name' => $supplierFilterLabel,
             'count' => (string) (int) ($total_rows ?? 0),
         ])) ?></span>
         <a class="btn btn-ghost btn-sm" href="<?= e($supplierResetUrl) ?>"><?= e(__('treasury.suppliers_filter_clear')) ?></a>

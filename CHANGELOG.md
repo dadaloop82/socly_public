@@ -151,6 +151,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- Prima cassa: the drill-down opened from **“Mostra questi movimenti”** (several spellings of the
+  same counterparty) now stays with the ledger across paging, opening a movement and the prev/next
+  arrows. The multi-name filter (`names[]`) is carried in the list state and in the `ret` handed to
+  the edit page; before, those arrows walked the whole register.
 - Navigation wait card (“Cambio sezione / Sto aprendo «…»”): it now disappears after at most
   **5 seconds** instead of waiting for the 30-second safety cap, and immediately when the click opens
   a dialog — a click that does not actually change page can no longer leave the overlay in the way.
