@@ -238,6 +238,19 @@ $noCounterpartyResetUrl = url('/treasury') . ($noCounterpartyResetParams !== [] 
 $overviewData = is_array($overview ?? null) ? $overview : [];
 $overviewYear = (int) ($overviewData['year'] ?? date('Y'));
 $overviewYearOptions = is_array($overviewData['years'] ?? null) ? $overviewData['years'] : [];
+$overviewPrevYear = isset($overviewData['prev_year']) && $overviewData['prev_year'] !== null
+    ? (int) $overviewData['prev_year']
+    : null;
+$overviewNextYear = isset($overviewData['next_year']) && $overviewData['next_year'] !== null
+    ? (int) $overviewData['next_year']
+    : null;
+// The stepper keeps every other filter (search, category, wallet, …) and only swaps the exercise.
+$overviewYearUrl = static function (int $target) use ($pagerQuery): string {
+    $params = $pagerQuery;
+    unset($params['year']);
+    $params['year'] = (string) $target;
+    return url('/treasury?' . http_build_query($params));
+};
 $fiscal = is_array($overviewData['fiscal'] ?? null) ? $overviewData['fiscal'] : [];
 $fiscalIncome = (float) ($fiscal['income'] ?? 0);
 $fiscalExpense = (float) ($fiscal['expense'] ?? 0);
@@ -271,38 +284,57 @@ $freeLiquidity = (float) $ledger['balance'] - $restrictedTotal;
             <span class="treasury-overview-hint"><?= e(__('treasury.overview_liquidity_hint')) ?></span>
         </div>
         <div class="treasury-overview-period">
-            <form class="treasury-overview-year" method="get" action="<?= e(url('/treasury')) ?>" data-live-filter>
-                <?php foreach ($pagerQuery as $hiddenName => $hiddenValue): ?>
-                    <?php if ((string) $hiddenName === 'year') { continue; } ?>
-                    <?php if (is_array($hiddenValue)): ?>
-                        <?php foreach ($hiddenValue as $hiddenItem): ?>
-                            <input type="hidden" name="<?= e((string) $hiddenName) ?>[]" value="<?= e((string) $hiddenItem) ?>">
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <input type="hidden" name="<?= e((string) $hiddenName) ?>" value="<?= e((string) $hiddenValue) ?>">
-                    <?php endif; ?>
-                <?php endforeach; ?>
-                <?= field('select', [
-                    'name' => 'year',
-                    'id' => 'treasury-overview-year',
-                    'label' => (string) __('treasury.overview_period_label'),
-                    'value' => (string) $overviewYear,
-                    'context' => 'filter',
-                    'include_empty' => false,
-                    'options' => $overviewYearOptions,
-                ]) ?>
-                <noscript>
-                    <button type="submit" class="btn btn-ghost btn-sm"><?= e(__('treasury.overview_year_apply')) ?></button>
-                </noscript>
-            </form>
-            <div class="treasury-overview-actions">
-                <?php if ($canManage): ?>
-                    <a class="btn btn-ghost btn-sm" href="<?= e(url('/budgets')) ?>"><?= e(__('budget.title')) ?></a>
+            <label class="treasury-overview-period-label" for="treasury-overview-year"><?= e(__('treasury.overview_period_label')) ?></label>
+            <div class="treasury-overview-period-controls">
+                <?php if ($overviewPrevYear !== null): ?>
+                    <a class="treasury-overview-year-step" href="<?= e($overviewYearUrl($overviewPrevYear)) ?>"
+                       title="<?= e(__('treasury.overview_year_prev')) ?>" aria-label="<?= e(__('treasury.overview_year_prev')) ?>">‹</a>
+                <?php else: ?>
+                    <span class="treasury-overview-year-step is-disabled" aria-hidden="true">‹</span>
                 <?php endif; ?>
-                <?php if (can('settings.manage')): ?>
-                    <a class="btn btn-ghost btn-sm" href="<?= e(url('/settings#treasury-accounts')) ?>"><?= e(__('settings.treasury_accounts_title')) ?></a>
+                <form class="treasury-overview-year" method="get" action="<?= e(url('/treasury')) ?>" data-live-filter>
+                    <?php foreach ($pagerQuery as $hiddenName => $hiddenValue): ?>
+                        <?php if ((string) $hiddenName === 'year') { continue; } ?>
+                        <?php if (is_array($hiddenValue)): ?>
+                            <?php foreach ($hiddenValue as $hiddenItem): ?>
+                                <input type="hidden" name="<?= e((string) $hiddenName) ?>[]" value="<?= e((string) $hiddenItem) ?>">
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <input type="hidden" name="<?= e((string) $hiddenName) ?>" value="<?= e((string) $hiddenValue) ?>">
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                    <?= field('select', [
+                        'name' => 'year',
+                        'id' => 'treasury-overview-year',
+                        'label' => '',
+                        'value' => (string) $overviewYear,
+                        'context' => 'filter',
+                        'include_empty' => false,
+                        'options' => $overviewYearOptions,
+                        'input_class' => 'treasury-overview-year-input',
+                        'attrs' => ['aria-label' => (string) __('treasury.overview_period_label')],
+                    ]) ?>
+                    <noscript>
+                        <button type="submit" class="btn btn-ghost btn-sm"><?= e(__('treasury.overview_year_apply')) ?></button>
+                    </noscript>
+                </form>
+                <?php if ($overviewNextYear !== null): ?>
+                    <a class="treasury-overview-year-step" href="<?= e($overviewYearUrl($overviewNextYear)) ?>"
+                       title="<?= e(__('treasury.overview_year_next')) ?>" aria-label="<?= e(__('treasury.overview_year_next')) ?>">›</a>
+                <?php else: ?>
+                    <span class="treasury-overview-year-step is-disabled" aria-hidden="true">›</span>
                 <?php endif; ?>
             </div>
+            <?php if ($canManage || can('settings.manage')): ?>
+                <div class="treasury-overview-actions">
+                    <?php if ($canManage): ?>
+                        <a class="btn btn-ghost btn-sm" href="<?= e(url('/budgets')) ?>"><?= e(__('budget.title')) ?></a>
+                    <?php endif; ?>
+                    <?php if (can('settings.manage')): ?>
+                        <a class="btn btn-ghost btn-sm" href="<?= e(url('/settings#treasury-accounts')) ?>"><?= e(__('settings.treasury_accounts_title')) ?></a>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
     <div class="treasury-overview-kpis">

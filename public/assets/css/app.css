@@ -15277,7 +15277,7 @@ select.is-remote-choice {
 .treasury-overview { display: grid; gap: 0.9rem; padding: 1rem 1.15rem; }
 .treasury-overview-head {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.85rem 1.25rem;
   flex-wrap: wrap;
@@ -15305,7 +15305,77 @@ select.is-remote-choice {
 }
 .treasury-overview-flows .is-income { background: color-mix(in srgb, #12805c 12%, transparent); color: #0f6b4d; }
 .treasury-overview-flows .is-expense { background: color-mix(in srgb, #b42318 12%, transparent); color: #9a1c12; }
-.treasury-overview-actions { display: flex; gap: 0.5rem; }
+/*
+ * Exercise switcher of the band: a small control card (eyebrow + “‹ year ›” stepper), not a label
+ * floating next to the balance. The two links below it keep their own row, separated by a hairline.
+ */
+.treasury-overview-period {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+  padding: 0.55rem 0.7rem 0.6rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ink, #16181d) 12%, transparent);
+  background: color-mix(in srgb, var(--brand-primary, #2563eb) 5%, var(--surface, #fff));
+}
+.treasury-overview-period-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted, #667085);
+}
+.treasury-overview-period-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.treasury-overview-year { display: flex; align-items: center; gap: 0.3rem; margin: 0; }
+.treasury-overview-year .sf-field { min-width: 6.25rem; }
+.treasury-overview-year-input {
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding-block: 0.3rem;
+}
+.treasury-overview-year-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.35rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ink, #16181d) 12%, transparent);
+  background: var(--surface, #fff);
+  color: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  text-decoration: none;
+}
+a.treasury-overview-year-step:hover {
+  border-color: color-mix(in srgb, var(--brand-primary, #2563eb) 45%, var(--line, #d7e3df));
+  color: var(--brand-primary, #2563eb);
+}
+a.treasury-overview-year-step:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand-primary, #2563eb) 45%, transparent);
+  outline-offset: 2px;
+}
+.treasury-overview-year-step.is-disabled { opacity: 0.35; }
+.treasury-overview-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  width: 100%;
+  padding-top: 0.45rem;
+  border-top: 1px solid color-mix(in srgb, var(--ink, #16181d) 8%, transparent);
+}
+@media (max-width: 720px) {
+  .treasury-overview-period { width: 100%; }
+  .treasury-overview-period-controls,
+  .treasury-overview-year { width: 100%; }
+  .treasury-overview-year .sf-field { flex: 1 1 auto; }
+}
 .treasury-wallets-grid.is-compact {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));

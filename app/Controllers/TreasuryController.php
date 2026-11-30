@@ -97,6 +97,18 @@ final class TreasuryController extends BaseController
         // cash book has no movement in it yet.
         $overviewYearOptions[(string) $overviewYear] = (string) $overviewYear;
         krsort($overviewYearOptions, SORT_NUMERIC);
+        // Stepper of the band: the closest exercises actually listed around the selected one.
+        $overviewYearsAscending = array_map('intval', array_keys($overviewYearOptions));
+        sort($overviewYearsAscending, SORT_NUMERIC);
+        $overviewPrevYear = null;
+        $overviewNextYear = null;
+        foreach ($overviewYearsAscending as $overviewCandidate) {
+            if ($overviewCandidate < $overviewYear) {
+                $overviewPrevYear = $overviewCandidate;
+            } elseif ($overviewCandidate > $overviewYear && $overviewNextYear === null) {
+                $overviewNextYear = $overviewCandidate;
+            }
+        }
         $fiscal = $this->treasury->yearSnapshot($overviewYear);
         $budgetSummary = $this->budgets->yearSummary($overviewYear);
         $budgetExpensePercent = 0.0;
@@ -157,6 +169,8 @@ final class TreasuryController extends BaseController
             'overview' => [
                 'year' => $overviewYear,
                 'years' => $overviewYearOptions,
+                'prev_year' => $overviewPrevYear,
+                'next_year' => $overviewNextYear,
                 'fiscal' => $fiscal,
                 'budget' => $budgetSummary,
                 'budget_expense_percent' => $budgetExpensePercent,

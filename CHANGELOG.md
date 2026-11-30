@@ -89,11 +89,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 - Prima cassa: the top band is now built on **two perspectives**. On the left the **liquidity
   available today** (total, split between cash on hand and banks/other accounts, opening balances
-  included); on the right a **year picker** (“Visualizza dati per”, current year by default and the
-  same filter as the ledger) that drives the **result of the year**, the entrances/expenses of that
-  year, the **budget comparison** (expense and income percentages with the traffic-light status and
-  a link to the comparison) and the **restricted funds** with the free liquidity. Wallet cards keep
-  today's balance and show the flows of the selected year.
+  included); on the right an **exercise switcher** — a compact control card (“Esercizio in esame”)
+  with ‹ / › arrows around the year list, current year by default and the same filter as the ledger —
+  that drives the **result of the year**, the entrances/expenses of that year, the **budget
+  comparison** (expense and income percentages with the traffic-light status and a link to the
+  comparison) and the **restricted funds** with the free liquidity. Wallet cards keep today's
+  balance and show the flows of the selected year.
 - Maintenance console: compact and collapsible. Under the identity rows, five sections (**Cron and
   periodic jobs**, **Outbound mail**, **recent operators**, **errors/warnings**, **environment**)
   expand on demand and their headers already carry the numbers. New facts: whether the scheduler ran
