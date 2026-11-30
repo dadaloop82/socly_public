@@ -1051,6 +1051,7 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
             data-msg-confirm="<?= e(__('treasury.bulk_edit_confirm', ['changes' => ':changes', 'count' => ':count'])) ?>"
             data-msg-none="<?= e(__('treasury.bulk_edit_none')) ?>"
             data-msg-budget-mixed-years="<?= e(__('treasury.bulk_edit_budget_mixed_years')) ?>"
+            data-msg-runts-mixed-years="<?= e(__('treasury.bulk_edit_runts_mixed_years')) ?>"
         >
             <div class="member-leave-shell treasury-bulk-edit-shell">
                 <div class="treasury-bulk-edit-head">
@@ -1094,6 +1095,7 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
                         'options' => [],
                         'attrs' => ['data-treasury-bulk-edit-runts' => true],
                     ]) ?>
+                    <p class="muted treasury-bulk-edit-runts-hint" data-treasury-bulk-edit-runts-hint hidden></p>
                     <?= field('select', [
                         'name' => '',
                         'label' => (string) __('treasury.budget_item'),

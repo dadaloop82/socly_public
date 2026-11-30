@@ -961,11 +961,17 @@ final class TreasuryController extends BaseController
             // An explicit “all filtered” action can touch far more rows than one page: give the
             // per-row loop the time to finish instead of stopping half-way.
             @set_time_limit(300);
-            $selectQuery = trim((string) $request->input('q', ''));
+            // The list filters come from their own field, never from this body: the bulk editor
+            // posts the values to apply here too, and `account`, `category`, `budget_item_id`,
+            // `runts_line`, `beneficiary`, `from`/`to`… are ledger filters as well. Read as
+            // filters they would narrow the selection to the rows that already carry the new
+            // value (usually none → “select at least one movement”).
+            $scopeRequest = $this->selectScopeRequest($request);
+            $selectQuery = trim((string) $scopeRequest->input('q', ''));
             if (mb_strlen($selectQuery) > 120) {
                 $selectQuery = mb_substr($selectQuery, 0, 120);
             }
-            foreach ($this->treasury->ledgerIds($selectQuery, $this->ledgerFilters($request)) as $id) {
+            foreach ($this->treasury->ledgerIds($selectQuery, $this->ledgerFilters($scopeRequest)) as $id) {
                 $ids[$id] = $id;
             }
         }
@@ -1572,6 +1578,45 @@ final class TreasuryController extends BaseController
             redirect(self::withQuery($backPath, ['ret' => $this->listReturnPath($request)]));
         }
         redirect($this->listReturnPath($request));
+    }
+
+    /**
+     * The list the operator was looking at when they chose “all filtered”, as a request.
+     *
+     * The browser sends the page query string in `select_scope`. The bulk sheet posts the values
+     * to apply in the same request and several of them share their name with a ledger filter
+     * (`account`, `category`, `runts_line`, `budget_item_id`, `beneficiary`, `from`/`to`,
+     * `amount_from`/`amount_to`, `approval`…): reading the filters from that body would restrict
+     * the selection to the rows that already carry the new value. Older pages (assets still in the
+     * browser cache) post the filters as plain fields: keep that behaviour as a fallback.
+     */
+    private function selectScopeRequest(Request $request): Request
+    {
+        $scope = (string) $request->input('select_scope', '');
+        if ($scope === '') {
+            return $request;
+        }
+        if (str_starts_with($scope, '?')) {
+            $scope = substr($scope, 1);
+        }
+        if (mb_strlen($scope) > 8000) {
+            $scope = mb_substr($scope, 0, 8000);
+        }
+        $query = [];
+        parse_str($scope, $query);
+        // Only the list state belongs to the scope; the action payload never does.
+        unset(
+            $query['page'],
+            $query['select_all'],
+            $query['select_scope'],
+            $query['movement_ids'],
+            $query['target_account'],
+            $query['_token'],
+            $query['action'],
+            $query['ajax']
+        );
+
+        return new Request('GET', '/treasury', $query, [], [], []);
     }
 
     private function ledgerFilters(Request $request): array

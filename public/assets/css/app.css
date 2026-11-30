@@ -11243,6 +11243,15 @@ button.setup-scrape-logo-frame:focus-visible .setup-scrape-logo-overlay {
   font-weight: 700;
   color: color-mix(in srgb, var(--ink) 62%, transparent);
 }
+/* Year-scoped fields (“Centro di costo”, Model D line): the reason they are disabled stays under
+ * the field and spans the whole row, instead of looking like a separate column. */
+.treasury-bulk-edit-budget-hint,
+.treasury-bulk-edit-runts-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
 .treasury-bulk-edit-optional {
   display: grid;
   gap: 0.35rem;
@@ -15348,13 +15357,14 @@ select.is-remote-choice {
 .treasury-overview-flows .is-income { background: color-mix(in srgb, #12805c 12%, transparent); color: #0f6b4d; }
 .treasury-overview-flows .is-expense { background: color-mix(in srgb, #b42318 12%, transparent); color: #9a1c12; }
 /*
- * Exercise switcher of the band: a small control card (eyebrow + “‹ year ›” stepper), not a label
- * floating next to the balance. The two links below it keep their own row, separated by a hairline.
+ * Exercise switcher of the band: a small control card (eyebrow + “‹ year ›” stepper + the two
+ * links) kept on a single row, so the overview band does not grow in height.
  */
 .treasury-overview-period {
-  display: grid;
-  gap: 0.4rem;
-  justify-items: start;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  flex-wrap: wrap;
   padding: 0.55rem 0.7rem 0.6rem;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--ink, #16181d) 12%, transparent);
@@ -15373,8 +15383,8 @@ select.is-remote-choice {
   gap: 0.35rem;
   flex-wrap: wrap;
 }
-.treasury-overview-year { display: flex; align-items: center; gap: 0.3rem; margin: 0; }
-.treasury-overview-year .sf-field { min-width: 6.25rem; }
+.treasury-overview-year { display: flex; align-items: center; gap: 0.45rem; margin: 0; }
+.treasury-overview-year .sf-field { min-width: 8.5rem; }
 .treasury-overview-year-input {
   font-size: 1.05rem;
   font-weight: 700;
@@ -15404,18 +15414,17 @@ a.treasury-overview-year-step:focus-visible {
   outline-offset: 2px;
 }
 .treasury-overview-year-step.is-disabled { opacity: 0.35; }
+/* The two links sit on the same line as the stepper: the switcher card must stay one row tall. */
 .treasury-overview-actions {
   display: flex;
+  align-items: center;
   gap: 0.4rem;
   flex-wrap: wrap;
-  width: 100%;
-  padding-top: 0.45rem;
-  border-top: 1px solid color-mix(in srgb, var(--ink, #16181d) 8%, transparent);
 }
 @media (max-width: 720px) {
   .treasury-overview-period { width: 100%; }
-  .treasury-overview-period-controls,
-  .treasury-overview-year { width: 100%; }
+  .treasury-overview-period-controls { width: 100%; }
+  .treasury-overview-year { flex: 1 1 8rem; width: auto; }
   .treasury-overview-year .sf-field { flex: 1 1 auto; }
 }
 .treasury-wallets-grid.is-compact {
@@ -15446,14 +15455,6 @@ a.treasury-overview-year-step:focus-visible {
 }
 .treasury-overview-breakdown strong { color: inherit; font-variant-numeric: tabular-nums; }
 .treasury-overview-hint { font-size: 0.76rem; color: var(--muted, #667085); }
-.treasury-overview-period {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.6rem 0.9rem;
-  flex-wrap: wrap;
-}
-.treasury-overview-year { display: flex; align-items: flex-end; gap: 0.45rem; }
-.treasury-overview-year .sf-field { min-width: 8.5rem; }
 .treasury-overview-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));

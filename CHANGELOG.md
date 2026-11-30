@@ -91,11 +91,19 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- Prima cassa: **“Modifica selezionati”** keeps the year-scoped fields honest. When the selection
+  spans more than one exercise — or, with “tutti i filtrati”, when the ledger filter does not pin a
+  single year — **Centro di costo / Progetto** and **Voce del bilancio consuntivo (Modello D)** are
+  disabled, each with the reason under the field, instead of being applied to movements they do not
+  belong to; with a single exercise the cost-centre list offers only that year. Changing the type
+  still resolves the cost centre in each movement's own year (a 2025 movement gets the 2025 line, a
+  2026 movement the 2026 one, matched by label when the exercise changes).
 - Prima cassa: the top band is now built on **two perspectives**. On the left the **liquidity
   available today** (total, split between cash on hand and banks/other accounts, opening balances
   included); on the right an **exercise switcher** — a compact control card (“Esercizio in esame”)
-  with ‹ / › arrows around the year list, current year by default and the same filter as the ledger —
-  that drives the **result of the year**, the entrances/expenses of that year, the **budget
+  with ‹ / › arrows around the year list, current year by default and the same filter as the ledger,
+  laid out on a single line together with the **Bilancio** / **Conti finanziari** links — that drives
+  the **result of the year**, the entrances/expenses of that year, the **budget
   comparison** (expense and income percentages with the traffic-light status and a link to the
   comparison) and the **restricted funds** with the free liquidity. Wallet cards keep today's
   balance and show the flows of the selected year.
@@ -183,6 +191,14 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- Prima cassa: **“seleziona tutti i movimenti filtrati”** + modifica massiva no longer answers
+  “Seleziona almeno un movimento”. The sheet posts the values to apply (account, category, Model D
+  line, cost centre, counterparty…) in the same request that carries the selection, and those names
+  are also ledger filters: the server read them as filters, so it looked for the rows that *already*
+  had the new value — usually none, and only a subset when some existed. The list state now travels
+  in its own `select_scope` field, so the action reaches every filtered movement (skipping only the
+  transfers/historical rows it cannot change), and the same holds for approve, delete and the
+  account transfer.
 - Navigation wait card (“Cambio sezione”): generic links such as **Indietro**, Chiudi, Annulla, the
   pager arrows and the page numbers no longer read “Sto aprendo «Indietro»…”: they show a plain
   “Sto caricando la pagina…”. Named destinations keep their label.

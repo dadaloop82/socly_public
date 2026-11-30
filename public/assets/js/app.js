@@ -5474,13 +5474,18 @@ function initTreasuryBulk() {
     });
   };
 
-  // Selection payload of a bulk action: explicit ids, or the current filters whenever the whole
+  // Selection payload of a bulk action: explicit ids, or the ledger filters whenever the whole
   // filtered set was chosen (the server resolves the rows, so the number of hidden fields stays
-  // small and PHP's form limits never truncate the selection).
+  // small and PHP's form limits never truncate the selection). The filters travel as one opaque
+  // `select_scope` value: the bulk editor posts the values to apply in the very same request, and
+  // names such as `account`, `category`, `budget_item_id` or `beneficiary` are list filters too —
+  // spreading them in the body would narrow the selection to the rows that already carry the new
+  // value (usually none, so the action would find nothing to change).
+  const selectionScope = () => new URLSearchParams(currentListFilterPairs()).toString();
   const appendSelectionToBody = (body) => {
     if (selectAllFiltered > 0) {
       body.set('select_all', '1');
-      currentListFilterPairs().forEach(([name, value]) => body.set(name, value));
+      body.set('select_scope', selectionScope());
       return;
     }
     selectedIds().forEach((id) => body.append('movement_ids[]', id));
@@ -5494,13 +5499,11 @@ function initTreasuryBulk() {
       flag.name = 'select_all';
       flag.value = '1';
       idHost.appendChild(flag);
-      currentListFilterPairs().forEach(([name, value]) => {
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = name;
-        input.value = value;
-        idHost.appendChild(input);
-      });
+      const scope = document.createElement('input');
+      scope.type = 'hidden';
+      scope.name = 'select_scope';
+      scope.value = selectionScope();
+      idHost.appendChild(scope);
       return;
     }
     selectedIds().forEach((id) => {
@@ -5714,6 +5717,7 @@ function initTreasuryBulk() {
     const runtsSelect = editDialog.querySelector('[data-treasury-bulk-edit-runts]');
     const budgetSelect = editDialog.querySelector('[data-treasury-bulk-edit-budget]');
     const budgetHint = editDialog.querySelector('[data-treasury-bulk-edit-budget-hint]');
+    const runtsHint = editDialog.querySelector('[data-treasury-bulk-edit-runts-hint]');
     let budgetSelectSourceHtml = budgetSelect instanceof HTMLSelectElement ? budgetSelect.innerHTML : '';
     const descriptionToggle = editDialog.querySelector('[data-treasury-bulk-edit-description-toggle]');
     const descriptionBlock = editDialog.querySelector('[data-treasury-bulk-edit-description-block]');
@@ -5778,6 +5782,10 @@ function initTreasuryBulk() {
         budgetHint.hidden = true;
         budgetHint.textContent = '';
       }
+      if (runtsHint instanceof HTMLElement) {
+        runtsHint.hidden = true;
+        runtsHint.textContent = '';
+      }
       if (notesToggle instanceof HTMLInputElement) notesToggle.checked = false;
       if (descriptionToggle instanceof HTMLInputElement) descriptionToggle.checked = false;
       if (counterpartyToggle instanceof HTMLInputElement) counterpartyToggle.checked = false;
@@ -5795,58 +5803,93 @@ function initTreasuryBulk() {
       }
       if (applyBtn instanceof HTMLButtonElement) applyBtn.disabled = false;
     };
-    const syncBulkBudgetToMovementYear = () => {
-      if (!(budgetSelect instanceof HTMLSelectElement) || budgetSelectSourceHtml === '') return;
-      budgetSelect.innerHTML = budgetSelectSourceHtml;
+    // Years of the selection. The loaded rows carry their own year; with “all filtered” the rows
+    // still in flight cannot, so the ledger filter is the only truthful source — and when it does
+    // not narrow the list to a single exercise, the years are unknown and must be treated as mixed.
+    const selectedYears = () => {
       const years = new Set();
+      if (selectAllFiltered > 0) {
+        const params = new URLSearchParams(window.location.search);
+        const filterYear = (params.get('year') || '').trim();
+        if (/^\d{4}$/.test(filterYear)) {
+          years.add(filterYear);
+          return years;
+        }
+        const from = (params.get('from') || '').trim();
+        const to = (params.get('to') || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to)
+          && from.slice(0, 4) === to.slice(0, 4)) {
+          years.add(from.slice(0, 4));
+        }
+        return years;
+      }
       selectedIds().forEach((id) => {
         const row = root.querySelector(`[data-treasury-row="${id}"]`);
         const year = row instanceof HTMLElement ? String(row.getAttribute('data-movement-year') || '').trim() : '';
         if (/^\d{4}$/.test(year)) years.add(year);
       });
-      // Whole filtered set: the rows still in flight cannot tell their year, but the ledger filter
-      // can — when the list is filtered by year, every selected movement belongs to that year.
-      if (selectAllFiltered > 0 && years.size === 0) {
-        const filterYear = new URLSearchParams(window.location.search).get('year') || '';
-        if (/^\d{4}$/.test(filterYear)) years.add(filterYear);
-      }
-      if (years.size !== 1) {
-        [...budgetSelect.querySelectorAll('optgroup')].forEach((group) => group.remove());
+      return years;
+    };
+    const showYearHint = (el, key) => {
+      if (!(el instanceof HTMLElement)) return;
+      el.hidden = false;
+      el.textContent = msg(key);
+    };
+    const hideYearHint = (el) => {
+      if (!(el instanceof HTMLElement)) return;
+      el.hidden = true;
+      el.textContent = '';
+    };
+    // The cost centre belongs to the preventivo of one exercise and the Model D line to the
+    // year-end report of one exercise: with movements of different years they cannot be applied,
+    // so both fields are disabled and say why (the server would have to guess, or remap them).
+    // A single exercise also narrows the cost-centre list to that year.
+    const syncBulkYearScopedFields = () => {
+      const years = selectedYears();
+      const singleYear = years.size === 1;
+      if (budgetSelect instanceof HTMLSelectElement) {
+        // Rebuilt from the server markup every time the dialog opens: the previous selection may
+        // have pruned whole years away.
+        if (budgetSelectSourceHtml !== '') budgetSelect.innerHTML = budgetSelectSourceHtml;
+        [...budgetSelect.querySelectorAll('optgroup')].forEach((group) => {
+          if (!singleYear) {
+            group.remove();
+            return;
+          }
+          const year = [...years][0];
+          const options = [...group.querySelectorAll('option')];
+          const keep = options.filter((option) => {
+            const optionYear = String(option.dataset.year || '').trim();
+            if (optionYear !== '') return optionYear === year;
+            return group.label.trim().startsWith(`${year} `) || group.label.trim() === year;
+          });
+          if (keep.length === 0) {
+            group.remove();
+            return;
+          }
+          options.forEach((option) => {
+            if (!keep.includes(option)) option.remove();
+          });
+        });
         budgetSelect.value = '';
-        budgetSelect.disabled = true;
-        if (budgetHint instanceof HTMLElement) {
-          budgetHint.hidden = false;
-          budgetHint.textContent = msg('data-msg-budget-mixed-years');
-        }
+        budgetSelect.disabled = !singleYear;
+      }
+      if (runtsSelect instanceof HTMLSelectElement) {
+        if (!singleYear) runtsSelect.value = '';
+        runtsSelect.disabled = !singleYear;
+      }
+      if (singleYear) {
+        hideYearHint(budgetHint);
+        hideYearHint(runtsHint);
         return;
       }
-      const year = [...years][0];
-      [...budgetSelect.querySelectorAll('optgroup')].forEach((group) => {
-        const options = [...group.querySelectorAll('option')];
-        const keep = options.filter((option) => {
-          const optionYear = String(option.dataset.year || '').trim();
-          if (optionYear !== '') return optionYear === year;
-          return group.label.trim().startsWith(`${year} `) || group.label.trim() === year;
-        });
-        if (keep.length === 0) {
-          group.remove();
-          return;
-        }
-        options.forEach((option) => {
-          if (!keep.includes(option)) option.remove();
-        });
-      });
-      budgetSelect.disabled = false;
-      budgetSelect.value = '';
-      if (budgetHint instanceof HTMLElement) {
-        budgetHint.hidden = true;
-        budgetHint.textContent = '';
-      }
+      showYearHint(budgetHint, 'data-msg-budget-mixed-years');
+      showYearHint(runtsHint, 'data-msg-runts-mixed-years');
     };
     bar.querySelector('[data-treasury-bulk-action="edit"]')?.addEventListener('click', () => {
       if (selectionCount() === 0) return;
       reset();
-      syncBulkBudgetToMovementYear();
+      syncBulkYearScopedFields();
       if (summary instanceof HTMLElement) {
         summary.textContent = msg('data-msg-summary').replace(':count', String(selectionCount()));
       }
