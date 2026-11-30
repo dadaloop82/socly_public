@@ -4833,6 +4833,47 @@ final class TreasuryService
         return ['count' => $count, 'skipped' => $skipped];
     }
 
+    /**
+     * Movements of an explicit id list, oldest first. The “duplicate verification” panel needs the
+     * whole group regardless of the endless ledger page size.
+     *
+     * @param list<int> $ids
+     * @return list<array{id:int,movement_date:string,description:string,amount:float,direction:string,account:string,created_at:string,approved_at:?string}>
+     */
+    public function movementsByIds(array $ids): array
+    {
+        $clean = [];
+        foreach ($ids as $id) {
+            $id = (int) $id;
+            if ($id > 0) {
+                $clean[$id] = $id;
+            }
+            if (count($clean) >= 200) {
+                break;
+            }
+        }
+        if (count($clean) < 2) {
+            return [];
+        }
+        $placeholders = [];
+        $params = [];
+        $index = 0;
+        foreach (array_values($clean) as $id) {
+            $name = 'dupe_id_' . $index;
+            $placeholders[] = ':' . $name;
+            $params[$name] = $id;
+            $index++;
+        }
+
+        return $this->db->fetchAll(
+            'SELECT id, movement_date, description, amount, direction, account, created_at, approved_at
+             FROM treasury_movements
+             WHERE superseded_at IS NULL AND id IN (' . implode(', ', $placeholders) . ')
+             ORDER BY movement_date ASC, id ASC',
+            $params
+        );
+    }
+
     /** @param list<int> $ids @return int Number of deleted movements */
     public function deleteMany(array $ids, string $ip): int
     {

@@ -77,6 +77,12 @@ final class TreasuryController extends BaseController
         $page = min($pages, max(1, (int) $request->input('page', 1)));
         $offset = ($page - 1) * $perPage;
         $ledger = $this->treasury->ledger($perPage, $query, $sort, $filters, $offset);
+        // “Verifica movimenti doppi”: an explicit id list needs the whole group, not just the page
+        // the endless feed has loaded.
+        $duplicateGroup = [];
+        if (trim((string) ($filters['ids'] ?? '')) !== '') {
+            $duplicateGroup = $this->treasury->movementsByIds($this->idList((string) $filters['ids']));
+        }
         $config = $this->components->config('treasury', ['auto_from_payments' => true]);
         // After a classified save: “apply to similar movements” proposal calculated server-side (no JS, no
         // card reload).
@@ -195,6 +201,8 @@ final class TreasuryController extends BaseController
             'row_anomalies' => $this->treasury->ledgerAnomaliesById(
                 array_map(static fn (array $row): int => (int) ($row['id'] ?? 0), $ledger['movements'])
             ),
+            // Whole duplicate group when the list is filtered on explicit ids (“Verifica …”).
+            'duplicate_group' => $duplicateGroup,
             'page' => $page,
             'pages' => $pages,
             'per_page' => $perPage,
@@ -1072,6 +1080,56 @@ final class TreasuryController extends BaseController
     }
 
     /**
+     * “Verifica movimenti doppi”: keep the chosen movement of a duplicate group and delete the
+     * others. The deletion goes through TreasuryService::deleteMany(), so every removed row is
+     * written to the activity log; the kept movement is left untouched.
+     */
+    public function resolveDuplicates(Request $request): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $ids = $this->idList((string) $request->input('ids', ''));
+        $keepId = (int) $request->input('keep_id', 0);
+        if (count($ids) < 2 || $keepId < 1 || !in_array($keepId, $ids, true)) {
+            $this->flash('errors', ['treasury' => __('treasury.duplicates_missing')]);
+            redirect('/treasury');
+        }
+        $toDelete = array_values(array_filter($ids, static fn (int $id): bool => $id !== $keepId));
+        @set_time_limit(120);
+        $deleted = $this->treasury->deleteMany($toDelete, $request->ip());
+        $this->flash('success', __('treasury.duplicates_resolved', [
+            'count' => (string) $deleted,
+            'id' => (string) $keepId,
+        ]));
+        redirect('/treasury');
+    }
+
+    /**
+     * Ids of an explicit list (“12,18,241”), deduplicated and capped like the ledger filter.
+     *
+     * @return list<int>
+     */
+    private function idList(string $raw): array
+    {
+        $ids = [];
+        foreach (explode(',', $raw) as $piece) {
+            $id = (int) trim($piece);
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+            if (count($ids) >= 200) {
+                break;
+            }
+        }
+
+        return array_values($ids);
+    }
+
+    /**
      * Updated totals (balance, income, expenses, to be approved) for updating in place after an
      * approval: the page does not need to reload to show them.
      *
@@ -1605,19 +1663,7 @@ final class TreasuryController extends BaseController
             };
         }
         // Explicit id list (Apri gruppo for identical duplicates).
-        $idsRaw = trim((string) $request->input('ids', ''));
-        $ids = [];
-        if ($idsRaw !== '') {
-            foreach (explode(',', $idsRaw) as $piece) {
-                $id = (int) trim($piece);
-                if ($id > 0) {
-                    $ids[$id] = $id;
-                }
-                if (count($ids) >= 200) {
-                    break;
-                }
-            }
-        }
+        $ids = $this->idList((string) $request->input('ids', ''));
         $filters = [
             'direction' => $direction,
             'category' => $category,

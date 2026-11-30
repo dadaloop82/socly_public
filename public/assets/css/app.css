@@ -14367,6 +14367,48 @@ tr.doc-row-editable:focus-visible {
 }
 
 /*
+ * “Verifica movimenti doppi”: the whole duplicate group with the keeper choice, right above the
+ * ledger. Amber left edge, like the anomaly marks the rows carry.
+ */
+.treasury-dupes { display: grid; gap: .6rem; border-left: 4px solid #B54708; }
+.treasury-dupes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem .9rem;
+}
+.treasury-dupes-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.treasury-dupes-row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) minmax(0, .8fr) 8rem;
+  gap: .5rem;
+  align-items: baseline;
+  padding: .35rem .5rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  background: color-mix(in srgb, var(--brand-primary) 4%, #fff);
+  font-size: .86rem;
+}
+.treasury-dupes-date { font-variant-numeric: tabular-nums; color: var(--muted); }
+.treasury-dupes-desc { font-weight: 600; word-break: break-word; }
+.treasury-dupes-meta { color: var(--muted); font-size: .8rem; }
+.treasury-dupes-amount { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.treasury-dupes-hint { margin: 0; font-size: .8rem; color: var(--muted); }
+.treasury-dupes-resolve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .5rem .9rem;
+}
+.treasury-dupes-resolve .sf-field { min-width: min(24rem, 100%); margin: 0; }
+@media (max-width: 720px) {
+  .treasury-dupes-row { grid-template-columns: minmax(0, 1fr); gap: .1rem; }
+  .treasury-dupes-amount { text-align: left; }
+  .treasury-dupes-resolve .sf-field { min-width: 100%; }
+}
+
+/*
  * ── Similar movements: proposal for bulk classification ─────────────────
  */
 .tmf-similar {

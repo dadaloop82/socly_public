@@ -99,6 +99,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
   comparison** (expense and income percentages with the traffic-light status and a link to the
   comparison) and the **restricted funds** with the free liquidity. Wallet cards keep today's
   balance and show the flows of the selected year.
+- Prima cassa: the **“Apri gruppo”** link on a duplicate warning now reads **“Verifica movimenti
+  doppi”** and opens a review panel instead of a bare filter. The panel lists the whole group (date,
+  description, wallet, amount and id), lets the operator choose the movement to keep (the oldest by
+  default) and deletes the copies with a double confirmation; the kept row stays untouched, every
+  deletion goes to the activity log, and the warning itself now says “Possibili movimenti doppi”.
 - Maintenance console: compact and collapsible. Under the identity rows, five sections (**Cron and
   periodic jobs**, **Outbound mail**, **recent operators**, **errors/warnings**, **environment**)
   expand on demand and their headers already carry the numbers. New facts: whether the scheduler ran

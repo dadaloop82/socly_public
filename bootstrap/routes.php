@@ -212,6 +212,8 @@ $router->get('/treasury/budget-items', [TreasuryController::class, 'budgetItemsF
 // access to the document archive.
 $router->get('/treasury/excerpt/{id}', [TreasuryController::class, 'statementExcerpt'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->post('/treasury/bulk', [TreasuryController::class, 'bulk'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+// “Verifica movimenti doppi”: keep one row of a duplicate group, delete the others.
+$router->post('/treasury/duplicates/resolve', [TreasuryController::class, 'resolveDuplicates'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/treasury/{id}/approve', [TreasuryController::class, 'approve'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/treasury/health/dismiss', [TreasuryController::class, 'dismissHealthAlert'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/treasury/recurring/{id}/toggle', [TreasuryController::class, 'toggleRecurring'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);

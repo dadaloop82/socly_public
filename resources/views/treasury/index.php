@@ -772,6 +772,81 @@ if ($filterYear !== '' && !isset($yearFilterOptions[$filterYear])) {
     'dismiss_url' => url($listPath),
 ]) ?>
 
+<?php
+// “Verifica movimenti doppi”: the drill-down from a duplicate warning opens the whole group with a
+// decision — which row to keep — instead of a plain filtered list. The deletion keeps the chosen
+// row untouched and is audited one row at a time by TreasuryService::deleteMany().
+$duplicateGroup = is_array($duplicate_group ?? null) ? $duplicate_group : [];
+if ($filterIds !== '' && count($duplicateGroup) > 1):
+    $duplicateKeepOptions = [];
+    foreach ($duplicateGroup as $duplicateOption) {
+        $duplicateOptionId = (int) ($duplicateOption['id'] ?? 0);
+        $duplicateOptionDesc = trim((string) ($duplicateOption['description'] ?? ''));
+        $duplicateKeepOptions[(string) $duplicateOptionId] = trim(
+            (format_date($duplicateOption['movement_date'] ?? null) ?: '—')
+            . ' · ' . ($duplicateOptionDesc !== '' ? $duplicateOptionDesc : '—')
+            . ' · ' . $currency->format((float) ($duplicateOption['amount'] ?? 0))
+            . ' · #' . $duplicateOptionId
+        );
+    }
+    // The oldest record is the default keeper: later copies are the ones imported twice.
+    $duplicateKeeperId = (int) ($duplicateGroup[0]['id'] ?? 0);
+    $duplicateExtraCount = max(1, count($duplicateGroup) - 1);
+    ?>
+<section class="panel treasury-dupes" data-treasury-duplicates>
+    <div class="panel-header treasury-dupes-head">
+        <div>
+            <h2 class="section-title"><?= e(__('treasury.duplicates_title')) ?></h2>
+            <p class="section-lede"><?= e(__('treasury.duplicates_lede', ['count' => (string) count($duplicateGroup)])) ?></p>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="<?= e(url('/treasury')) ?>"><?= e(__('treasury.duplicates_back')) ?></a>
+    </div>
+    <ul class="treasury-dupes-list">
+        <?php foreach ($duplicateGroup as $duplicateRow): ?>
+            <?php
+            $duplicateRowId = (int) ($duplicateRow['id'] ?? 0);
+            $duplicateRowDesc = trim((string) ($duplicateRow['description'] ?? ''));
+            $duplicateRowAccount = \Socly\Services\TreasuryService::normalizeAccount((string) ($duplicateRow['account'] ?? ''));
+            $duplicateRowIncome = (string) ($duplicateRow['direction'] ?? '') === 'income';
+            ?>
+            <li class="treasury-dupes-row">
+                <span class="treasury-dupes-date"><?= e(format_date($duplicateRow['movement_date'] ?? null) ?: '—') ?></span>
+                <span class="treasury-dupes-desc"><?= e($duplicateRowDesc !== '' ? $duplicateRowDesc : '—') ?></span>
+                <span class="treasury-dupes-meta">
+                    <?= e($duplicateRowAccount !== '' ? treasury_account_label($duplicateRowAccount) : '') ?>
+                    <span class="muted">#<?= $duplicateRowId ?></span>
+                </span>
+                <span class="treasury-dupes-amount <?= $duplicateRowIncome ? 'amount-income' : 'amount-expense' ?>">
+                    <?= $duplicateRowIncome ? '+' : '−' ?><?= e($currency->format((float) ($duplicateRow['amount'] ?? 0))) ?>
+                </span>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+    <p class="treasury-dupes-hint"><?= e(__('treasury.duplicates_hint')) ?></p>
+    <?php if ($canManage): ?>
+        <form class="treasury-dupes-resolve" method="post" action="<?= e(url('/treasury/duplicates/resolve')) ?>"
+              data-confirm="<?= e(__('treasury.duplicates_confirm', ['count' => (string) $duplicateExtraCount])) ?>"
+              data-confirm-danger="1"
+              data-confirm-second="<?= e(__('treasury.duplicates_confirm_second')) ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="ids" value="<?= e($filterIds) ?>">
+            <?= field('select', [
+                'name' => 'keep_id',
+                'id' => 'treasury-dupes-keep',
+                'label' => (string) __('treasury.duplicates_keep'),
+                'value' => (string) $duplicateKeeperId,
+                'context' => 'filter',
+                'include_empty' => false,
+                'options' => $duplicateKeepOptions,
+            ]) ?>
+            <button type="submit" class="btn btn-sm btn-danger">
+                <?= e(__('treasury.duplicates_resolve', ['count' => (string) $duplicateExtraCount])) ?>
+            </button>
+        </form>
+    <?php endif; ?>
+</section>
+<?php endif; ?>
+
 <?php $ledgerEndless = $totalPages > 1; ?>
 <div class="panel" data-treasury-list<?php if ($ledgerEndless): ?>
      data-endless-list
