@@ -14402,6 +14402,22 @@ tr.doc-row-editable:focus-visible {
 .treasury-dupes-date { font-variant-numeric: tabular-nums; color: var(--muted); }
 .treasury-dupes-desc { font-weight: 600; word-break: break-word; }
 .treasury-dupes-meta { color: var(--muted); font-size: .8rem; }
+/* The id opens the movement card, so a copy can be read before choosing the keeper. */
+.treasury-dupes-id,
+.treasury-anomaly-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.treasury-dupes-id:hover,
+.treasury-anomaly-link:hover { color: var(--brand-primary); }
+.treasury-dupes-id:focus-visible,
+.treasury-anomaly-link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand-primary) 45%, transparent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 .treasury-dupes-amount { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .treasury-dupes-hint { margin: 0; font-size: .8rem; color: var(--muted); }
 .treasury-dupes-resolve {

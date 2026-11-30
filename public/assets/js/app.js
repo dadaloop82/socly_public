@@ -3270,10 +3270,16 @@ function resolveBusyCopy(source) {
     const customTitle = source.getAttribute('data-busy-title') || titled?.getAttribute('data-busy-title');
     const customText = source.getAttribute('data-busy-text') || texted?.getAttribute('data-busy-text');
     if (customTitle || customText) {
-      return {
+      // A link carrying its own copy is still an “opening …” announcement: keep the short cap so a
+      // click that never navigates cannot leave the card on screen.
+      const copy = {
         title: customTitle || fallback.title,
         text: customText || fallback.text,
       };
+      if (source instanceof HTMLAnchorElement || source.closest('a[href]') !== null) {
+        copy.maxMs = APP_BUSY_OPEN_MAX_MS;
+      }
+      return copy;
     }
   }
 

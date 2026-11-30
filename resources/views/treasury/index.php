@@ -792,6 +792,9 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
     // The oldest record is the default keeper: later copies are the ones imported twice.
     $duplicateKeeperId = (int) ($duplicateGroup[0]['id'] ?? 0);
     $duplicateExtraCount = max(1, count($duplicateGroup) - 1);
+    // Every row opens its own card and comes back to this comparison, so the copies can be read
+    // side by side before choosing the keeper.
+    $dupesRetSuffix = '?ret=' . rawurlencode('/treasury?' . http_build_query(['ids' => $filterIds]));
     ?>
 <section class="panel treasury-dupes" data-treasury-duplicates>
     <div class="panel-header treasury-dupes-head">
@@ -814,7 +817,11 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
                 <span class="treasury-dupes-desc"><?= e($duplicateRowDesc !== '' ? $duplicateRowDesc : '—') ?></span>
                 <span class="treasury-dupes-meta">
                     <?= e($duplicateRowAccount !== '' ? treasury_account_label($duplicateRowAccount) : '') ?>
-                    <span class="muted">#<?= $duplicateRowId ?></span>
+                    <?php if ($canManage && $duplicateRowId > 0): ?>
+                        <a class="treasury-dupes-id" href="<?= e(url('/treasury/' . $duplicateRowId . '/edit') . $dupesRetSuffix) ?>">#<?= $duplicateRowId ?></a>
+                    <?php else: ?>
+                        <span class="muted">#<?= $duplicateRowId ?></span>
+                    <?php endif; ?>
                 </span>
                 <span class="treasury-dupes-amount <?= $duplicateRowIncome ? 'amount-income' : 'amount-expense' ?>">
                     <?= $duplicateRowIncome ? '+' : '−' ?><?= e($currency->format((float) ($duplicateRow['amount'] ?? 0))) ?>

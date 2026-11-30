@@ -88,6 +88,20 @@ every 100 patches bump the series, and each bump is published to this rep come o
 - Operator accounts now collect gender (required, used for the welcome greeting) and an
   optional birth date, in the admin user editor, the inline Settings form and the setup
   wizard.
+- Prima cassa: the **previous/next arrows** of the movement card now stay inside the filtered and
+  sorted list the operator came from — the same `ret` state the ledger hands to the card — and also
+  say in their tooltip how many movements are still left on each side (“ne restano 12 prima”, “ne
+  restano 3 dopo”). A record that the filters currently exclude (just reclassified, another month)
+  is ranked inside that set instead of making the arrows walk the whole register, and the amount
+  range now survives the trip too (it was the only ledger filter missing from the return state).
+  The wait card also names the record being opened — counterparty, date, amount and type (“Sto
+  aprendo il movimento di Banca Intesa San Paolo del 06/08/2026 di 120,00 € · Entrata”) — instead of
+  a bare date.
+- Prima cassa: the **“Possibili movimenti doppi”** warning is now actionable. In the movement card
+  (“Anomalie da controllare”) every id of the group opens that movement's card — the current one
+  stays plain text — and the **“Verifica movimenti doppi”** review lists each row with its id
+  linked, so the copies can be read side by side before choosing the keeper. Both links return to
+  where the operator came from (the card or the comparison).
 
 ### Changed
 

@@ -2036,21 +2036,28 @@ final class TreasuryService
     }
 
     /**
-     * Previous/next movement in chronological order (operation date, then id) for the arrows of the
-     * edit page. `prev` is the older movement, `next` the newer one; null at the ends.
-     *
-     * @return array{prev:array{id:int,date:string}|null,next:array{id:int,date:string}|null}
-     */
-    /**
      * Previous/next movement **in the order of the ledger the operator is looking at**: the same
      * filters, the same sort (date, description, method, amount, grouped by type) and therefore the
      * same sequence the list shows, page after page.
      *
-     * The row position comes from a window function over the ledger ordering, so every sort key is
-     * supported without duplicating the comparison per column.
+     * The arrows never leave the filtered context: a movement that the filters currently exclude
+     * (just reclassified, another period, …) is ranked **inside** that set, so prev/next are the
+     * nearest filtered rows instead of falling back to the whole register.
+     *
+     * `remaining_prev` / `remaining_next` count the filtered movements before and after the record;
+     * `position` and `total` expose the raw ranking (1-based) and the size of the filtered set.
+     * Every entry also carries what the wait card says while opening it (counterparty, amount,
+     * direction).
      *
      * @param array<string,mixed> $filters ledger filters (see ledgerConditions)
-     * @return array{prev:array{id:int,date:string}|null,next:array{id:int,date:string}|null}
+     * @return array{
+     *     prev:array{id:int,date:string,amount:float,direction:string,counterparty:string}|null,
+     *     next:array{id:int,date:string,amount:float,direction:string,counterparty:string}|null,
+     *     position:int,
+     *     total:int,
+     *     remaining_prev:int,
+     *     remaining_next:int
+     * }
      */
     public function adjacentMovements(
         int $id,
@@ -2059,37 +2066,67 @@ final class TreasuryService
         string $query = '',
         bool $groupByCategory = false
     ): array {
+        $empty = ['prev' => null, 'next' => null, 'position' => 0, 'total' => 0, 'remaining_prev' => 0, 'remaining_next' => 0];
         if ($id < 1 || !in_array($sort, self::SORTS, true)) {
-            return ['prev' => null, 'next' => null];
+            return $empty;
         }
         $orderBy = $this->ledgerOrder($sort, $groupByCategory);
         [$where, $params] = $this->ledgerConditions($query, $filters);
         $position = $this->ledgerPosition($id, $orderBy, $where, $params);
-        if ($position < 1) {
-            // The record just left the filtered ledger (reclassified while filtering by cost
-            // centre, date moved outside the period, …): fall back to the whole register with the
-            // same order so the arrows never disappear on a movement that still exists.
-            [$where, $params] = [[], []];
-            $position = $this->ledgerPosition($id, $orderBy, $where, $params);
+        $inScope = $position > 0;
+        if (!$inScope) {
+            // The record is outside the current filters: rank it among the filtered rows (as if it
+            // belonged to them) so the arrows move to the closest rows of the list the operator is
+            // reading, not to the whole register.
+            $position = $this->ledgerPositionWithSelf($id, $orderBy, $where, $params);
             if ($position < 1) {
-                return ['prev' => null, 'next' => null];
+                return $empty;
             }
         }
-        // Integer literals (already cast) keep the outer query free of bound parameters, so the
-        // filter parameters of the inner query are never reused ambiguously.
-        $ordered = 'SELECT m.id, m.movement_date, ROW_NUMBER() OVER (ORDER BY ' . $orderBy . ') AS rn'
-            . ' FROM treasury_movements m' . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where));
+        $total = $this->ledgerCount($where, $params);
+        $remainingPrev = max(0, $position - 1);
+        // Out of scope the record is not counted in $total: the rows after it are the remaining
+        // filtered ones, not “total - position”.
+        $remainingNext = $inScope ? max(0, $total - $position) : max(0, $total - $remainingPrev);
+        // Integer literals keep the outer query free of bound parameters, so the filter parameters
+        // of the inner query are never reused ambiguously. The record itself joins the ranked set,
+        // which makes the neighbours correct whether it belongs to the filters or not.
+        $selfParams = $params;
+        $selfParams['adjacent_self_id'] = $id;
+        $condition = $where === []
+            ? 'm.id = :adjacent_self_id'
+            : '((' . implode(' AND ', $where) . ') OR m.id = :adjacent_self_id)';
+        $ordered = 'SELECT m.id, m.movement_date, m.amount, m.direction, m.beneficiary,'
+            . ' (SELECT v.value FROM member_field_values v'
+            . '   INNER JOIN member_field_definitions d ON d.id = v.field_definition_id AND d.`key` = \'first_name\''
+            . '   WHERE v.member_id = m.member_id LIMIT 1) AS first_name,'
+            . ' (SELECT v.value FROM member_field_values v'
+            . '   INNER JOIN member_field_definitions d ON d.id = v.field_definition_id AND d.`key` = \'last_name\''
+            . '   WHERE v.member_id = m.member_id LIMIT 1) AS last_name,'
+            . ' ROW_NUMBER() OVER (ORDER BY ' . $orderBy . ') AS rn'
+            . ' FROM treasury_movements m WHERE ' . $condition;
         $rows = $this->db->fetchAll(
-            'SELECT t.id, t.movement_date, t.rn FROM (' . $ordered . ') t'
+            'SELECT t.id, t.movement_date, t.amount, t.direction, t.beneficiary, t.first_name, t.last_name, t.rn'
+            . ' FROM (' . $ordered . ') t'
             . ' WHERE t.rn IN (' . max(1, $position - 1) . ', ' . ($position + 1) . ')',
-            $params
+            $selfParams
         );
         $prev = null;
         $next = null;
         foreach ($rows as $row) {
+            // The counterparty the operator recognises: the free-text supplier, or the linked member.
+            $counterparty = trim((string) ($row['beneficiary'] ?? ''));
+            if ($counterparty === '') {
+                $counterparty = trim(
+                    trim((string) ($row['last_name'] ?? '')) . ' ' . trim((string) ($row['first_name'] ?? ''))
+                );
+            }
             $entry = [
                 'id' => (int) ($row['id'] ?? 0),
                 'date' => (string) ($row['movement_date'] ?? ''),
+                'amount' => (float) ($row['amount'] ?? 0),
+                'direction' => (string) ($row['direction'] ?? ''),
+                'counterparty' => $counterparty,
             ];
             if ((int) ($row['rn'] ?? 0) === $position - 1) {
                 $prev = $entry;
@@ -2099,7 +2136,50 @@ final class TreasuryService
             }
         }
 
-        return ['prev' => $prev, 'next' => $next];
+        return [
+            'prev' => $prev,
+            'next' => $next,
+            'position' => $position,
+            'total' => $total,
+            'remaining_prev' => $remainingPrev,
+            'remaining_next' => $remainingNext,
+        ];
+    }
+
+    /**
+     * 1-based rank of a movement inside the ordered **filtered** ledger, counting the record itself
+     * even when the filters exclude it (0 when the row does not exist at all).
+     *
+     * @param list<string> $where
+     * @param array<string,mixed> $params
+     */
+    private function ledgerPositionWithSelf(int $id, string $orderBy, array $where, array $params): int
+    {
+        $params['position_self_id'] = $id;
+        $condition = $where === []
+            ? 'm.id = :position_self_id'
+            : '((' . implode(' AND ', $where) . ') OR m.id = :position_self_id)';
+        $ordered = 'SELECT m.id, ROW_NUMBER() OVER (ORDER BY ' . $orderBy . ') AS rn'
+            . ' FROM treasury_movements m WHERE ' . $condition;
+        $current = $this->db->fetch('SELECT t.rn FROM (' . $ordered . ') t WHERE t.id = ' . $id, $params);
+
+        return (int) ($current['rn'] ?? 0);
+    }
+
+    /**
+     * Rows matching the same WHERE used for the card arrows (position/total of the filtered set).
+     *
+     * @param list<string> $where
+     * @param array<string,mixed> $params
+     */
+    private function ledgerCount(array $where, array $params): int
+    {
+        $sql = 'SELECT COUNT(*) AS c FROM treasury_movements m LEFT JOIN members mem ON mem.id = m.member_id';
+        if ($where !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
+        }
+
+        return (int) ($this->db->fetch($sql, $params)['c'] ?? 0);
     }
 
     /**

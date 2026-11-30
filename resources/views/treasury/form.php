@@ -124,10 +124,45 @@ $submitLabel = $isEdit ? __('treasury.update') : __('treasury.submit');
 $adjacent = is_array($adjacent ?? null) ? $adjacent : ['prev' => null, 'next' => null];
 $adjacentPrev = is_array($adjacent['prev'] ?? null) ? $adjacent['prev'] : null;
 $adjacentNext = is_array($adjacent['next'] ?? null) ? $adjacent['next'] : null;
+// Position of this movement inside the filtered list: the arrows can say how many movements are
+// still left behind and ahead of it, not only which one comes next. The service counts them on the
+// same ranked set the arrows walk, so a record outside the current filters still reports the
+// filtered neighbours (never the whole register).
+$adjacentRemainingPrev = max(0, (int) ($adjacent['remaining_prev'] ?? 0));
+$adjacentRemainingNext = max(0, (int) ($adjacent['remaining_next'] ?? 0));
 $adjacentLabel = static function (array $entry, string $key): string {
     $date = format_date((string) ($entry['date'] ?? ''));
 
     return (string) __($key, ['date' => $date !== '' ? $date : (string) ($entry['date'] ?? '')]);
+};
+// “… · ne restano 3 prima”: the count uses the singular/plural pair of the language packs.
+$adjacentTitle = static function (array $entry, string $key, int $remaining, string $remainingKey) use ($adjacentLabel): string {
+    $title = $adjacentLabel($entry, $key);
+    if ($remaining < 1) {
+        return $title;
+    }
+    $suffix = (string) __($remainingKey . ($remaining === 1 ? '_one' : '_many'), ['count' => (string) $remaining]);
+
+    return $suffix !== '' ? $title . ' · ' . $suffix : $title;
+};
+// The wait card (“Sto aprendo …”) names the movement the arrow opens: counterparty, date, amount
+// and direction — the date alone did not say which record was coming.
+$adjacentOpenText = static function (array $entry) use ($currency): string {
+    $date = format_date((string) ($entry['date'] ?? ''));
+    $directionKey = (string) ($entry['direction'] ?? '');
+    $vars = [
+        'date' => $date !== '' ? $date : (string) ($entry['date'] ?? ''),
+        'amount' => $currency->format((float) ($entry['amount'] ?? 0)),
+        'direction' => in_array($directionKey, ['income', 'expense', 'transfer'], true)
+            ? (string) __('treasury.direction_' . $directionKey)
+            : '',
+    ];
+    $counterparty = trim((string) ($entry['counterparty'] ?? ''));
+    if ($counterparty === '') {
+        return (string) __('treasury.nav_open_movement_nocounterparty', $vars);
+    }
+
+    return (string) __('treasury.nav_open_movement', $vars + ['counterparty' => $counterparty]);
 };
 // Ledger state to come back to: “Back”, the prev/next arrows and the redirect after the save keep
 // the filters, the sort and the page the operator was reading.
@@ -157,17 +192,29 @@ if ($patternProfileJson === '') {
         <?php if ($isEdit): ?>
             <div class="record-nav" role="group" aria-label="<?= e(__('treasury.nav_label')) ?>">
                 <?php if ($adjacentPrev !== null && (int) ($adjacentPrev['id'] ?? 0) > 0): ?>
+                    <?php
+                    $prevTitle = $adjacentTitle($adjacentPrev, 'treasury.nav_prev_title', $adjacentRemainingPrev, 'treasury.nav_prev_remaining');
+                    $prevBusyText = $adjacentOpenText($adjacentPrev);
+                    ?>
                     <a class="btn btn-ghost btn-sm record-nav-btn" href="<?= e(url('/treasury/' . (int) $adjacentPrev['id'] . '/edit') . $navSuffix) ?>"
-                       title="<?= e($adjacentLabel($adjacentPrev, 'treasury.nav_prev_title')) ?>"
-                       aria-label="<?= e($adjacentLabel($adjacentPrev, 'treasury.nav_prev_title')) ?>">‹</a>
+                       title="<?= e($prevTitle) ?>"
+                       aria-label="<?= e($prevTitle) ?>"
+                       data-busy-title="<?= e(__('common.busy_open_title')) ?>"
+                       data-busy-text="<?= e($prevBusyText) ?>">‹</a>
                 <?php else: ?>
                     <span class="btn btn-ghost btn-sm record-nav-btn" aria-disabled="true"
                           title="<?= e(__('treasury.nav_prev_none')) ?>">‹</span>
                 <?php endif; ?>
                 <?php if ($adjacentNext !== null && (int) ($adjacentNext['id'] ?? 0) > 0): ?>
+                    <?php
+                    $nextTitle = $adjacentTitle($adjacentNext, 'treasury.nav_next_title', $adjacentRemainingNext, 'treasury.nav_next_remaining');
+                    $nextBusyText = $adjacentOpenText($adjacentNext);
+                    ?>
                     <a class="btn btn-ghost btn-sm record-nav-btn" href="<?= e(url('/treasury/' . (int) $adjacentNext['id'] . '/edit') . $navSuffix) ?>"
-                       title="<?= e($adjacentLabel($adjacentNext, 'treasury.nav_next_title')) ?>"
-                       aria-label="<?= e($adjacentLabel($adjacentNext, 'treasury.nav_next_title')) ?>">›</a>
+                       title="<?= e($nextTitle) ?>"
+                       aria-label="<?= e($nextTitle) ?>"
+                       data-busy-title="<?= e(__('common.busy_open_title')) ?>"
+                       data-busy-text="<?= e($nextBusyText) ?>">›</a>
                 <?php else: ?>
                     <span class="btn btn-ghost btn-sm record-nav-btn" aria-disabled="true"
                           title="<?= e(__('treasury.nav_next_none')) ?>">›</span>
@@ -244,24 +291,49 @@ if ($probe !== null && $movementId > 0) {
         ]) ?>
         <?php
         $formAnomalies = is_array($movement_anomalies ?? null) ? $movement_anomalies : [];
-        $formAnomalyLabels = [];
+        $formAnomalyEntries = [];
         foreach ($formAnomalies as $formAnomaly) {
             if (!is_array($formAnomaly)) {
                 continue;
             }
             $label = trim((string) ($formAnomaly['message'] ?? ''));
-            if ($label !== '') {
-                $formAnomalyLabels[] = $label;
+            if ($label === '' || isset($formAnomalyEntries[$label])) {
+                continue;
             }
+            $peerIds = [];
+            foreach ((array) ($formAnomaly['peer_ids'] ?? []) as $peerId) {
+                $peerId = (int) $peerId;
+                // The message names the current movement too: only the peers become links.
+                if ($peerId > 0 && $peerId !== $movementId) {
+                    $peerIds[$peerId] = $peerId;
+                }
+            }
+            $formAnomalyEntries[$label] = array_values($peerIds);
         }
-        $formAnomalyLabels = array_values(array_unique($formAnomalyLabels));
         ?>
-        <?php if ($formAnomalyLabels !== []): ?>
+        <?php if ($formAnomalyEntries !== []): ?>
             <div class="setup-hint muted treasury-anomaly-notice" role="status">
                 <strong><?= e(__('treasury.anomaly_aria')) ?></strong>
                 <ul class="treasury-form-anomaly-list">
-                    <?php foreach ($formAnomalyLabels as $formAnomalyLabel): ?>
-                        <li><?= e($formAnomalyLabel) ?></li>
+                    <?php foreach ($formAnomalyEntries as $formAnomalyLabel => $formAnomalyPeers): ?>
+                        <li>
+                            <?php
+                            // “Possibili movimenti doppi (3): #1000, #1004, #1024”: every peer opens its
+                            // own card (and comes back here), so the copies can be compared without
+                            // searching the ledger by id.
+                            $anomalyHtml = e((string) $formAnomalyLabel);
+                            foreach ($formAnomalyPeers as $formAnomalyPeer) {
+                                $peerUrl = url('/treasury/' . (int) $formAnomalyPeer . '/edit') . $retSuffix;
+                                $anomalyHtml = preg_replace(
+                                    '/' . preg_quote('#' . (int) $formAnomalyPeer, '/') . '(?![0-9])/',
+                                    '<a class="treasury-anomaly-link" href="' . e($peerUrl) . '">#' . (int) $formAnomalyPeer . '</a>',
+                                    $anomalyHtml,
+                                    1
+                                ) ?? $anomalyHtml;
+                            }
+                            echo $anomalyHtml;
+                            ?>
+                        </li>
                     <?php endforeach; ?>
                 </ul>
             </div>
