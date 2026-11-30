@@ -17432,10 +17432,109 @@ select.is-remote-choice {
   font-size: .85rem;
   color: var(--muted);
 }
+/* Collapsible operational blocks: the summary already carries the numbers. */
+.master-console-section {
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  margin-top: .5rem;
+}
+.master-console-section-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem .6rem;
+  padding: .45rem 1.4rem .45rem 0;
+  list-style: none;
+  cursor: pointer;
+}
+.master-console-section-head::-webkit-details-marker { display: none; }
+.master-console-section-head:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--danger, #A61B1B) 35%, transparent);
+  outline-offset: .2rem;
+  border-radius: .3rem;
+}
+.master-console-section-head::after {
+  content: "";
+  position: absolute;
+  right: .35rem;
+  top: 50%;
+  width: .4rem;
+  height: .4rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: .5;
+  transform: translateY(-50%) rotate(45deg);
+  transition: transform .18s ease;
+}
+.master-console-section[open] > .master-console-section-head::after {
+  transform: translateY(-50%) rotate(-135deg);
+}
+.master-console-section-title {
+  font-size: .88rem;
+  font-weight: 600;
+}
+.master-console-section-meta {
+  font-size: .78rem;
+  color: var(--muted);
+}
+.master-console-note {
+  margin: 0 0 .45rem;
+  font-size: .78rem;
+  color: var(--muted);
+}
+.master-console-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .15rem;
+}
+.master-console-jobs,
+.master-console-facts {
+  list-style: none;
+  margin: 0 0 .2rem;
+  padding: 0;
+}
+.master-console-jobs { display: grid; gap: .3rem; }
+.master-console-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) 5.5rem minmax(0, .9fr) minmax(0, .9fr);
+  gap: .5rem;
+  align-items: baseline;
+  font-size: .8rem;
+  line-height: 1.45;
+}
+.master-console-job-name { font-weight: 600; word-break: break-word; }
+.master-console-job-state {
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.master-console-job-state.is-on { color: #17663A; }
+.master-console-job-state.is-off { color: #B54708; }
+.master-console-job-time { color: var(--muted); font-size: .78rem; }
+.master-console-job-due { color: #B54708; font-weight: 600; }
+.master-console-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.master-console-facts > li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .35rem;
+  padding: .15rem .55rem;
+  border-radius: .35rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  font-size: .8rem;
+}
+.master-console-facts > li span { color: var(--muted); }
+.master-console-facts > li strong { font-weight: 700; }
+.master-console-meta--compact { margin: .2rem 0 0; font-size: .82rem; }
 @media (max-width: 640px) {
   .master-console-meta { grid-template-columns: 1fr; gap: .1rem; }
   .master-console-log { grid-template-columns: 1fr; gap: .05rem; }
   .master-console-user { grid-template-columns: 1fr; gap: .05rem; }
+  .master-console-job { grid-template-columns: 1fr; gap: .05rem; }
 }
 
 /* ---------------------------------------------------------------------------

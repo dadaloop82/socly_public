@@ -42,7 +42,9 @@ final class PlatformMasterService
     public function __construct(
         private readonly Database $db,
         private readonly AuditService $audit,
-        private readonly SystemLogService $logs
+        private readonly SystemLogService $logs,
+        private readonly MailService $mail,
+        private readonly MaintenanceService $maintenance
     ) {
     }
 
@@ -205,14 +207,18 @@ final class PlatformMasterService
      * Data for the maintenance console on the dashboard (platform owner only).
      *
      * Current session vs previous login come from the audit trail, so they describe
-     * this account only and need no extra session state.
+     * this account only and need no extra session state. The remaining blocks are the operational
+     * ones the owner checks first: periodic jobs, outbound mail and the environment.
      *
      * @return array{
      *   account:array{id:int,name:string,email:string,session_user_id:int},
      *   current:array{at:string,ip:string}|null,
      *   previous:array{at:string,ip:string}|null,
      *   recent_users:list<array{id:int,name:string,email:string,at:string,ip:string}>,
-     *   problems:list<array{at:string,level:string,message:string}>
+     *   problems:list<array{at:string,level:string,message:string}>,
+     *   jobs:array{last_sweep:int,checked_at:int,jobs:list<array{id:string,label:string,enabled:bool,last_run:int,next_run:int,due:bool}>},
+     *   mail:array{configured:bool,ready:bool,total:int,failed:int,today:int,week:int,last_at:string},
+     *   environment:array{version:string,edition:string,php:string,timezone:string,database:string}
      * }
      */
     public function consoleData(int $logLimit = 5): array
@@ -257,7 +263,33 @@ final class PlatformMasterService
             'previous' => isset($logins[1]) ? $normalize($logins[1]) : null,
             'recent_users' => $this->recentUsers(3),
             'problems' => $this->logs->recentProblems($logLimit),
+            'jobs' => $this->maintenance->consoleSnapshot(),
+            'mail' => [
+                'configured' => $this->mail->isConfigured(),
+                'ready' => $this->mail->isReady(),
+            ] + $this->mail->stats(),
+            'environment' => [
+                'version' => function_exists('app_version') ? (string) app_version() : '',
+                'edition' => defined(PlatformMasterAccess::class . '::EDITION')
+                    ? (string) constant(PlatformMasterAccess::class . '::EDITION')
+                    : 'base',
+                'php' => PHP_VERSION,
+                'timezone' => date_default_timezone_get(),
+                'database' => $this->databaseVersion(),
+            ],
         ];
+    }
+
+    /** MySQL/MariaDB version label, '' when the server does not answer. */
+    private function databaseVersion(): string
+    {
+        try {
+            $row = $this->db->fetch('SELECT VERSION() AS v');
+
+            return trim((string) ($row['v'] ?? ''));
+        } catch (\Throwable) {
+            return '';
+        }
     }
 
     /**

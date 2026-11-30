@@ -44,6 +44,8 @@ final class MaintenanceService
 
     private const ENABLED_KEY = 'maintenance.job.%s.enabled';
     private const LAST_RUN_KEY = 'maintenance.job.%s.last_run';
+    /** Last time a whole sweep ran (even when no job was due): the console shows it. */
+    private const LAST_SWEEP_KEY = 'maintenance.last_sweep';
 
     public function __construct(
         private readonly SettingsService $settings,
@@ -196,31 +198,44 @@ final class MaintenanceService
         if (!isset($jobs[$job])) {
             return ['ok' => false, 'count' => 0];
         }
-        try {
-            $count = (int) ($jobs[$job]['handler'])($ip, $userId);
-        } catch (\Throwable $e) {
+        $handler = function () use ($jobs, $job, $ip, $userId): array {
             try {
-                app('logger')->error('maintenance.job_failed', [
+                $count = (int) ($jobs[$job]['handler'])($ip, $userId);
+            } catch (\Throwable $e) {
+                try {
+                    app('logger')->error('maintenance.job_failed', [
+                        'job' => $job,
+                        'message' => $e->getMessage(),
+                    ]);
+                } catch (\Throwable) {
+                    // The logger itself must not break the scheduler.
+                }
+                // A failed run is exactly what the activity log has to show.
+                $this->audit->log('maintenance.job_failed', 'cron', $job, null, [
                     'job' => $job,
-                    'message' => $e->getMessage(),
-                ]);
-            } catch (\Throwable) {
-                // The logger itself must not break the scheduler.
+                    'message' => mb_substr($e->getMessage(), 0, 500),
+                ], $ip);
+
+                return ['ok' => false, 'count' => 0];
+            }
+            $this->settings->set(sprintf(self::LAST_RUN_KEY, $job), time());
+            // The hourly recurring check would otherwise write an audit line every hour with “0 done”.
+            if ($count > 0 || $userId !== null) {
+                $this->audit->log('maintenance.job_run', 'cron', $job, null, [
+                    'job' => $job,
+                    'count' => $count,
+                    'user_id' => $userId,
+                ], $ip);
             }
 
-            return ['ok' => false, 'count' => 0];
-        }
-        $this->settings->set(sprintf(self::LAST_RUN_KEY, $job), time());
-        // The hourly recurring check would otherwise write an audit line every hour with “0 done”.
-        if ($count > 0 || $userId !== null) {
-            $this->audit->log('maintenance.job_run', 'maintenance', $job, null, [
-                'job' => $job,
-                'count' => $count,
-                'user_id' => $userId,
-            ], $ip);
-        }
+            return ['ok' => true, 'count' => $count];
+        };
 
-        return ['ok' => true, 'count' => $count];
+        // A run without an operator (CLI cron, throttled automatic check) is attributed to the job:
+        // every audit row it produces says “Cron: <job>”, never the anonymous “Sistema”.
+        return $userId === null
+            ? AuditService::runAsCron($job, $handler)
+            : $handler();
     }
 
     /**
@@ -231,6 +246,9 @@ final class MaintenanceService
      */
     public function runDue(string $ip = 'cron', ?int $userId = null): array
     {
+        // Timestamp of the last whole sweep: the console distinguishes “no job was due” from
+        // “the scheduler never ran”.
+        $this->settings->set(self::LAST_SWEEP_KEY, time());
         $done = [];
         foreach (array_keys($this->jobs()) as $job) {
             if (!$this->isEnabled($job) || !$this->isDue($job)) {
@@ -243,6 +261,45 @@ final class MaintenanceService
         }
 
         return $done;
+    }
+
+    /**
+     * Compact state of the scheduler for the maintenance console: last sweep, last automatic check
+     * and one row per job (enabled, last/next run, whether it is due).
+     *
+     * @return array{
+     *   last_sweep:int,
+     *   checked_at:int,
+     *   jobs:list<array{id:string,label:string,enabled:bool,last_run:int,next_run:int,due:bool}>
+     * }
+     */
+    public function consoleSnapshot(): array
+    {
+        $jobs = [];
+        foreach ($this->jobs() as $id => $job) {
+            $jobs[] = [
+                'id' => $id,
+                'label' => (string) __($job['label']),
+                'enabled' => $this->isEnabled($id),
+                'last_run' => $this->lastRun($id),
+                'next_run' => $this->nextRun($id),
+                'due' => $this->isDue($id),
+            ];
+        }
+
+        return [
+            'last_sweep' => max(0, (int) $this->settings->get(self::LAST_SWEEP_KEY, 0)),
+            'checked_at' => self::lastCheckAt(),
+            'jobs' => $jobs,
+        ];
+    }
+
+    /** Timestamp of the last throttled automatic check (0 = it never ran). */
+    public static function lastCheckAt(): int
+    {
+        $marker = storage_path(self::RUN_MARKER);
+
+        return is_file($marker) ? (int) filemtime($marker) : 0;
     }
 
     /**

@@ -59,6 +59,8 @@ $hasTreasuryAccounts = array_sum(array_map('abs', $treasuryCharts['by_account'][
 $hasTreasuryBeneficiaries = array_sum($treasuryCharts['top_beneficiaries']['values'] ?? []) > 0;
 $hasTreasuryStatus = array_sum($treasuryCharts['status']['values'] ?? []) > 0;
 $treasuryWidget = is_array($widgets['treasury'] ?? null) ? $widgets['treasury'] : null;
+// Every time-based figure of the overview belongs to one exercise (see DashboardController).
+$overviewYear = (int) ($treasuryWidget['year'] ?? date('Y'));
 $hasTreasuryData = $treasuryWidget !== null && (
     !empty($treasuryWidget['recent'])
     || abs((float) ($treasuryWidget['balance'] ?? 0)) > 0.001
@@ -172,7 +174,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
             <div class="panel-header dashboard-panel-header">
                 <div>
                     <h2 class="section-title"><?= e(__('nav.members')) ?></h2>
-                    <p class="section-lede"><?= e(__('dashboard.tab_members_lede')) ?></p>
+                    <p class="section-lede"><?= e(__('dashboard.tab_members_lede', ['year' => (string) $overviewYear])) ?></p>
                 </div>
                 <div class="actions">
                     <?php if (can('members.manage')): ?>
@@ -317,7 +319,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                         <div class="panel-header">
                             <div>
                                 <h2 class="section-title"><?= e(__('dashboard.chart_collections_title')) ?></h2>
-                                <p class="section-lede"><?= e(__('dashboard.chart_collections_lede')) ?></p>
+                                <p class="section-lede"><?= e(__('dashboard.chart_collections_lede', ['year' => (string) $overviewYear])) ?></p>
                             </div>
                         </div>
                         <?php if (!$hasCollections && array_sum($charts['new_members']['values'] ?? []) === 0): ?>
@@ -391,7 +393,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                         <div class="panel-header">
                             <div>
                                 <h2 class="section-title"><?= e(__('dashboard.chart_new_members_title')) ?></h2>
-                                <p class="section-lede"><?= e(__('dashboard.chart_new_members_lede')) ?></p>
+                                <p class="section-lede"><?= e(__('dashboard.chart_new_members_lede', ['year' => (string) $overviewYear])) ?></p>
                             </div>
                         </div>
                         <?php if (!$hasNewMembersChart): ?>
@@ -436,7 +438,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
             <div class="panel-header dashboard-panel-header">
                 <div>
                     <h2 class="section-title"><?= e(__('nav.treasury')) ?></h2>
-                    <p class="section-lede"><?= e(__('dashboard.tab_treasury_lede')) ?></p>
+                    <p class="section-lede"><?= e(__('dashboard.tab_treasury_lede', ['year' => (string) $overviewYear])) ?></p>
                 </div>
                 <a class="btn btn-ghost btn-sm" href="<?= e(url('/treasury')) ?>"><?= e(__('dashboard.open_treasury')) ?></a>
             </div>
@@ -444,15 +446,15 @@ $defaultTab = $tabs[0]['id'] ?? '';
             <?php if ($hasTreasuryData): ?>
             <div class="stats stats-context-treasury" data-stats-context="treasury">
                 <div class="stat">
-                    <div class="label"><?= e(__('dashboard.treasury_balance')) ?></div>
+                    <div class="label"><?= e(__('dashboard.treasury_balance', ['year' => (string) $overviewYear])) ?></div>
                     <div class="value"><?= e($currency->format((float) ($widgets['treasury']['balance'] ?? 0))) ?></div>
                 </div>
                 <div class="stat">
-                    <div class="label"><?= e(__('dashboard.treasury_income')) ?></div>
+                    <div class="label"><?= e(__('dashboard.treasury_income', ['year' => (string) $overviewYear])) ?></div>
                     <div class="value stat-positive"><?= e($currency->format((float) ($widgets['treasury']['income'] ?? 0))) ?></div>
                 </div>
                 <div class="stat">
-                    <div class="label"><?= e(__('dashboard.treasury_expense')) ?></div>
+                    <div class="label"><?= e(__('dashboard.treasury_expense', ['year' => (string) $overviewYear])) ?></div>
                     <div class="value stat-negative"><?= e($currency->format((float) ($widgets['treasury']['expense'] ?? 0))) ?></div>
                 </div>
             </div>
@@ -486,7 +488,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                     <div class="panel-header">
                         <div>
                             <h3 class="section-title"><?= e(__('dashboard.treasury_chart_flow_title')) ?></h3>
-                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_flow_lede')) ?></p>
+                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_flow_lede', ['year' => (string) $overviewYear])) ?></p>
                         </div>
                     </div>
                     <?php if (!$hasTreasuryFlow): ?>
@@ -502,7 +504,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                     <div class="panel-header">
                         <div>
                             <h3 class="section-title"><?= e(__('dashboard.treasury_chart_monthly_title')) ?></h3>
-                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_monthly_lede')) ?></p>
+                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_monthly_lede', ['year' => (string) $overviewYear])) ?></p>
                         </div>
                     </div>
                     <?php if (!$hasTreasuryMonthly): ?>
@@ -518,7 +520,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                     <div class="panel-header">
                         <div>
                             <h3 class="section-title"><?= e(__('dashboard.treasury_chart_balance_title')) ?></h3>
-                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_balance_lede')) ?></p>
+                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_balance_lede', ['year' => (string) $overviewYear])) ?></p>
                         </div>
                     </div>
                     <?php if (!$hasTreasuryBalance): ?>
@@ -534,7 +536,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                     <div class="panel-header">
                         <div>
                             <h3 class="section-title"><?= e(__('dashboard.treasury_chart_expense_title')) ?></h3>
-                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_expense_lede')) ?></p>
+                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_expense_lede', ['year' => (string) $overviewYear])) ?></p>
                         </div>
                     </div>
                     <?php if (!$hasTreasuryExpenseCats): ?>
@@ -550,7 +552,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                     <div class="panel-header">
                         <div>
                             <h3 class="section-title"><?= e(__('dashboard.treasury_chart_income_title')) ?></h3>
-                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_income_lede')) ?></p>
+                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_income_lede', ['year' => (string) $overviewYear])) ?></p>
                         </div>
                     </div>
                     <?php if (!$hasTreasuryIncomeCats): ?>
@@ -566,7 +568,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                     <div class="panel-header">
                         <div>
                             <h3 class="section-title"><?= e(__('dashboard.treasury_chart_accounts_title')) ?></h3>
-                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_accounts_lede')) ?></p>
+                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_accounts_lede', ['year' => (string) $overviewYear])) ?></p>
                         </div>
                     </div>
                     <?php if (!$hasTreasuryAccounts): ?>
@@ -582,7 +584,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                     <div class="panel-header">
                         <div>
                             <h3 class="section-title"><?= e(__('dashboard.treasury_chart_beneficiaries_title')) ?></h3>
-                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_beneficiaries_lede')) ?></p>
+                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_beneficiaries_lede', ['year' => (string) $overviewYear])) ?></p>
                         </div>
                     </div>
                     <?php if (!$hasTreasuryBeneficiaries): ?>
@@ -598,7 +600,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                     <div class="panel-header">
                         <div>
                             <h3 class="section-title"><?= e(__('dashboard.treasury_chart_status_title')) ?></h3>
-                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_status_lede')) ?></p>
+                            <p class="section-lede"><?= e(__('dashboard.treasury_chart_status_lede', ['year' => (string) $overviewYear])) ?></p>
                         </div>
                     </div>
                     <?php if (!$hasTreasuryStatus): ?>
@@ -615,7 +617,7 @@ $defaultTab = $tabs[0]['id'] ?? '';
                 <div class="panel-header">
                     <div>
                         <h3 class="section-title"><?= e(__('dashboard.treasury_title')) ?></h3>
-                        <p class="section-lede"><?= e(__('dashboard.treasury_lede')) ?></p>
+                        <p class="section-lede"><?= e(__('dashboard.treasury_lede', ['year' => (string) $overviewYear])) ?></p>
                     </div>
                 </div>
                 <?php if (empty($widgets['treasury']['recent'])): ?>

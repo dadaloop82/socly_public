@@ -24,6 +24,7 @@
 /** @var array{q:string,user_id:string,entity_type:string,date_from:string,date_to:string} $filters */
 /** @var array{users:list<array{id:string,label:string}>,entities:list<string>} $options */
 /** @var array{total:int,today:int,week:int,actors:int} $summary */
+/** @var array<string,string> $cronJobs */
 $filters = is_array($filters ?? null) ? $filters : [];
 $filters += ['q' => '', 'user_id' => '', 'entity_type' => '', 'date_from' => '', 'date_to' => ''];
 $result = is_array($result ?? null) ? $result : [];
@@ -32,6 +33,7 @@ $summary = is_array($summary ?? null) ? $summary : [];
 $summary += ['total' => 0, 'today' => 0, 'week' => 0, 'actors' => 0];
 $options = is_array($options ?? null) ? $options : [];
 $options += ['users' => [], 'entities' => []];
+$cronJobs = is_array($cronJobs ?? null) ? $cronJobs : [];
 $page = (int) $result['page'];
 $pages = (int) $result['pages'];
 $rows = is_array($result['rows'] ?? null) ? $result['rows'] : [];
@@ -74,9 +76,11 @@ foreach (($options['users'] ?? []) as $userOption) {
     if ($optionId === '') {
         continue;
     }
-    $userOptions[$optionId] = $optionId === 'system'
-        ? (string) __('audit.system_actor')
-        : (string) ($userOption['label'] ?? '');
+    $userOptions[$optionId] = match ($optionId) {
+        'system' => (string) __('audit.system_actor'),
+        'cron' => (string) __('audit.cron_filter'),
+        default => (string) ($userOption['label'] ?? ''),
+    };
 }
 $entityOptions = [];
 foreach (($options['entities'] ?? []) as $entityType) {
@@ -216,6 +220,13 @@ foreach (($options['entities'] ?? []) as $entityType) {
                     $entityType = trim((string) ($row['entity_type'] ?? ''));
                     $entityId = trim((string) ($row['entity_id'] ?? ''));
                     $actor = trim((string) ($row['actor'] ?? ''));
+                    if (str_starts_with($actor, 'cron:')) {
+                        // Periodic jobs: “Cron: <job>” instead of the anonymous “Sistema”.
+                        $cronJob = substr($actor, 5);
+                        $actor = (string) __('audit.cron_actor', [
+                            'job' => $cronJobs[$cronJob] ?? $cronJob,
+                        ]);
+                    }
                     if ($actor === '') {
                         $actor = trim((string) ($row['user_id'] ?? '')) === ''
                             ? (string) __('audit.system_actor')

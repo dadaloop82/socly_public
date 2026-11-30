@@ -1618,9 +1618,10 @@ final class TreasuryService
     }
 
     /**
-     * Association balance charts for the dashboard.
+     * Association balance charts for the dashboard, scoped to one exercise (default: current year).
      *
      * @return array{
+     *   year: int,
      *   flow: array{labels:list<string>,values:list<float>},
      *   expense_by_category: array{labels:list<string>,values:list<float>},
      *   income_by_category: array{labels:list<string>,values:list<float>},
@@ -1631,19 +1632,27 @@ final class TreasuryService
      *   status: array{labels:list<string>,values:list<int>}
      * }
      */
-    public function dashboardCharts(): array
+    public function dashboardCharts(?int $year = null): array
     {
+        // The dashboard answers “how is this year going?”, never “since the association exists”:
+        // every figure below is bounded by the exercise.
+        $year = $this->normalizeYear($year);
+        [$from, $to] = $this->yearBounds($year);
+
         $totals = $this->db->fetch(
             "SELECT
                 COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0) AS inc,
                 COALESCE(SUM(CASE WHEN direction = 'expense' THEN amount ELSE 0 END), 0) AS exp
              FROM treasury_movements
-             WHERE approved_at IS NOT NULL AND superseded_at IS NULL"
+             WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+               AND movement_date >= :year_from AND movement_date < :year_to",
+            ['year_from' => $from, 'year_to' => $to]
         );
         $income = (float) ($totals['inc'] ?? 0);
         $expense = (float) ($totals['exp'] ?? 0);
 
         return [
+            'year' => $year,
             'flow' => [
                 'labels' => [
                     __('treasury.direction_income'),
@@ -1651,30 +1660,48 @@ final class TreasuryService
                 ],
                 'values' => [$income, $expense],
             ],
-            'expense_by_category' => $this->sumsByCategory('expense'),
-            'income_by_category' => $this->sumsByCategory('income'),
-            'monthly_flow' => $this->monthlyFlow(),
-            'balance_trend' => $this->balanceTrend(),
-            'by_account' => $this->walletBalances(),
-            'top_beneficiaries' => $this->topBeneficiaries(),
-            'status' => $this->approvalStatus(),
+            'expense_by_category' => $this->sumsByCategory('expense', $year),
+            'income_by_category' => $this->sumsByCategory('income', $year),
+            'monthly_flow' => $this->monthlyFlow($year),
+            'balance_trend' => $this->balanceTrend($year),
+            'by_account' => $this->walletBalances($year),
+            'top_beneficiaries' => $this->topBeneficiaries(5, $year),
+            'status' => $this->approvalStatus($year),
         ];
+    }
+
+    /** Exercise used by the dashboard: the current one unless a valid year is passed. */
+    private function normalizeYear(?int $year): int
+    {
+        return $year !== null && $year >= 1900 && $year <= 2200 ? $year : (int) date('Y');
+    }
+
+    /**
+     * Index-friendly bounds of an exercise: first day of the year, first day of the next one.
+     *
+     * @return array{0:string,1:string}
+     */
+    private function yearBounds(int $year): array
+    {
+        return [sprintf('%04d-01-01', $year), sprintf('%04d-01-01', $year + 1)];
     }
 
     /**
      * @return array{labels:list<string>,values:list<float>}
      */
-    private function sumsByCategory(string $direction): array
+    private function sumsByCategory(string $direction, int $year): array
     {
+        [$from, $to] = $this->yearBounds($year);
         $rows = $this->db->fetchAll(
             "SELECT category, COALESCE(SUM(amount), 0) AS total
              FROM treasury_movements
              WHERE direction = :dir AND approved_at IS NOT NULL AND superseded_at IS NULL
+               AND movement_date >= :year_from AND movement_date < :year_to
              GROUP BY category
              HAVING total > 0
              ORDER BY total DESC
              LIMIT 8",
-            ['dir' => $direction]
+            ['dir' => $direction, 'year_from' => $from, 'year_to' => $to]
         );
         $labels = [];
         $values = [];
@@ -1690,24 +1717,26 @@ final class TreasuryService
     }
 
     /**
-     * Income and expense of the last 12 months, month by month (approved movements only): the trend a
-     * treasurer looks at first. Month names reuse the shared `common.month_N` labels.
+     * Income and expense of one exercise, month by month (approved movements only): the trend a
+     * treasurer looks at first. Month names reuse the shared `common.month_N` labels; the current
+     * year stops at the current month, so the chart never shows empty future bars.
      *
      * @return array{labels:list<string>,income:list<float>,expense:list<float>}
      */
-    private function monthlyFlow(int $months = 12): array
+    private function monthlyFlow(int $year): array
     {
-        $months = max(1, min(24, $months));
-        $start = (new \DateTimeImmutable('first day of this month'))->modify('-' . ($months - 1) . ' months');
+        [$from, $to] = $this->yearBounds($year);
+        $lastMonth = $year === (int) date('Y') ? (int) date('n') : 12;
         $byMonth = [];
         foreach ($this->db->fetchAll(
             "SELECT DATE_FORMAT(movement_date, '%Y-%m') AS ym,
                     COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0) AS inc,
                     COALESCE(SUM(CASE WHEN direction = 'expense' THEN amount ELSE 0 END), 0) AS exp
              FROM treasury_movements
-             WHERE approved_at IS NOT NULL AND superseded_at IS NULL AND movement_date >= :from
+             WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+               AND movement_date >= :year_from AND movement_date < :year_to
              GROUP BY ym",
-            ['from' => $start->format('Y-m-d')]
+            ['year_from' => $from, 'year_to' => $to]
         ) as $row) {
             $byMonth[(string) ($row['ym'] ?? '')] = [(float) ($row['inc'] ?? 0), (float) ($row['exp'] ?? 0)];
         }
@@ -1715,10 +1744,9 @@ final class TreasuryService
         $labels = [];
         $income = [];
         $expense = [];
-        for ($i = 0; $i < $months; $i++) {
-            $cursor = $start->modify('+' . $i . ' months');
-            $key = $cursor->format('Y-m');
-            $labels[] = mb_substr((string) __('common.month_' . (int) $cursor->format('n')), 0, 3);
+        for ($month = 1; $month <= $lastMonth; $month++) {
+            $key = sprintf('%04d-%02d', $year, $month);
+            $labels[] = mb_substr((string) __('common.month_' . $month), 0, 3);
             $income[] = $byMonth[$key][0] ?? 0.0;
             $expense[] = $byMonth[$key][1] ?? 0.0;
         }
@@ -1727,21 +1755,21 @@ final class TreasuryService
     }
 
     /**
-     * Running cash-book balance at the end of each of the last 12 months: the trend of the
-     * association's liquidity (a transfer between own wallets never moves it).
+     * Running cash-book balance at the end of each month of the exercise: the trend of the
+     * association's liquidity (a transfer between own wallets never moves it). It starts from the
+     * liquidity the wallets already held on 1 January.
      *
      * @return array{labels:list<string>,values:list<float>}
      */
-    private function balanceTrend(int $months = 12): array
+    private function balanceTrend(int $year): array
     {
-        $months = max(1, min(24, $months));
-        $flow = $this->monthlyFlow($months);
-        $start = (new \DateTimeImmutable('first day of this month'))->modify('-' . ($months - 1) . ' months');
+        $flow = $this->monthlyFlow($year);
+        [$from] = $this->yearBounds($year);
         $opening = $this->db->fetch(
             "SELECT COALESCE(SUM(CASE WHEN direction = 'income' THEN amount WHEN direction = 'expense' THEN -amount ELSE 0 END), 0) AS net
              FROM treasury_movements
              WHERE approved_at IS NOT NULL AND superseded_at IS NULL AND movement_date < :from",
-            ['from' => $start->format('Y-m-d')]
+            ['from' => $from]
         );
         // The wallets may already hold money that never was a movement (opening balances): the trend
         // of the liquidity must start from it, otherwise the chart would lose that figure.
@@ -1756,16 +1784,18 @@ final class TreasuryService
     }
 
     /**
-     * Current liquidity per wallet (cash desk, bank, …), internal transfers included: “where the
+     * Liquidity per wallet at the end of the exercise (internal transfers included): “where the
      * money actually is”, which the global income − expense balance cannot show.
      *
      * @return array{labels:list<string>,values:list<float>}
      */
-    private function walletBalances(): array
+    private function walletBalances(int $year): array
     {
         $labels = [];
         $values = [];
-        foreach ($this->accountBalances() as $account) {
+        // Up to 31/12 of the exercise: the liquidity at the end of the year (prior years included).
+        $range = ['to' => sprintf('%04d-12-31', $year)];
+        foreach ($this->accountBalances($range) as $account) {
             $balance = (float) ($account['balance'] ?? 0);
             if (abs($balance) < 0.005) {
                 continue;
@@ -1782,18 +1812,21 @@ final class TreasuryService
      *
      * @return array{labels:list<string>,values:list<float>}
      */
-    private function topBeneficiaries(int $limit = 5): array
+    private function topBeneficiaries(int $limit, int $year): array
     {
         $labels = [];
         $values = [];
+        [$from, $to] = $this->yearBounds($year);
         foreach ($this->db->fetchAll(
             "SELECT TRIM(beneficiary) AS name, COALESCE(SUM(amount), 0) AS total
              FROM treasury_movements
              WHERE direction = 'expense' AND approved_at IS NOT NULL AND superseded_at IS NULL
                AND beneficiary IS NOT NULL AND TRIM(beneficiary) <> ''
+               AND movement_date >= :year_from AND movement_date < :year_to
              GROUP BY name
              ORDER BY total DESC
-             LIMIT " . max(1, min(10, $limit))
+             LIMIT " . max(1, min(10, $limit)),
+            ['year_from' => $from, 'year_to' => $to]
         ) as $row) {
             $name = trim((string) ($row['name'] ?? ''));
             if ($name === '') {
@@ -1811,14 +1844,17 @@ final class TreasuryService
      *
      * @return array{labels:list<string>,values:list<int>}
      */
-    private function approvalStatus(): array
+    private function approvalStatus(int $year): array
     {
+        [$from, $to] = $this->yearBounds($year);
         $row = $this->db->fetch(
             "SELECT
                 COALESCE(SUM(CASE WHEN approved_at IS NOT NULL OR account = 'cash' THEN 1 ELSE 0 END), 0) AS approved,
                 COALESCE(SUM(CASE WHEN approved_at IS NULL AND (account IS NULL OR account <> 'cash') THEN 1 ELSE 0 END), 0) AS pending
              FROM treasury_movements
-             WHERE superseded_at IS NULL"
+             WHERE superseded_at IS NULL
+               AND movement_date >= :year_from AND movement_date < :year_to",
+            ['year_from' => $from, 'year_to' => $to]
         );
 
         return [

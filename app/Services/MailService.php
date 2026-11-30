@@ -594,6 +594,81 @@ final class MailService
         return $this->send($email, $subject, $body);
     }
 
+    /**
+     * Outbound mail counters for the maintenance console: sent today / last 7 days / total, failed
+     * attempts and the last successful send. No recipient, subject or body is ever stored.
+     *
+     * @return array{total:int,failed:int,today:int,week:int,last_at:string}
+     */
+    public function stats(): array
+    {
+        $data = $this->statsData();
+        $today = date('Y-m-d');
+        $weekStart = date('Y-m-d', strtotime('-6 days'));
+        $todayCount = 0;
+        $weekCount = 0;
+        foreach ((array) ($data['days'] ?? []) as $day => $count) {
+            $day = (string) $day;
+            $count = (int) $count;
+            if ($day === $today) {
+                $todayCount += $count;
+            }
+            if ($day >= $weekStart && $day <= $today) {
+                $weekCount += $count;
+            }
+        }
+
+        return [
+            'total' => (int) ($data['total'] ?? 0),
+            'failed' => (int) ($data['failed'] ?? 0),
+            'today' => $todayCount,
+            'week' => $weekCount,
+            'last_at' => (string) ($data['last_at'] ?? ''),
+        ];
+    }
+
+    /**
+     * One compact JSON setting, updated per send: a table just for counters would be heavier than
+     * the information it carries.
+     *
+     * @return array<string,mixed>
+     */
+    private function statsData(): array
+    {
+        $raw = (string) $this->settings->get('mail.stats', '');
+        $data = $raw !== '' ? json_decode($raw, true) : null;
+
+        return is_array($data) ? $data : [];
+    }
+
+    private function recordSend(bool $ok): void
+    {
+        try {
+            $data = $this->statsData();
+            $days = is_array($data['days'] ?? null) ? $data['days'] : [];
+            $today = date('Y-m-d');
+            if ($ok) {
+                $data['total'] = (int) ($data['total'] ?? 0) + 1;
+                $days[$today] = (int) ($days[$today] ?? 0) + 1;
+                $data['last_at'] = date('c');
+            } else {
+                $data['failed'] = (int) ($data['failed'] ?? 0) + 1;
+            }
+            // 31 days are enough for “today / last 7 days”: older buckets are dropped.
+            $cutoff = date('Y-m-d', strtotime('-31 days'));
+            foreach (array_keys($days) as $day) {
+                if ((string) $day < $cutoff) {
+                    unset($days[$day]);
+                }
+            }
+            ksort($days);
+            $data['days'] = $days;
+            $this->settings->set('mail.stats', json_encode($data, JSON_UNESCAPED_UNICODE));
+        } catch (\Throwable) {
+            // Statistics must never break the mail itself.
+        }
+    }
+
     /** @return array{ok:bool,error?:string} */
     public function send(string $to, string $subject, string $bodyText, ?string $bodyHtml = null): array
     {
@@ -604,8 +679,10 @@ final class MailService
         $cfg = $this->config();
         try {
             $this->smtpSend($cfg, $to, $subject, $bodyText, $bodyHtml);
+            $this->recordSend(true);
             return ['ok' => true];
         } catch (\Throwable $e) {
+            $this->recordSend(false);
             try {
                 app('logger')->error('mail.send_failed', ['error' => $e->getMessage(), 'to' => $to]);
             } catch (\Throwable) {

@@ -2754,6 +2754,9 @@ final class MemberService
     }
 
     /**
+     * Dashboard charts of the members tab: all the time series are bounded to the current exercise
+     * (January → current month), the slices describe the archive as it is today.
+     *
      * @return array{
      *   collections: array{labels: list<string>, values: list<float>},
      *   new_members: array{labels: list<string>, values: list<int>},
@@ -2764,14 +2767,17 @@ final class MemberService
     public function dashboardCharts(): array
     {
         $locale = auth_user()['locale'] ?? config('app.locale', 'it');
-        $months = $this->lastTwelveMonthKeys();
+        $months = $this->currentYearMonthKeys();
+        $yearFrom = sprintf('%04d-01-01', (int) date('Y'));
+        $yearTo = sprintf('%04d-01-01', (int) date('Y') + 1);
 
         $paymentRows = $this->db->fetchAll(
             "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COALESCE(SUM(amount), 0) AS total
              FROM payments
              WHERE revoked_at IS NULL
-               AND created_at >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01')
-             GROUP BY ym"
+               AND created_at >= :year_from AND created_at < :year_to
+             GROUP BY ym",
+            ['year_from' => $yearFrom, 'year_to' => $yearTo]
         );
         $paymentsByMonth = [];
         foreach ($paymentRows as $row) {
@@ -2784,8 +2790,9 @@ final class MemberService
             "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, method, COALESCE(SUM(amount), 0) AS total
              FROM payments
              WHERE revoked_at IS NULL
-               AND created_at >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01')
-             GROUP BY ym, method"
+               AND created_at >= :year_from AND created_at < :year_to
+             GROUP BY ym, method",
+            ['year_from' => $yearFrom, 'year_to' => $yearTo]
         );
         $methodByMonth = [];
         foreach ($methodRows as $row) {
@@ -2802,8 +2809,9 @@ final class MemberService
             "SELECT DATE_FORMAT(movement_date, '%Y-%m') AS ym, COALESCE(SUM(amount), 0) AS total
              FROM treasury_movements
              WHERE direction = 'income' AND approved_at IS NULL AND superseded_at IS NULL
-               AND movement_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01')
-             GROUP BY ym"
+               AND movement_date >= :year_from AND movement_date < :year_to
+             GROUP BY ym",
+            ['year_from' => $yearFrom, 'year_to' => $yearTo]
         );
         $pendingByMonth = [];
         foreach ($pendingRows as $row) {
@@ -2815,8 +2823,10 @@ final class MemberService
         $memberRows = $this->db->fetchAll(
             "SELECT DATE_FORMAT(COALESCE(admitted_at, created_at), '%Y-%m') AS ym, COUNT(*) AS total
              FROM members
-             WHERE COALESCE(admitted_at, created_at) >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01')
-             GROUP BY ym"
+             WHERE COALESCE(admitted_at, created_at) >= :year_from
+               AND COALESCE(admitted_at, created_at) < :year_to
+             GROUP BY ym",
+            ['year_from' => $yearFrom, 'year_to' => $yearTo]
         );
         $membersByMonth = [];
         foreach ($memberRows as $row) {
@@ -2921,14 +2931,20 @@ final class MemberService
         ];
     }
 
-    /** @return list<string> */
-    private function lastTwelveMonthKeys(): array
+    /**
+     * Months of the current exercise, January → current month: the dashboard never mixes two years.
+     *
+     * @return list<string>
+     */
+    private function currentYearMonthKeys(): array
     {
         $keys = [];
-        $cursor = new \DateTimeImmutable('first day of this month');
-        for ($i = 11; $i >= 0; $i--) {
-            $keys[] = $cursor->modify("-{$i} months")->format('Y-m');
+        $year = (int) date('Y');
+        $lastMonth = max(1, min(12, (int) date('n')));
+        for ($month = 1; $month <= $lastMonth; $month++) {
+            $keys[] = sprintf('%04d-%02d', $year, $month);
         }
+
         return $keys;
     }
 
@@ -2951,14 +2967,14 @@ final class MemberService
                 \IntlDateFormatter::NONE,
                 null,
                 null,
-                'MMM yy'
+                'MMM'
             );
             $label = $formatter->format($date);
             if (is_string($label) && $label !== '') {
                 return $label;
             }
         }
-        return $date->format('M y');
+        return $date->format('M');
     }
 
     /** @return list<array{id:int,first_name:string,last_name:string,member_number:string}> */

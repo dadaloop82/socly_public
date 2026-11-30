@@ -105,8 +105,9 @@ final class AuthMiddleware
             if (!MaintenanceService::checkIsDue(MaintenanceService::CHECK_SECONDS)) {
                 return;
             }
-            $userId = (int) (auth_user()['id'] ?? 0);
-            app(MaintenanceService::class)->runDueThrottled($request->ip(), $userId > 0 ? $userId : null);
+            // Automatic work is cron work: the activity log names the job (“Cron: …”), not the
+            // operator whose page load happened to trigger the check.
+            app(MaintenanceService::class)->runDueThrottled($request->ip());
         } catch (\Throwable) {
             // A broken job must never block the page that is being served.
         }

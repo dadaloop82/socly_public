@@ -18655,7 +18655,7 @@ function initTreasuryCharts() {
     });
   }
 
-  // Month-by-month income and expense (last 12 months): the trend of the association.
+  // Month-by-month income and expense of the current exercise: the trend of the association.
   const monthlyEl = document.getElementById('chart-treasury-monthly');
   if (monthlyEl) {
     const monthly = data.monthly_flow || {};

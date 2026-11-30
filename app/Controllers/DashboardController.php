@@ -97,13 +97,17 @@ final class DashboardController extends BaseController
         ];
 
         if ($showTreasury) {
-            $ledger = $this->treasury->ledger(5);
+            // The overview is an exercise snapshot: KPIs, recent movements and charts all belong to
+            // the current year (the balance is the liquidity at 31/12, opening balances included).
+            $overviewYear = (int) date('Y');
+            $snapshot = $this->treasury->yearSnapshot($overviewYear);
             $widgets['treasury'] = [
-                'balance' => $ledger['balance'],
-                'income' => $ledger['income'],
-                'expense' => $ledger['expense'],
-                'recent' => $ledger['movements'],
-                'charts' => $this->treasury->dashboardCharts(),
+                'year' => $overviewYear,
+                'balance' => $snapshot['closing'],
+                'income' => $snapshot['income'],
+                'expense' => $snapshot['expense'],
+                'recent' => $this->treasury->ledger(5, '', 'date_desc', ['year' => $overviewYear])['movements'],
+                'charts' => $this->treasury->dashboardCharts($overviewYear),
             ];
         }
 

@@ -28,14 +28,18 @@ namespace Socly\Controllers;
 use Socly\Core\Http\Request;
 use Socly\Core\View;
 use Socly\Services\AuditService;
+use Socly\Services\MaintenanceService;
 
 /**
  * Read-only activity log (“who did what, when”) on top of audit_logs.
  */
 final class AuditController extends BaseController
 {
-    public function __construct(View $view, private readonly AuditService $audit)
-    {
+    public function __construct(
+        View $view,
+        private readonly AuditService $audit,
+        private readonly MaintenanceService $maintenance
+    ) {
         parent::__construct($view);
     }
 
@@ -59,6 +63,23 @@ final class AuditController extends BaseController
             'pages' => $result['pages'],
             'options' => $this->audit->filterOptions(),
             'summary' => $this->audit->summary(),
+            // “Cron: <job>” labels for the rows written by the periodic operations.
+            'cronJobs' => $this->cronJobLabels(),
         ]);
+    }
+
+    /**
+     * Translated labels of the periodic jobs, keyed by job id (the audit row stores `cron:<id>`).
+     *
+     * @return array<string,string>
+     */
+    private function cronJobLabels(): array
+    {
+        $labels = [];
+        foreach ($this->maintenance->jobs() as $id => $job) {
+            $labels[$id] = (string) __($job['label']);
+        }
+
+        return $labels;
     }
 }

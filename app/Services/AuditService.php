@@ -29,8 +29,33 @@ use Socly\Core\Database;
 
 final class AuditService
 {
+    /**
+     * Job currently running as a periodic operation (null on ordinary requests). While it is set,
+     * every row written goes out with `actor_label = cron:<job>`: the activity log names the job
+     * (“Cron: …”) instead of the anonymous “Sistema” actor.
+     */
+    private static ?string $cronJob = null;
+
+    /** Whether audit_logs has the actor_label column (migrations may not have run yet on CLI). */
+    private static ?bool $actorLabelColumn = null;
+
     public function __construct(private readonly Database $db)
     {
+    }
+
+    /**
+     * Runs $callback marking every audit row it writes as produced by the periodic job $job.
+     * The previous context is restored even when the job throws.
+     */
+    public static function runAsCron(string $job, callable $callback): mixed
+    {
+        $previous = self::$cronJob;
+        self::$cronJob = $job;
+        try {
+            return $callback();
+        } finally {
+            self::$cronJob = $previous;
+        }
     }
 
     public function log(
@@ -50,7 +75,7 @@ final class AuditService
                 $userId = null;
             }
         }
-        $this->db->insert('audit_logs', [
+        $payload = [
             'user_id' => $userId,
             'action' => $action,
             'entity_type' => $entityType,
@@ -58,8 +83,33 @@ final class AuditService
             'before_json' => $before === null ? null : json_encode($this->redact($before), JSON_UNESCAPED_UNICODE),
             'after_json' => $after === null ? null : json_encode($this->redact($after), JSON_UNESCAPED_UNICODE),
             'ip' => $ip,
-        ]);
+        ];
+        if ($this->actorLabelSupported()) {
+            $payload['actor_label'] = self::$cronJob !== null ? 'cron:' . self::$cronJob : null;
+        }
+        $this->db->insert('audit_logs', $payload);
         $this->forwardToWorkflow($action, $entityType, $entityId, $before, $after, $ip);
+    }
+
+    /**
+     * A CLI process can write before any HTTP request ran the migrations: without the column the
+     * entry is still stored, simply with the user-based actor.
+     */
+    private function actorLabelSupported(): bool
+    {
+        if (self::$actorLabelColumn === null) {
+            try {
+                $row = $this->db->fetch(
+                    "SELECT COUNT(*) AS c FROM information_schema.columns
+                     WHERE table_schema = DATABASE() AND table_name = 'audit_logs' AND column_name = 'actor_label'"
+                );
+                self::$actorLabelColumn = (int) ($row['c'] ?? 0) > 0;
+            } catch (\Throwable) {
+                self::$actorLabelColumn = false;
+            }
+        }
+
+        return self::$actorLabelColumn;
     }
 
     /**
@@ -109,8 +159,10 @@ final class AuditService
         $page = min(max(1, $page), $pages);
         $offset = ($page - 1) * $perPage;
 
+        $actorSelect = $this->actorLabelSupported() ? 'a.actor_label, ' : 'NULL AS actor_label, ';
         $rows = $this->db->fetchAll(
-            'SELECT a.id, a.created_at, a.action, a.entity_type, a.entity_id, a.ip, a.user_id,'
+            'SELECT a.id, a.created_at, a.action, a.entity_type, a.entity_id, a.ip, a.user_id, '
+            . $actorSelect
             . ' LEFT(a.before_json, 4000) AS before_json, LEFT(a.after_json, 4000) AS after_json,'
             . ' u.name, u.first_name, u.last_name, u.email'
             . ' FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id'
@@ -153,6 +205,13 @@ final class AuditService
         if ((int) ($systemRow['total'] ?? 0) > 0) {
             // “system” = operations without a session (login failures, install, demo seed).
             $users[] = ['id' => 'system', 'label' => ''];
+        }
+        $cronRow = $this->actorLabelSupported()
+            ? $this->db->fetch("SELECT COUNT(*) AS total FROM audit_logs WHERE actor_label LIKE 'cron:%'")
+            : ['total' => 0];
+        if ((int) ($cronRow['total'] ?? 0) > 0) {
+            // Periodic jobs: one filter of their own, so they don't hide inside “Sistema”.
+            $users[] = ['id' => 'cron', 'label' => ''];
         }
 
         $entities = [];
@@ -200,7 +259,9 @@ final class AuditService
             $q = mb_substr($q, 0, 120);
         }
         $userId = trim((string) ($filters['user_id'] ?? ''));
-        if ($userId !== 'system' && ($userId === '' || !ctype_digit($userId) || (int) $userId < 1)) {
+        if (!in_array($userId, ['', 'system', 'cron'], true)
+            && (!ctype_digit($userId) || (int) $userId < 1)
+        ) {
             $userId = '';
         }
         $entityType = trim((string) ($filters['entity_type'] ?? ''));
@@ -225,19 +286,29 @@ final class AuditService
     {
         $where = [];
         $params = [];
+        $hasActorLabel = $this->actorLabelSupported();
         if ($filters['q'] !== '') {
             $like = '%' . $this->escapeLike($filters['q']) . '%';
             $where[] = "(a.action LIKE :q_action OR a.entity_type LIKE :q_entity"
                 . " OR a.entity_id LIKE :q_id OR a.ip LIKE :q_ip"
+                . ($hasActorLabel ? " OR a.actor_label LIKE :q_actor" : '')
                 . " OR CONCAT_WS(' ', u.first_name, u.last_name, u.name, u.email) LIKE :q_user)";
             $params['q_action'] = $like;
             $params['q_entity'] = $like;
             $params['q_id'] = $like;
             $params['q_ip'] = $like;
+            if ($hasActorLabel) {
+                $params['q_actor'] = $like;
+            }
             $params['q_user'] = $like;
         }
         if ($filters['user_id'] === 'system') {
-            $where[] = 'a.user_id IS NULL';
+            // Everything without a session, except the periodic jobs (they have their own filter).
+            $where[] = $hasActorLabel
+                ? "a.user_id IS NULL AND (a.actor_label IS NULL OR a.actor_label = '')"
+                : 'a.user_id IS NULL';
+        } elseif ($filters['user_id'] === 'cron') {
+            $where[] = $hasActorLabel ? "a.actor_label LIKE 'cron:%'" : '1 = 0';
         } elseif ($filters['user_id'] !== '') {
             $where[] = 'a.user_id = :user_id';
             $params['user_id'] = (int) $filters['user_id'];
@@ -278,6 +349,11 @@ final class AuditService
     /** @param array<string,mixed> $row */
     private function actorLabel(array $row): string
     {
+        // Periodic jobs write `cron:<job>`: the view translates it into “Cron: <job>”.
+        $label = trim((string) ($row['actor_label'] ?? ''));
+        if ($label !== '') {
+            return $label;
+        }
         $name = trim((string) ($row['name'] ?? ''));
         if ($name === '') {
             $name = trim(((string) ($row['first_name'] ?? '')) . ' ' . ((string) ($row['last_name'] ?? '')));

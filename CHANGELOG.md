@@ -64,6 +64,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
   ERROR / WARNING lines from the application log (redacted and truncated). The panel never renders for
   association users, and the pre-login greeting endpoint only returns a static heading for that account
   (no logs, no IPs, no login history before authentication).
+- Activity log: the periodic operations now appear with their own name. Every row written by a cron
+  job (recurring entries, counterparty linking, scheduler runs and failures) is attributed to
+  **“Cron: <job>”** instead of the generic “Sistema”; the actor filter has a dedicated **Cron** entry
+  and the maintenance console links straight to the log.
 - Bank-statement import: Intesa Sanpaolo “Operazioni di conto” / Lista movimenti model
   (signed single IMPORTO column; separate from the Conto Business Insieme estratto).
   Large Lista movimenti PDFs no longer re-OCR every date row (that step could hang the
@@ -90,6 +94,18 @@ every 100 patches bump the series, and each bump is published to this rep come o
   year, the **budget comparison** (expense and income percentages with the traffic-light status and
   a link to the comparison) and the **restricted funds** with the free liquidity. Wallet cards keep
   today's balance and show the flows of the selected year.
+- Maintenance console: compact and collapsible. Under the identity rows, five sections (**Cron and
+  periodic jobs**, **Outbound mail**, **recent operators**, **errors/warnings**, **environment**)
+  expand on demand and their headers already carry the numbers. New facts: whether the scheduler ran
+  (last automatic sweep and last check), each job with its state, last and next run, the outbound mail
+  counters (sent today, last 7 days, total, failed attempts and last send) and version / edition /
+  PHP / database / timezone.
+- Panoramica: every time-based figure now belongs to the **current year**. The cash-book KPI boxes
+  (balance at 31/12, income and expenses), the “latest movements” list and all eight charts
+  (income/expense, category splits, month by month, running balance, liquidity per account at 31/12,
+  top counterparties, approval status) are bounded to the exercise, and so are the members-tab time
+  series (collections and new members from January to the current month). Each card states the year it
+  refers to; the archive slices (types, dues status, cards) still describe the situation today.
 - Live filters (members, treasury ledger, documents, deadlines, audit, suppliers): text fields now
   apply **3 seconds after the last keystroke** (selects and checkboxes stay immediate), so typing a
   word reloads the list once, when the “Aggiorno l'elenco” card is really needed. The focus is also

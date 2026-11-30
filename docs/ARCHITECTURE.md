@@ -105,12 +105,16 @@ The grid is three columns wide (`data-chart-size` spans 1–3, dense packing). I
 dragging or resizing — and while the “manage charts” panel is open — so cards can be placed side by
 side, and the reorder previews live before the drop. Every change survives a reload.
 
-The dashboard **Treasury** tab carries eight cards fed by `TreasuryService::dashboardCharts()` (approved,
-non-superseded movements only): income vs expense, month-by-month income/expense of the last 12 months,
-the running balance at the end of each month (a transfer between own wallets never moves it), the
-liquidity per account from `accountBalances()` (negative wallets in red), the top five expense
-beneficiaries, the approval queue (approved vs pending) and the two category splits (expenses and
-income). Month labels reuse the shared `common.month_N` keys.
+The dashboard **Panoramica** is an exercise snapshot: the **Treasury** tab carries eight cards fed by
+`TreasuryService::dashboardCharts($year)` (approved, non-superseded movements only), and every figure is
+bounded to the current year — income vs expense of the exercise, month-by-month income/expense from
+January to the current month, the running balance at the end of each month (a transfer between own
+wallets never moves it; it starts from the wallets' opening balances), the liquidity per account at
+31/12 from `accountBalances()`, the top five expense beneficiaries of the year, the approval queue of
+the year and the two category splits, both for the exercise. The KPI boxes and the “latest movements”
+list are year-scoped too; the members tab time series follow the same rule, while its slices (types,
+dues status, cards) describe the archive as it is today. Month labels reuse the shared
+`common.month_N` keys.
 
 Chart legends are dropped above **three** entries (`chartLegendOptions()` in `app.js`): the tooltip
 already names every series, and a longer legend takes more room than the plot itself.

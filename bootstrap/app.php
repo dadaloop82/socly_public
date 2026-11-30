@@ -276,7 +276,9 @@ $app->bind(InstallerService::class, fn (App $a) => new InstallerService(
 $app->bind(PlatformMasterService::class, fn (App $a) => new PlatformMasterService(
     $a->get(Database::class),
     $a->get(AuditService::class),
-    $a->get(SystemLogService::class)
+    $a->get(SystemLogService::class),
+    $a->get(MailService::class),
+    $a->get(MaintenanceService::class)
 ));
 $app->bind(SystemLogService::class, fn () => new SystemLogService($basePath . '/storage/logs'));
 $app->bind(PluginManager::class, fn (App $a) => new PluginManager($a, $codePath . '/plugins', $a->get(HookBus::class)));
@@ -696,7 +698,8 @@ $app->bind(PluginController::class, fn (App $a) => new PluginController(
 ));
 $app->bind(AuditController::class, fn (App $a) => new AuditController(
     $a->get(View::class),
-    $a->get(AuditService::class)
+    $a->get(AuditService::class),
+    $a->get(MaintenanceService::class)
 ));
 $app->bind(AddonController::class, fn (App $a) => new AddonController(
     $a->get(View::class),

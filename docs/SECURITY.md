@@ -42,6 +42,10 @@ Permission checks on routes and UI via stable keys in `Socly\Support\Permission`
 ## Audit & logging
 
 - Mutations write to `audit_logs` (actor, entity, before/after, IP).
+- Periodic operations run inside `AuditService::runAsCron()`: while a job executes, every row it writes
+  stores `actor_label = cron:<job>` (column `audit_logs.actor_label`, migration 068), so the activity log
+  says **“Cron: <job>”** instead of the anonymous “Sistema”. Automatic runs report the job, not the
+  operator whose page load triggered the check; the `/audit` actor filter has a dedicated **Cron** entry.
 - The `/audit` screen (permission `audit.view`) is the read-only activity log: filters by actor, area and
   period, with expandable before/after payloads. It never writes audit rows.
 - Add-on packages are Ed25519-signed (`addon.json.sig` + per-file SHA-256) and extracted only under
