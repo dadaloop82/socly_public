@@ -64,6 +64,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
   ERROR / WARNING lines from the application log (redacted and truncated). The panel never renders for
   association users, and the pre-login greeting endpoint only returns a static heading for that account
   (no logs, no IPs, no login history before authentication).
+- Prima cassa: the advanced filters now include an **amount range** (“Importo da / a”, both
+  inclusive). Values are read like the movement form writes them (1.234,56 or 1234.56), a reversed
+  range is taken as “between”, and the range narrows everything that follows the ledger — totals,
+  endless scrolling, paging links and “select all filtered”.
 - Activity log: the periodic operations now appear with their own name. Every row written by a cron
   job (recurring entries, counterparty linking, scheduler runs and failures) is attributed to
   **“Cron: <job>”** instead of the generic “Sistema”; the actor filter has a dedicated **Cron** entry

@@ -1206,7 +1206,7 @@ final class TreasuryController extends BaseController
     private function advancedFilterCount(array $filters): int
     {
         $count = 0;
-        foreach (['category', 'runts_line', 'budget_item_id', 'account', 'approval', 'anomaly', 'beneficiary', 'no_counterparty'] as $key) {
+        foreach (['category', 'runts_line', 'budget_item_id', 'account', 'approval', 'anomaly', 'beneficiary', 'no_counterparty', 'amount_from', 'amount_to'] as $key) {
             if (trim((string) ($filters[$key] ?? '')) !== '') {
                 $count++;
             }
@@ -1578,6 +1578,13 @@ final class TreasuryController extends BaseController
         $beneficiaries = array_values($beneficiaries);
         $from = $this->isoDate((string) $request->input('from', ''));
         $to = $this->isoDate((string) $request->input('to', ''));
+        // Amount range (“da / a”): parsed like the movement form accepts money (1.234,56 / 1234.56).
+        $amountFrom = TreasuryService::normalizeAmountFilter((string) $request->input('amount_from', ''));
+        $amountTo = TreasuryService::normalizeAmountFilter((string) $request->input('amount_to', ''));
+        if ($amountFrom !== '' && $amountTo !== '' && (float) $amountFrom > (float) $amountTo) {
+            // A reversed range still means “between”: swap it instead of returning nothing.
+            [$amountFrom, $amountTo] = [$amountTo, $amountFrom];
+        }
         $month = (int) $request->input('month', 0);
         if ($month < 1 || $month > 12) {
             $month = 0;
@@ -1619,6 +1626,8 @@ final class TreasuryController extends BaseController
             'account' => $account,
             'from' => $from,
             'to' => $to,
+            'amount_from' => $amountFrom,
+            'amount_to' => $amountTo,
             'period' => $period,
             'month' => $month > 0 ? (string) $month : '',
             'year' => $year > 0 ? (string) $year : '',

@@ -939,6 +939,18 @@ final class TreasuryService
             $where[] = 'm.movement_date <= :filter_to';
             $params['filter_to'] = $to;
         }
+        // Amount range: the column always stores the absolute value (the direction is a separate
+        // field), so “da / a” filters the size of the movement.
+        $amountFrom = trim((string) ($filters['amount_from'] ?? ''));
+        if ($amountFrom !== '' && is_numeric($amountFrom)) {
+            $where[] = 'm.amount >= :filter_amount_from';
+            $params['filter_amount_from'] = (float) $amountFrom;
+        }
+        $amountTo = trim((string) ($filters['amount_to'] ?? ''));
+        if ($amountTo !== '' && is_numeric($amountTo)) {
+            $where[] = 'm.amount <= :filter_amount_to';
+            $params['filter_amount_to'] = (float) $amountTo;
+        }
         // Month/year of the operation date. A month + year becomes a date range, so the index on
         // `movement_date` stays usable; a month alone compares the month number.
         $month = (int) ($filters['month'] ?? 0);
@@ -1570,6 +1582,37 @@ final class TreasuryService
         }
         $account = preg_replace('/[^a-z0-9]+/', '_', $account) ?? '';
         return trim(mb_substr(trim($account, '_'), 0, 40), '_');
+    }
+
+    /**
+     * Amount typed in a filter: accepts “1.234,56”, “1234.56”, “1 234,56 €”, “-50” and returns a
+     * plain decimal string for the query (absolute value, 2 decimals). '' when it is not a number.
+     */
+    public static function normalizeAmountFilter(string $value): string
+    {
+        $value = trim((string) preg_replace('/[\s\x{00A0}€]+/u', '', $value));
+        if ($value === '') {
+            return '';
+        }
+        $hasComma = str_contains($value, ',');
+        $dotCount = substr_count($value, '.');
+        if ($hasComma) {
+            // Italian style: dots are thousands, the comma is the decimal separator.
+            $value = str_replace('.', '', $value);
+            $value = str_replace(',', '.', $value);
+        } elseif ($dotCount > 1 || ($dotCount === 1 && strlen(substr($value, strrpos($value, '.') + 1)) === 3)) {
+            // “1.234.567” or “1.500”: the dots only group the thousands.
+            $value = str_replace('.', '', $value);
+        }
+        if (!is_numeric($value)) {
+            return '';
+        }
+        $amount = abs((float) $value);
+        if ($amount > 999999999.99) {
+            return '';
+        }
+
+        return number_format($amount, 2, '.', '');
     }
 
     private function slugifyAccount(string $label): string

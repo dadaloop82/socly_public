@@ -66,6 +66,8 @@ $filterRunts = (string) ($filters['runts_line'] ?? '');
 $filterApproval = (string) ($filters['approval'] ?? '');
 $filterAnomaly = (string) ($filters['anomaly'] ?? '');
 $filterBeneficiary = (string) ($filters['beneficiary'] ?? '');
+$filterAmountFrom = (string) ($filters['amount_from'] ?? '');
+$filterAmountTo = (string) ($filters['amount_to'] ?? '');
 // “Mostra questi movimenti” on a merge group filters by several spellings at once (`names[]`).
 // They must travel with the pager, the drill-down links and the `ret` handed to the edit page:
 // otherwise the prev/next arrows of a movement navigate the whole register.
@@ -95,6 +97,8 @@ $hasActiveFilters = trim((string) ($search_query ?? '')) !== ''
     || $filterBeneficiary !== ''
     || $filterBeneficiaries !== []
     || $filterNoCounterparty !== ''
+    || $filterAmountFrom !== ''
+    || $filterAmountTo !== ''
     || $filterIds !== '';
 // Pager: keep search, filters and sort when moving between pages (cost centre and Model D line too:
 // the drill-down from budgets opens the ledger already filtered).
@@ -112,6 +116,8 @@ $pagerQuery = array_filter([
     'runts_line' => $filterRunts,
     'beneficiary' => $filterBeneficiary,
     'no_counterparty' => $filterNoCounterparty,
+    'amount_from' => $filterAmountFrom,
+    'amount_to' => $filterAmountTo,
     'sort' => $sort,
     'group' => !empty($group_by_category) ? '1' : '0',
 ], static fn ($value): bool => (string) $value !== '');
@@ -611,6 +617,35 @@ if ($filterYear !== '' && !isset($yearFilterOptions[$filterYear])) {
             'context' => 'filter',
             'empty_label' => (string) __('treasury.filter_all'),
             'options' => $accountFilterOptions,
+        ]) ?>
+        <?php
+        // Size of the movement: the register stores the absolute amount, the direction is separate,
+        // so this pair reads “da / a” for both income and expenses.
+        $amountFilterAttrs = [
+            'inputmode' => 'decimal',
+            'autocomplete' => 'off',
+            'data-treasury-amount-filter' => true,
+        ];
+        ?>
+        <?= field('text', [
+            'name' => 'amount_from',
+            'id' => 'treasury-amount-from',
+            'label' => (string) __('treasury.filter_amount_from'),
+            'value' => $filterAmountFrom,
+            'context' => 'filter',
+            'placeholder' => (string) __('treasury.filter_amount_placeholder'),
+            'maxlength' => 15,
+            'attrs' => $amountFilterAttrs,
+        ]) ?>
+        <?= field('text', [
+            'name' => 'amount_to',
+            'id' => 'treasury-amount-to',
+            'label' => (string) __('treasury.filter_amount_to'),
+            'value' => $filterAmountTo,
+            'context' => 'filter',
+            'placeholder' => (string) __('treasury.filter_amount_placeholder'),
+            'maxlength' => 15,
+            'attrs' => $amountFilterAttrs,
         ]) ?>
         <?= field('text', [
             'name' => 'beneficiary',
