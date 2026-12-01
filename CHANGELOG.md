@@ -205,6 +205,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- Anomaly log: the 404s produced by automated scanners no longer count as anomalies. Requests for
+  WordPress endpoints (`/wp-json/batch/v1`), exposed configuration dumps (`/configuration.yml`,
+  `/core/config/databases.yml`, `/core-cloud-config.yml`), `.env` / `.git` / phpMyAdmin / backup
+  probes are still answered with a 404 and recorded at INFO (`http.not_found_probe`) with a bare
+  body instead of the full layout, so the anomaly log shows again only the failures an operator can
+  act on. A page called with the wrong verb (bots `POST /` and `/dashboard`) now answers **405**
+  with the `Allow` header (`http.method_not_allowed`, INFO) instead of a 404 anomaly.
 - Prima cassa: **“seleziona tutti i movimenti filtrati”** + modifica massiva no longer answers
   “Seleziona almeno un movimento”. The sheet posts the values to apply (account, category, Model D
   line, cost centre, counterparty…) in the same request that carries the selection, and those names

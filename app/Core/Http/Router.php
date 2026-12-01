@@ -113,15 +113,64 @@ final class Router
             return;
         }
 
-        http_response_code(404);
-        try {
-            app('logger')->anomaly('http.not_found', [
+        // A page that exists but was called with another verb (bots POST to / and /dashboard on
+        // every host): answer 405 with the allowed methods instead of pretending it is missing.
+        $allowed = $this->allowedMethods($request->path());
+        if ($allowed !== []) {
+            http_response_code(405);
+            header('Allow: ' . implode(', ', $allowed));
+            $this->logRouteMiss('http.method_not_allowed', [
                 'path' => $request->path(),
                 'method' => $request->method(),
-            ]);
-        } catch (\Throwable) {
+                'allowed' => implode(', ', $allowed),
+            ], false);
+            echo $this->app->get(View::class)->render('errors/404', [], 'layouts/app');
+            return;
+        }
+
+        http_response_code(404);
+        // Vulnerability scanners ask for /wp-json, *.yml, /.env … on every instance. The 404 is
+        // correct, but logging it as an anomaly buried the real ones: keep the trail at INFO and
+        // answer the bot with a bare body instead of rendering the full layout (DB + menus).
+        $probe = RequestProbe::isScannerPath($request->path());
+        $this->logRouteMiss($probe ? 'http.not_found_probe' : 'http.not_found', [
+            'path' => $request->path(),
+            'method' => $request->method(),
+        ], !$probe);
+        if ($probe) {
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'Not Found';
+            return;
         }
         echo $this->app->get(View::class)->render('errors/404', [], 'layouts/app');
+    }
+
+    /** @return list<string> Methods registered for a path, empty when the path does not exist. */
+    private function allowedMethods(string $path): array
+    {
+        $methods = [];
+        foreach ($this->routes as $route) {
+            if ($this->match($route['pattern'], $path) !== null) {
+                $methods[] = $route['method'];
+            }
+        }
+        $methods = array_values(array_unique($methods));
+        sort($methods);
+        return $methods;
+    }
+
+    /** @param array<string, mixed> $context */
+    private function logRouteMiss(string $message, array $context, bool $anomaly): void
+    {
+        try {
+            $logger = app('logger');
+            if ($anomaly) {
+                $logger->anomaly($message, $context);
+            } else {
+                $logger->info($message, $context);
+            }
+        } catch (\Throwable) {
+        }
     }
 
     /** @return array<string, string>|null */
