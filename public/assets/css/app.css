@@ -16444,7 +16444,6 @@ a.treasury-overview-year-step:focus-visible {
   margin: 0 0 0.75rem;
 }
 .treasury-loan-toggle[hidden] { display: none; }
-.treasury-loan-toggle .setup-hint { margin: 0; }
 .treasury-loan-toggle .btn[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--brand-primary) 45%, var(--line));
   background: color-mix(in srgb, var(--brand-primary) 12%, #fff);

@@ -889,6 +889,11 @@ final class TreasuryService
             if ($category === '__none__') {
                 // “Not assigned”: movements without category.
                 $where[] = "(m.category IS NULL OR m.category = '')";
+            } elseif ($category === 'member_loan') {
+                // The loan register drill-down lists the flagged movements too, whatever category they
+                // were classified with: the flag is what puts a financing in “Gestione prestiti”.
+                $where[] = "(m.category = :filter_category OR (m.is_loan = 1 AND m.direction IN ('income', 'expense')))";
+                $params['filter_category'] = $category;
             } else {
                 $where[] = 'm.category = :filter_category';
                 $params['filter_category'] = $category;
@@ -1332,14 +1337,17 @@ final class TreasuryService
     {
         $totals = ['security_deposit' => 0.0, 'member_loan' => 0.0];
         foreach ($this->db->fetchAll(
-            "SELECT category,
+            // The loan flag (`is_loan`) is what the register reads: a flagged movement counts as a loan
+            // whatever category it was classified with.
+            "SELECT CASE WHEN category IN ('security_deposit', 'member_loan') THEN category ELSE 'member_loan' END AS category,
                     COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0)
                   - COALESCE(SUM(CASE WHEN direction = 'expense' THEN amount ELSE 0 END), 0) AS net
              FROM treasury_movements
-             WHERE category IN ('security_deposit', 'member_loan')
+             WHERE (category IN ('security_deposit', 'member_loan')
+                    OR (is_loan = 1 AND direction IN ('income', 'expense')))
                AND superseded_at IS NULL
                AND (approved_at IS NOT NULL OR account = 'cash')
-             GROUP BY category"
+             GROUP BY CASE WHEN category IN ('security_deposit', 'member_loan') THEN category ELSE 'member_loan' END"
         ) as $row) {
             $key = (string) ($row['category'] ?? '');
             if (array_key_exists($key, $totals)) {
@@ -3372,7 +3380,12 @@ final class TreasuryService
         $rows = $this->db->fetchAll(
             "SELECT m.beneficiary, m.member_id, m.direction, m.amount, m.movement_date
              FROM treasury_movements m
-             WHERE m.category = :category AND m.superseded_at IS NULL
+             WHERE " . ($category === 'member_loan'
+                // “Gestione prestiti” reads the flag as well: a financing assigned with one click keeps
+                // its own category (an offering, a donation…) and still belongs to the register.
+                ? "(m.category = :category OR (m.is_loan = 1 AND m.direction IN ('income', 'expense')))"
+                : 'm.category = :category') . "
+               AND m.superseded_at IS NULL
                AND (m.approved_at IS NOT NULL OR m.account = 'cash')
              ORDER BY m.movement_date DESC, m.id DESC",
             ['category' => $category]
@@ -4622,15 +4635,16 @@ final class TreasuryService
     }
 
     /**
-     * Assign an income movement to the loan register (“Gestione prestiti”): that screen groups the
-     * movements of the `member_loan` category, so one click from the ledger is all it takes.
+     * Assign an income movement to the loan register (“Gestione prestiti”) with one click. The
+     * register reads the `is_loan` flag: the category, the Model D line and the cost centre the
+     * movement was classified with stay exactly as they are.
      *
      * @return array{ok:bool,message?:string,pending?:bool}
      */
     public function markAsLoan(int $id, string $ip): array
     {
         $row = $this->db->fetch(
-            'SELECT id, direction, category, runts_line, budget_item_id, approved_at, account, superseded_at
+            'SELECT id, direction, is_loan, approved_at, account, superseded_at
              FROM treasury_movements WHERE id = :id',
             ['id' => $id]
         );
@@ -4643,42 +4657,14 @@ final class TreasuryService
         if ((string) ($row['direction'] ?? '') !== 'income') {
             return ['ok' => false, 'message' => __('treasury.loan_only_income')];
         }
-        $currentCategory = trim((string) ($row['category'] ?? ''));
-        if ($currentCategory === 'member_loan') {
+        if ((int) ($row['is_loan'] ?? 0) === 1) {
             return ['ok' => true];
         }
-        $sets = ['category = :category'];
-        $params = ['id' => $id, 'category' => 'member_loan'];
-        $before = ['category' => $currentCategory];
-        $after = ['category' => 'member_loan'];
-        // A Model D line chosen by hand stays; the one that only came from the old category follows the new one.
-        $currentRunts = strtoupper(trim((string) ($row['runts_line'] ?? '')));
-        $derivedRunts = strtoupper(RuntsReportService::lineForCategory($currentCategory, 'income'));
-        if ($currentRunts === '' || $currentRunts === $derivedRunts) {
-            $line = RuntsReportService::lineForCategory('member_loan', 'income');
-            $sets[] = 'runts_line = :runts_line';
-            $params['runts_line'] = $line;
-            $before['runts_line'] = $row['runts_line'] ?? null;
-            $after['runts_line'] = $line;
-        }
-        // A cost centre of the old category (a donation line, say) would keep counting the loan as
-        // ordinary income: it is dropped and the movement marked as “no cost centre”.
-        $budgetItemId = (int) ($row['budget_item_id'] ?? 0);
-        if ($budgetItemId > 0) {
-            $item = $this->db->fetch('SELECT category FROM budget_items WHERE id = :id', ['id' => $budgetItemId]);
-            if (trim((string) ($item['category'] ?? '')) !== 'member_loan') {
-                $sets[] = 'budget_item_id = NULL';
-                $sets[] = 'budget_item_none = 1';
-                $before['budget_item_id'] = $budgetItemId;
-                $after['budget_item_id'] = null;
-                $after['budget_item_none'] = 1;
-            }
-        }
         $this->db->query(
-            'UPDATE treasury_movements SET ' . implode(', ', $sets) . ', row_version = row_version + 1 WHERE id = :id',
-            $params
+            'UPDATE treasury_movements SET is_loan = 1, row_version = row_version + 1 WHERE id = :id',
+            ['id' => $id]
         );
-        $this->audit->log('treasury.marked_loan', 'treasury', (string) $id, $before, $after, $ip);
+        $this->audit->log('treasury.marked_loan', 'treasury', (string) $id, ['is_loan' => 0], ['is_loan' => 1], $ip);
 
         // Only approved movements (cash desk aside) reach the register: the operator is told when one
         // more step is still needed.
@@ -5346,6 +5332,15 @@ final class TreasuryService
                 $budgetItemId = $resolved;
             }
         }
+        // “È un prestito”: the loan register reads this flag, never the category. It arrives from the
+        // form as hidden 0 + toggle 1; when the key is absent (bulk sheet, CSV import, internal calls)
+        // the stored flag is kept as it is. Only incoming movements can carry it.
+        $loanFlag = $existing !== null ? (int) ($existing['is_loan'] ?? 0) : 0;
+        if (array_key_exists('is_loan', $input)) {
+            $loanFlag = $direction === 'income' && !empty($input['is_loan']) ? 1 : 0;
+        } elseif ($existing === null) {
+            $loanFlag = 0;
+        }
 
         return [
             'ok' => true,
@@ -5356,6 +5351,7 @@ final class TreasuryService
                 'runts_line' => $runtsLine,
                 'budget_item_id' => $budgetItemId > 0 ? $budgetItemId : null,
                 'budget_item_none' => !$isTransfer && $budgetItemNone ? 1 : 0,
+                'is_loan' => $loanFlag,
                 'amount' => $amount,
                 'amount_entered' => $amountEntered,
                 'amount_currency' => $amountCurrency,

@@ -16491,32 +16491,21 @@ function initTreasuryCategory(root = document) {
     categorySelect.addEventListener('change', sync);
     sync();
 
-    // “Prestito”: the loan register (Gestione prestiti) is driven by the `member_loan` category, so the
-    // button only picks that line. Its pressed state follows the select (never the other way round) and
-    // a second click restores the category that was there before.
-    let loanPrevious = '';
+    // “È un prestito”: switches the loan-register flag (`is_loan`) on and off. The category select is
+    // never touched — the movement keeps being classified exactly as the operator chose.
+    const loanInput = form.querySelector('[data-treasury-loan-input]');
     const syncLoan = () => {
       if (!loanToggle) return;
-      const active = categorySelect.value === 'member_loan';
+      const active = loanInput ? loanInput.value === '1' : loanToggle.getAttribute('aria-pressed') === 'true';
       loanToggle.setAttribute('aria-pressed', active ? 'true' : 'false');
       loanToggle.classList.toggle('btn-ghost', !active);
     };
     loanToggle?.addEventListener('click', () => {
-      if (categorySelect.value === 'member_loan') {
-        const fallback = Array.from(categorySelect.options).find(
-          (option) => option.value !== '' && option.value !== '__new__' && option.value !== 'member_loan'
-        );
-        categorySelect.value = loanPrevious && loanPrevious !== 'member_loan'
-          ? loanPrevious
-          : (fallback?.value || 'other');
-      } else {
-        loanPrevious = categorySelect.value === '__new__' ? '' : categorySelect.value;
-        categorySelect.value = 'member_loan';
+      if (loanInput instanceof HTMLInputElement) {
+        loanInput.value = loanInput.value === '1' ? '0' : '1';
       }
-      categorySelect.dispatchEvent(new Event('change', { bubbles: true }));
       syncLoan();
     });
-    categorySelect.addEventListener('change', syncLoan);
     syncLoan();
 
     const syncDirection = () => {
@@ -16563,6 +16552,7 @@ function initTreasuryCategory(root = document) {
       if (loanToggle instanceof HTMLButtonElement) {
         loanToggle.disabled = direction !== 'income';
       }
+      syncLoan();
       if (transferSelect) {
         transferSelect.required = isTransfer;
       }
