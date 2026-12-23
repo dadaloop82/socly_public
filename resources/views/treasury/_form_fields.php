@@ -462,6 +462,17 @@ if (array_key_exists('has_document', $values)) {
             'options' => $treasuryCategoryGroups === [] ? $treasuryCategoryFlat : [],
             'attrs' => ['data-treasury-category' => true],
         ]) ?>
+        <?php
+        // “Gestione prestiti” reads the movements of the `member_loan` category: on an incoming movement
+        // this button simply picks that line, so nobody has to hunt for it in the select.
+        $loanActive = $selectedCategory === 'member_loan';
+        ?>
+        <div class="treasury-loan-toggle" data-treasury-loan-wrap <?= $selectedDirection === 'income' ? '' : 'hidden' ?>>
+            <button type="button" class="btn btn-sm<?= $loanActive ? '' : ' btn-ghost' ?>"
+                    data-treasury-loan-toggle
+                    aria-pressed="<?= $loanActive ? 'true' : 'false' ?>"><?= e(__('treasury.loan_toggle')) ?></button>
+            <p class="setup-hint muted"><?= e(__('treasury.loan_toggle_hint')) ?></p>
+        </div>
         <div class="doc-new-category" data-treasury-new-category <?= $showNewCategory ? '' : 'hidden' ?>>
             <?= field('text', [
                 'name' => 'new_category',

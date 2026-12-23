@@ -4621,6 +4621,73 @@ final class TreasuryService
         return ['ok' => true];
     }
 
+    /**
+     * Assign an income movement to the loan register (“Gestione prestiti”): that screen groups the
+     * movements of the `member_loan` category, so one click from the ledger is all it takes.
+     *
+     * @return array{ok:bool,message?:string,pending?:bool}
+     */
+    public function markAsLoan(int $id, string $ip): array
+    {
+        $row = $this->db->fetch(
+            'SELECT id, direction, category, runts_line, budget_item_id, approved_at, account, superseded_at
+             FROM treasury_movements WHERE id = :id',
+            ['id' => $id]
+        );
+        if ($row === null) {
+            return ['ok' => false, 'message' => __('errors.404')];
+        }
+        if (trim((string) ($row['superseded_at'] ?? '')) !== '') {
+            return ['ok' => false, 'message' => __('treasury.loan_unavailable')];
+        }
+        if ((string) ($row['direction'] ?? '') !== 'income') {
+            return ['ok' => false, 'message' => __('treasury.loan_only_income')];
+        }
+        $currentCategory = trim((string) ($row['category'] ?? ''));
+        if ($currentCategory === 'member_loan') {
+            return ['ok' => true];
+        }
+        $sets = ['category = :category'];
+        $params = ['id' => $id, 'category' => 'member_loan'];
+        $before = ['category' => $currentCategory];
+        $after = ['category' => 'member_loan'];
+        // A Model D line chosen by hand stays; the one that only came from the old category follows the new one.
+        $currentRunts = strtoupper(trim((string) ($row['runts_line'] ?? '')));
+        $derivedRunts = strtoupper(RuntsReportService::lineForCategory($currentCategory, 'income'));
+        if ($currentRunts === '' || $currentRunts === $derivedRunts) {
+            $line = RuntsReportService::lineForCategory('member_loan', 'income');
+            $sets[] = 'runts_line = :runts_line';
+            $params['runts_line'] = $line;
+            $before['runts_line'] = $row['runts_line'] ?? null;
+            $after['runts_line'] = $line;
+        }
+        // A cost centre of the old category (a donation line, say) would keep counting the loan as
+        // ordinary income: it is dropped and the movement marked as “no cost centre”.
+        $budgetItemId = (int) ($row['budget_item_id'] ?? 0);
+        if ($budgetItemId > 0) {
+            $item = $this->db->fetch('SELECT category FROM budget_items WHERE id = :id', ['id' => $budgetItemId]);
+            if (trim((string) ($item['category'] ?? '')) !== 'member_loan') {
+                $sets[] = 'budget_item_id = NULL';
+                $sets[] = 'budget_item_none = 1';
+                $before['budget_item_id'] = $budgetItemId;
+                $after['budget_item_id'] = null;
+                $after['budget_item_none'] = 1;
+            }
+        }
+        $this->db->query(
+            'UPDATE treasury_movements SET ' . implode(', ', $sets) . ', row_version = row_version + 1 WHERE id = :id',
+            $params
+        );
+        $this->audit->log('treasury.marked_loan', 'treasury', (string) $id, $before, $after, $ip);
+
+        // Only approved movements (cash desk aside) reach the register: the operator is told when one
+        // more step is still needed.
+        $pending = trim((string) ($row['approved_at'] ?? '')) === ''
+            && self::requiresApproval((string) ($row['account'] ?? ''));
+
+        return ['ok' => true, 'pending' => $pending];
+    }
+
 
     /**
      * Removes approval (or restores it) on multiple movements in one fell swoop.

@@ -16196,6 +16196,8 @@ function initTreasuryCategory(root = document) {
     const docsRows = [...form.querySelectorAll('[data-treasury-docs-row]')];
     const newCategoryWrap = form.querySelector('[data-treasury-new-category]');
     const newCategoryInput = form.querySelector('[data-treasury-new-category-input]');
+    const loanWrap = form.querySelector('[data-treasury-loan-wrap]');
+    const loanToggle = form.querySelector('[data-treasury-loan-toggle]');
     const directionRadios = [...form.querySelectorAll('[data-treasury-direction]')];
     const accountWrap = form.querySelector('[data-treasury-account-wrap]');
     const accountSelect = form.querySelector('[data-treasury-account]');
@@ -16489,6 +16491,34 @@ function initTreasuryCategory(root = document) {
     categorySelect.addEventListener('change', sync);
     sync();
 
+    // “Prestito”: the loan register (Gestione prestiti) is driven by the `member_loan` category, so the
+    // button only picks that line. Its pressed state follows the select (never the other way round) and
+    // a second click restores the category that was there before.
+    let loanPrevious = '';
+    const syncLoan = () => {
+      if (!loanToggle) return;
+      const active = categorySelect.value === 'member_loan';
+      loanToggle.setAttribute('aria-pressed', active ? 'true' : 'false');
+      loanToggle.classList.toggle('btn-ghost', !active);
+    };
+    loanToggle?.addEventListener('click', () => {
+      if (categorySelect.value === 'member_loan') {
+        const fallback = Array.from(categorySelect.options).find(
+          (option) => option.value !== '' && option.value !== '__new__' && option.value !== 'member_loan'
+        );
+        categorySelect.value = loanPrevious && loanPrevious !== 'member_loan'
+          ? loanPrevious
+          : (fallback?.value || 'other');
+      } else {
+        loanPrevious = categorySelect.value === '__new__' ? '' : categorySelect.value;
+        categorySelect.value = 'member_loan';
+      }
+      categorySelect.dispatchEvent(new Event('change', { bubbles: true }));
+      syncLoan();
+    });
+    categorySelect.addEventListener('change', syncLoan);
+    syncLoan();
+
     const syncDirection = () => {
       paintDirectionCards();
       const direction = currentDirection();
@@ -16525,6 +16555,14 @@ function initTreasuryCategory(root = document) {
         sync();
       }
       setFieldsLocked(transferWrap, !isTransfer);
+      // “Prestito” only makes sense on incoming movements (a repayment is an expense and keeps the
+      // ordinary category select).
+      if (loanWrap) {
+        loanWrap.hidden = direction !== 'income';
+      }
+      if (loanToggle instanceof HTMLButtonElement) {
+        loanToggle.disabled = direction !== 'income';
+      }
       if (transferSelect) {
         transferSelect.required = isTransfer;
       }

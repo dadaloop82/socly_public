@@ -16436,6 +16436,21 @@ a.treasury-overview-year-step:focus-visible {
 }
 .runts-year-meta { font-size: 0.82rem; color: var(--muted); }
 
+.treasury-loan-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin: 0 0 0.75rem;
+}
+.treasury-loan-toggle[hidden] { display: none; }
+.treasury-loan-toggle .setup-hint { margin: 0; }
+.treasury-loan-toggle .btn[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--brand-primary) 45%, var(--line));
+  background: color-mix(in srgb, var(--brand-primary) 12%, #fff);
+  color: var(--brand-primary-deep);
+}
+
 .runts-line-field .sf-field__label {
   display: flex;
   width: 100%;

@@ -911,6 +911,27 @@ final class TreasuryController extends BaseController
         redirect('/treasury');
     }
 
+    /** Assign an incoming movement to the loan register (“Gestione prestiti”). */
+    public function markLoan(Request $request, string $id): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $returnPath = $this->listReturnPath($request);
+        $result = $this->treasury->markAsLoan((int) $id, $request->ip());
+        if (empty($result['ok'])) {
+            $this->flash('errors', ['treasury' => (string) ($result['message'] ?? __('errors.404'))]);
+            redirect($returnPath);
+        }
+        $this->flash('success', !empty($result['pending'])
+            ? __('treasury.loan_marked_pending')
+            : __('treasury.loan_marked'));
+        redirect($returnPath);
+    }
+
     public function dismissHealthAlert(Request $request): void
     {
         require_component('treasury');

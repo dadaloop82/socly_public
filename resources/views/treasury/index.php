@@ -1478,6 +1478,21 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
                                                 'show' => $canManage && !$isSuperseded,
                                                 'href' => $canManage && !$isSuperseded ? url('/treasury/' . $rowId . '/copy') . $retSuffix : '',
                                             ],
+                                            // “Gestione prestiti” reads the movements of the `member_loan` category:
+                                            // an incoming row can be sent there without opening the edit form.
+                                            [
+                                                'icon' => 'collect',
+                                                'label' => __('treasury.loan_mark'),
+                                                'show' => $canManage && !$isSuperseded && $isIncome && $rowCategoryKey !== 'member_loan',
+                                                'form_action' => $canManage && !$isSuperseded && $isIncome && $rowCategoryKey !== 'member_loan'
+                                                    ? url('/treasury/' . $rowId . '/loan')
+                                                    : '',
+                                                'form_attrs' => [
+                                                    'data-confirm' => __('treasury.loan_mark_confirm'),
+                                                    'data-treasury-loan' => true,
+                                                ],
+                                                'hidden' => ['ret' => $listPath],
+                                            ],
                                             [
                                                 'icon' => 'edit',
                                                 'label' => __('treasury.edit'),
