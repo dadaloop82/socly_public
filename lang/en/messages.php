@@ -3531,6 +3531,7 @@ return [
         'bulk_edit_apply' => 'Apply',
         'bulk_edit_none' => 'Choose at least one field to change.',
         'bulk_edit_budget_mixed_years' => 'The cost centre is available only when the selected movements share the same year.',
+        'bulk_edit_budget_none' => 'No cost centre / project',
         'bulk_edit_runts_mixed_years' => 'The year-end report line (Model D) is available only when the selected movements share the same year.',
         'bulk_edit_confirm' => 'You are about to apply :changes to :count movements. Continue?',
         'bulk_edit_done' => ':count movements updated.',

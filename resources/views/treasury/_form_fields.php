@@ -555,6 +555,13 @@ if (array_key_exists('has_document', $values)) {
                     'hint' => (string) __('treasury.budget_item_hint'),
                     'attrs' => ['data-treasury-budget-item' => true],
                 ]) ?>
+                <?php // “Nessun progetto” and “nothing chosen” both post an empty value: the marker tells the server that the empty select is a deliberate choice (the JS sets it on change). ?>
+                <?php // Survives a validation-error retry: the select keeps showing “Nessun progetto”. ?>
+                <?= field('hidden', [
+                    'name' => 'budget_item_explicit',
+                    'value' => trim((string) ($values['budget_item_explicit'] ?? '')) === '1' ? '1' : '0',
+                    'attrs' => ['data-treasury-budget-explicit' => true],
+                ]) ?>
             </div>
         <?php endif; ?>
     </div>

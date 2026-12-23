@@ -1011,8 +1011,11 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
         // “create a new category” entry is excluded because it makes no sense in bulk.
         $bulkCategoryGroups = is_array($bulk_category_groups ?? null) ? $bulk_category_groups : [];
         $bulkNoneGroup = [['label' => (string) __('treasury.filter_none_group'), 'options' => [['value' => '__none__', 'label' => (string) __('treasury.filter_none')]]]];
+        // The cost centre gets its own wording (“Nessun centro di costo / progetto”): clearing it is
+        // a classification choice, not a filter reset, and in bulk it stays available on any single year.
+        $bulkBudgetNoneGroup = [['label' => (string) __('treasury.filter_none_group'), 'options' => [['value' => '__none__', 'label' => (string) __('treasury.bulk_edit_budget_none')]]]];
         $bulkRuntsGroups = array_merge(is_array($runts_filter_groups ?? null) ? $runts_filter_groups : [], $bulkNoneGroup);
-        $bulkBudgetGroups = array_merge(is_array($budget_filter_groups ?? null) ? $budget_filter_groups : [], $bulkNoneGroup);
+        $bulkBudgetGroups = array_merge(is_array($budget_filter_groups ?? null) ? $budget_filter_groups : [], $bulkBudgetNoneGroup);
         // Payment methods keep the same groups as the movement form; there is no “clear” entry
         // because the column always holds a value (cash is implied by the cash wallet).
         $bulkMethodGroups = [];

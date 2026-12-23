@@ -5858,12 +5858,19 @@ function initTreasuryBulk() {
         // have pruned whole years away.
         if (budgetSelectSourceHtml !== '') budgetSelect.innerHTML = budgetSelectSourceHtml;
         [...budgetSelect.querySelectorAll('optgroup')].forEach((group) => {
+          const options = [...group.querySelectorAll('option')];
+          // “Nessun centro di costo / progetto” (and every other year-less entry) is valid on any
+          // exercise: it must survive both the single-year pruning and the multi-year reset below.
+          const yearScoped = options.some((option) => String(option.dataset.year || '').trim() !== '');
+          if (!yearScoped) {
+            if (!singleYear) group.remove();
+            return;
+          }
           if (!singleYear) {
             group.remove();
             return;
           }
           const year = [...years][0];
-          const options = [...group.querySelectorAll('option')];
           const keep = options.filter((option) => {
             const optionYear = String(option.dataset.year || '').trim();
             if (optionYear !== '') return optionYear === year;
@@ -19923,12 +19930,21 @@ function initTreasuryBudgetImpute(scope = document) {
   const category = form.querySelector('[data-treasury-category]');
   const dateInput = form.querySelector('[name="movement_date"]');
   const directionRadios = [...form.querySelectorAll('[data-treasury-direction]')];
+  const explicitInput = form.querySelector('[data-treasury-budget-explicit]');
   if (!select || !category) return;
   const emptyLabel = (() => {
     const first = select.options[0];
     return first && first.value === '' ? String(first.textContent || '').trim() : '';
   })();
   let loadedYear = '';
+  // The empty option means “Nessun progetto specifico — gestione ordinaria”: when the operator picks
+  // it, the category must not re-propose a line and the server must be told it was a deliberate choice.
+  let manualNone = String(select.value || '') === ''
+    && explicitInput instanceof HTMLInputElement
+    && explicitInput.value === '1';
+  const markExplicit = () => {
+    if (explicitInput instanceof HTMLInputElement) explicitInput.value = '1';
+  };
   // The option label carries “section · line”, which can be wider than the control: keep the full
   // text reachable as a tooltip instead of losing it to the clipping.
   const syncTitle = () => {
@@ -19946,6 +19962,11 @@ function initTreasuryBudgetImpute(scope = document) {
     return checked instanceof HTMLInputElement ? checked.value : '';
   };
   const proposeFromCategory = () => {
+    if (manualNone) {
+      // The operator chose “Nessun progetto”: keep it, whatever the category suggests.
+      syncTitle();
+      return;
+    }
     const current = select.options[select.selectedIndex];
     const currentCat = current ? String(current.dataset.category || '') : '';
     // Keep a manual cost centre only when it already matches this category; otherwise propose again.
@@ -19981,7 +20002,7 @@ function initTreasuryBudgetImpute(scope = document) {
     });
     if (keep && Array.from(select.options).some((option) => option.value === keep)) {
       select.value = keep;
-    } else {
+    } else if (!manualNone) {
       select.value = '';
       proposeFromCategory();
       return;
@@ -20009,7 +20030,12 @@ function initTreasuryBudgetImpute(scope = document) {
       // Keep the options already rendered with the page.
     }
   };
-  select.addEventListener('change', syncTitle);
+  select.addEventListener('change', () => {
+    // Any manual pick — line or “Nessun progetto” — is the operator's decision: the server keeps it.
+    manualNone = String(select.value || '') === '';
+    markExplicit();
+    syncTitle();
+  });
   syncTitle();
   loadedYear = dateInput instanceof HTMLInputElement ? yearOf(dateInput.value) : '';
   category.addEventListener('change', proposeFromCategory);

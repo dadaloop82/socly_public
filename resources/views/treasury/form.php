@@ -64,6 +64,9 @@ if ($old !== []) {
         'category' => (string) ($movement['category'] ?? 'membership_fee'),
         'runts_line' => (string) ($movement['runts_line'] ?? ''),
         'budget_item_id' => (string) ($movement['budget_item_id'] ?? ''),
+        // A movement saved as “Nessun progetto specifico — gestione ordinaria” stays that way when
+        // the operator simply edits something else and saves again.
+        'budget_item_explicit' => empty($movement['budget_item_id']) && !empty($movement['budget_item_none']) ? '1' : '0',
         'payment_method' => (string) ($movement['payment_method'] ?? ''),
         'account' => (string) ($movement['account'] ?? ''),
         'transfer_account' => (string) ($movement['transfer_account'] ?? ''),

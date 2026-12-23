@@ -2351,6 +2351,7 @@ final class TreasuryService
                 "SELECT id, direction, category, movement_date
                  FROM treasury_movements
                  WHERE budget_item_id IS NULL
+                   AND budget_item_none = 0
                    AND approved_at IS NOT NULL AND superseded_at IS NULL
                    AND YEAR(movement_date) = :y
                    AND direction IN ('income', 'expense')
@@ -2375,7 +2376,7 @@ final class TreasuryService
             $this->db->update(
                 'treasury_movements',
                 ['budget_item_id' => $resolved],
-                'id = :id AND budget_item_id IS NULL',
+                'id = :id AND budget_item_id IS NULL AND budget_item_none = 0',
                 ['id' => (int) ($row['id'] ?? 0)]
             );
             $updated++;
@@ -3669,7 +3670,7 @@ final class TreasuryService
                 continue;
             }
             $row = $this->db->fetch(
-                'SELECT id, direction, category, runts_line, budget_item_id, movement_date
+                'SELECT id, direction, category, runts_line, budget_item_id, budget_item_none, movement_date
                  FROM treasury_movements WHERE id = :id',
                 ['id' => $id]
             );
@@ -3707,12 +3708,15 @@ final class TreasuryService
                         $nextCategory,
                         (string) ($row['direction'] ?? 'expense')
                     ) ?: null;
+                    $update['budget_item_none'] = 0;
                 }
             }
             // Changing the category (or leaving the cost centre empty) should still feed the
             // consuntivo when that category uniquely maps to one budget line for the year.
+            // A movement explicitly marked “Nessun progetto” is left alone.
             $nextBudget = (int) ($update['budget_item_id'] ?? ($row['budget_item_id'] ?? 0));
-            if ($nextBudget < 1 && (string) ($row['direction'] ?? '') !== 'transfer') {
+            $budgetNone = (int) ($update['budget_item_none'] ?? ($row['budget_item_none'] ?? 0)) === 1;
+            if ($nextBudget < 1 && !$budgetNone && (string) ($row['direction'] ?? '') !== 'transfer') {
                 $nextCategory = trim((string) ($update['category'] ?? ($row['category'] ?? '')));
                 $resolved = $this->resolveBudgetItemId(
                     $nextCategory,
@@ -4792,11 +4796,15 @@ final class TreasuryService
         }
         $budget = trim((string) ($changes['budget_item_id'] ?? ''));
         if ($budget === '__none__') {
+            // Explicit “Nessun centro di costo / progetto”: clears the link and stops the automatic
+            // imputation by category from assigning it again.
             $payload['budget_item_id'] = null;
+            $payload['budget_item_none'] = 1;
         } elseif ($budget !== '') {
             $budgetId = (int) $budget;
             if ($budgetId > 0 && $this->db->fetch('SELECT id FROM budget_items WHERE id = :id', ['id' => $budgetId]) !== null) {
                 $payload['budget_item_id'] = $budgetId;
+                $payload['budget_item_none'] = 0;
             }
         }
         // Counterparty: a linked member and a free-text supplier exclude each other (same rule as
@@ -4846,7 +4854,7 @@ final class TreasuryService
             $isTransfer = (string) ($row['direction'] ?? '') === 'transfer';
             $update = [];
             foreach ($payload as $field => $value) {
-                if ($isTransfer && in_array($field, ['category', 'payment_method', 'runts_line', 'budget_item_id'], true)) {
+                if ($isTransfer && in_array($field, ['category', 'payment_method', 'runts_line', 'budget_item_id', 'budget_item_none'], true)) {
                     continue;
                 }
                 $update[$field] = $value;
@@ -4856,23 +4864,31 @@ final class TreasuryService
                 $nextCategory = trim((string) ($update['category'] ?? ($row['category'] ?? '')));
                 $movementDate = (string) ($row['movement_date'] ?? '');
                 if (array_key_exists('budget_item_id', $update)) {
-                    $aligned = $this->coerceBudgetItemForDate(
-                        (int) ($update['budget_item_id'] ?? 0),
-                        $movementDate,
-                        $nextCategory,
-                        (string) ($row['direction'] ?? 'expense')
-                    );
-                    $update['budget_item_id'] = $aligned > 0 ? $aligned : null;
+                    if ((int) ($update['budget_item_none'] ?? 0) === 1) {
+                        // Explicit “Nessun centro di costo”: never remap it onto a line by category.
+                        $update['budget_item_id'] = null;
+                    } else {
+                        $aligned = $this->coerceBudgetItemForDate(
+                            (int) ($update['budget_item_id'] ?? 0),
+                            $movementDate,
+                            $nextCategory,
+                            (string) ($row['direction'] ?? 'expense')
+                        );
+                        $update['budget_item_id'] = $aligned > 0 ? $aligned : null;
+                    }
                 } else {
                     $nextBudget = (int) ($row['budget_item_id'] ?? 0);
                     if ($nextBudget < 1) {
-                        $resolved = $this->resolveBudgetItemId(
-                            $nextCategory,
-                            (string) ($row['direction'] ?? 'expense'),
-                            $movementDate
-                        );
-                        if ($resolved !== null) {
-                            $update['budget_item_id'] = $resolved;
+                        // A movement explicitly left without a cost centre stays that way.
+                        if ((int) ($row['budget_item_none'] ?? 0) !== 1) {
+                            $resolved = $this->resolveBudgetItemId(
+                                $nextCategory,
+                                (string) ($row['direction'] ?? 'expense'),
+                                $movementDate
+                            );
+                            if ($resolved !== null) {
+                                $update['budget_item_id'] = $resolved;
+                            }
                         }
                     } else {
                         $aligned = $this->coerceBudgetItemForDate(
@@ -5233,6 +5249,14 @@ final class TreasuryService
 
         $budgetItemId = 0;
         $budgetItemRaw = trim((string) ($input['budget_item_id'] ?? ''));
+        // “Nessun progetto specifico — gestione ordinaria” is an explicit choice: an empty select
+        // posts the same value as a missing field, so the form marks the choice and the bulk sheet
+        // sends `__none__`. Both must beat the automatic imputation by category below.
+        $budgetItemNone = $budgetItemRaw === '__none__'
+            || ((string) ($input['budget_item_explicit'] ?? '') === '1' && ($budgetItemRaw === '' || $budgetItemRaw === '0'));
+        if ($budgetItemNone) {
+            $budgetItemRaw = '';
+        }
         if (!$isTransfer && $budgetItemRaw !== '' && $budgetItemRaw !== '0') {
             $budgetItemId = (int) $budgetItemRaw;
             $exists = $this->db->fetch('SELECT id FROM budget_items WHERE id = :id', ['id' => $budgetItemId]);
@@ -5249,7 +5273,7 @@ final class TreasuryService
         }
         // Category alone should drive the consuntivo when it uniquely identifies a budget line
         // for that year (the form JS does the same; the server must not rely on it).
-        if (!$isTransfer && $budgetItemId < 1) {
+        if (!$isTransfer && $budgetItemId < 1 && !$budgetItemNone) {
             $resolved = $this->resolveBudgetItemId((string) $categoryResult['key'], $direction, $date);
             if ($resolved !== null) {
                 $budgetItemId = $resolved;
@@ -5264,6 +5288,7 @@ final class TreasuryService
                 'category' => (string) $categoryResult['key'],
                 'runts_line' => $runtsLine,
                 'budget_item_id' => $budgetItemId > 0 ? $budgetItemId : null,
+                'budget_item_none' => !$isTransfer && $budgetItemNone ? 1 : 0,
                 'amount' => $amount,
                 'amount_entered' => $amountEntered,
                 'amount_currency' => $amountCurrency,

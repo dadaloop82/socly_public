@@ -756,11 +756,14 @@ final class BudgetService
         }
 
         // Category fallback (same year): still count unallocated movements toward the unique line.
+        // A movement explicitly marked “Nessun progetto specifico — gestione ordinaria” is not
+        // unallocated by mistake: it must stay outside every chapter.
         if ($uniqueMap !== [] && $fiscalYear >= 2000) {
             foreach ($this->db->fetchAll(
                 "SELECT direction, category, COALESCE(SUM(amount), 0) AS total
                  FROM treasury_movements
                  WHERE budget_item_id IS NULL
+                   AND budget_item_none = 0
                    AND approved_at IS NOT NULL AND superseded_at IS NULL
                    AND YEAR(movement_date) = :y
                    AND direction IN ('income', 'expense')
@@ -838,6 +841,7 @@ final class BudgetService
         }
 
         // Movements of the year still outside every preventivo chapter (no matching line / ambiguous).
+        // A deliberate “Nessun progetto specifico — gestione ordinaria” is not a gap to chase.
         $unallocated = [];
         $missingIncomeLines = 0;
         $missingExpenseLines = 0;
@@ -845,6 +849,7 @@ final class BudgetService
             "SELECT direction, category, COUNT(*) AS movements, COALESCE(SUM(amount), 0) AS total
              FROM treasury_movements
              WHERE budget_item_id IS NULL
+               AND budget_item_none = 0
                AND approved_at IS NOT NULL AND superseded_at IS NULL
                AND YEAR(movement_date) = :y
                AND direction IN ('income', 'expense')
