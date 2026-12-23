@@ -28,6 +28,7 @@
  * @var string $action
  * @var string $default_category
  * @var string $default_direction
+ * @var bool|null $default_loan
  * @var list<array{key:string,label:string,builtin?:bool}> $categories
  * @var list<array{key:string,label:string}> $accounts
  * @var list<array> $members
@@ -95,7 +96,7 @@ if ($old !== []) {
         'movement_date' => date('Y-m-d'),
         'category' => (string) ($default_category ?? 'membership_fee'),
         'budget_item_id' => '',
-        'is_loan' => '0',
+        'is_loan' => !empty($default_loan) ? '1' : '0',
         'payment_method' => '',
         'account' => '',
         'transfer_account' => '',

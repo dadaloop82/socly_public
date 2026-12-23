@@ -152,6 +152,14 @@ final class TreasuryService
     /** @var list<array{id:int,slug:string,label:?string,builtin:bool,active:bool,sort_order:int}>|null */
     private ?array $accountsCache = null;
 
+    /**
+     * Per-request cache of the loan register: the overview card (restricted funds) and the register
+     * screen read the same computation.
+     *
+     * @var array{counterparties:list<array<string,mixed>>,totals:array{payable:float,receivable:float}}|null
+     */
+    private ?array $loanRegisterCache = null;
+
     public function movementCount(): int
     {
         return (int) ($this->db->fetch('SELECT COUNT(*) AS c FROM treasury_movements')['c'] ?? 0);
@@ -1328,37 +1336,34 @@ final class TreasuryService
      * and loans received from members. Both are liabilities to be given back, so they cannot be
      * spent as ordinary liquidity.
      *
-     * The condition matches the loan/deposit registers (`positionOverview`), so the overview card
-     * and the registers always agree.
+     * The loan figure is the open balance of “Gestione prestiti” (loans received not yet given
+     * back), so the overview card and the register always agree; a loan the association gave is a
+     * credit, not money held for someone else, and stays out of this figure.
      *
      * @return array{deposits:float,loans:float,total:float}
      */
     private function restrictedFunds(): array
     {
-        $totals = ['security_deposit' => 0.0, 'member_loan' => 0.0];
+        $deposits = 0.0;
         foreach ($this->db->fetchAll(
-            // The loan flag (`is_loan`) is what the register reads: a flagged movement counts as a loan
-            // whatever category it was classified with.
-            "SELECT CASE WHEN category IN ('security_deposit', 'member_loan') THEN category ELSE 'member_loan' END AS category,
-                    COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0)
+            "SELECT COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0)
                   - COALESCE(SUM(CASE WHEN direction = 'expense' THEN amount ELSE 0 END), 0) AS net
              FROM treasury_movements
-             WHERE (category IN ('security_deposit', 'member_loan')
-                    OR (is_loan = 1 AND direction IN ('income', 'expense')))
+             WHERE category = 'security_deposit'
                AND superseded_at IS NULL
-               AND (approved_at IS NOT NULL OR account = 'cash')
-             GROUP BY CASE WHEN category IN ('security_deposit', 'member_loan') THEN category ELSE 'member_loan' END"
+               AND (approved_at IS NOT NULL OR account = 'cash')"
         ) as $row) {
-            $key = (string) ($row['category'] ?? '');
-            if (array_key_exists($key, $totals)) {
-                $totals[$key] = round((float) ($row['net'] ?? 0), 2);
-            }
+            $deposits = round((float) ($row['net'] ?? 0), 2);
         }
+        if ($this->loanRegisterCache === null) {
+            $this->loanRegisterCache = $this->loanRegister();
+        }
+        $loans = round((float) $this->loanRegisterCache['totals']['payable'], 2);
 
         return [
-            'deposits' => $totals['security_deposit'],
-            'loans' => $totals['member_loan'],
-            'total' => round($totals['security_deposit'] + $totals['member_loan'], 2),
+            'deposits' => $deposits,
+            'loans' => $loans,
+            'total' => round($deposits + $loans, 2),
         ];
     }
 
@@ -3361,9 +3366,10 @@ final class TreasuryService
     }
 
     /**
-     * Counterparties of one managed category (loans, security deposits) with what came in and what
-     * went out for each of them. Member-linked movements take the member name; everything else uses
-     * the free-text counterparty.
+     * Counterparties of one managed category (security deposits) with what came in and what went
+     * out for each of them. Member-linked movements take the member name; everything else uses the
+     * free-text counterparty. Loans have their own register (`loanOverview`), where the flag decides
+     * what a loan is and the repayments are matched by counterparty and date.
      *
      * @return array{
      *     rows:list<array{name:string,member_id:int,movements:int,income:float,expense:float,net:float,last_date:string,last_date_formatted:string}>,
@@ -3380,11 +3386,7 @@ final class TreasuryService
         $rows = $this->db->fetchAll(
             "SELECT m.beneficiary, m.member_id, m.direction, m.amount, m.movement_date
              FROM treasury_movements m
-             WHERE " . ($category === 'member_loan'
-                // “Gestione prestiti” reads the flag as well: a financing assigned with one click keeps
-                // its own category (an offering, a donation…) and still belongs to the register.
-                ? "(m.category = :category OR (m.is_loan = 1 AND m.direction IN ('income', 'expense')))"
-                : 'm.category = :category') . "
+             WHERE m.category = :category
                AND m.superseded_at IS NULL
                AND (m.approved_at IS NOT NULL OR m.account = 'cash')
              ORDER BY m.movement_date DESC, m.id DESC",
@@ -3402,19 +3404,13 @@ final class TreasuryService
         $groups = [];
         foreach ($rows as $row) {
             $memberId = (int) ($row['member_id'] ?? 0);
-            $name = trim((string) ($names[$memberId] ?? ''));
-            if ($name === '') {
-                $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($row['beneficiary'] ?? '')));
-            }
-            $counterpartyMissing = $name === '';
-            if ($counterpartyMissing) {
-                $name = (string) __('treasury.counterparty_missing');
-            }
-            $name = mb_ucfirst($name);
+            $party = $this->counterpartyOf($row, $names);
+            $name = (string) $party['name'];
+            $counterpartyMissing = (bool) $party['missing'];
             if ($needle !== '' && !str_contains(mb_strtolower($name), $needle)) {
                 continue;
             }
-            $key = mb_strtolower($name);
+            $key = (string) $party['key'];
             $entry = $groups[$key] ?? [
                 'name' => $name,
                 'member_id' => 0,
@@ -3475,10 +3471,337 @@ final class TreasuryService
         return ['rows' => $list, 'totals' => $totals];
     }
 
-    /** Loans and member financing: received (income) versus repaid (expense). */
+    /**
+     * Loans and member financing (“Gestione prestiti”): each loan is a macro-item and under it the
+     * movements of the same counterparty that settled it.
+     *
+     * @return array{
+     *     rows:list<array<string,mixed>>,
+     *     totals:array{count:int,movements:int,received:float,repaid:float,payable:float,given:float,recovered:float,receivable:float}
+     * }
+     */
     public function loanOverview(string $query = '', string $sort = 'volume'): array
     {
-        return $this->positionOverview('member_loan', $query, $sort);
+        if ($this->loanRegisterCache === null) {
+            $this->loanRegisterCache = $this->loanRegister();
+        }
+        $needle = mb_strtolower(trim($query));
+        $list = [];
+        $totals = [
+            'count' => 0,
+            'movements' => 0,
+            'received' => 0.0,
+            'repaid' => 0.0,
+            'payable' => 0.0,
+            'given' => 0.0,
+            'recovered' => 0.0,
+            'receivable' => 0.0,
+        ];
+        foreach ($this->loanRegisterCache['counterparties'] as $row) {
+            if ($needle !== '' && !str_contains(mb_strtolower((string) $row['name']), $needle)) {
+                continue;
+            }
+            $list[] = $row;
+            $totals['count']++;
+            $totals['movements'] += (int) $row['movements'];
+            $totals['received'] += (float) $row['received'];
+            $totals['repaid'] += (float) $row['repaid'];
+            $totals['payable'] += (float) $row['payable'];
+            $totals['given'] += (float) $row['given'];
+            $totals['recovered'] += (float) $row['recovered'];
+            $totals['receivable'] += (float) $row['receivable'];
+        }
+        if ($sort === 'name') {
+            usort($list, static fn (array $a, array $b): int => strnatcasecmp((string) $a['name'], (string) $b['name']));
+        } else {
+            usort($list, static fn (array $a, array $b): int => (((float) $b['received'] + (float) $b['given'])
+                <=> ((float) $a['received'] + (float) $a['given']))
+                ?: strnatcasecmp((string) $a['name'], (string) $b['name']));
+        }
+        foreach (['received', 'repaid', 'payable', 'given', 'recovered', 'receivable'] as $key) {
+            $totals[$key] = round((float) $totals[$key], 2);
+        }
+
+        return ['rows' => $list, 'totals' => $totals];
+    }
+
+    /**
+     * Counterparty a movement belongs to: the member when the movement is linked to one, otherwise
+     * the free-text counterparty. The managed categories group their rows on this identity.
+     *
+     * @param array<string,mixed> $row
+     * @param array<int,string> $names Member display names indexed by member id
+     * @return array{key:string,name:string,member_id:int,missing:bool}
+     */
+    private function counterpartyOf(array $row, array $names): array
+    {
+        $memberId = (int) ($row['member_id'] ?? 0);
+        $name = trim((string) ($names[$memberId] ?? ''));
+        if ($name === '') {
+            $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($row['beneficiary'] ?? '')));
+        }
+        $missing = $name === '';
+        if ($missing) {
+            $name = (string) __('treasury.counterparty_missing');
+        }
+        $name = mb_ucfirst($name);
+
+        return [
+            'key' => $this->normalizePartyName($name),
+            'name' => $name,
+            'member_id' => $memberId,
+            'missing' => $missing,
+        ];
+    }
+
+    /**
+     * Contents of “Gestione prestiti”, computed on read. The flag `is_loan` is the only marker of a
+     * loan and works in both directions: an income is money the association received and has to give
+     * back, an expense is money it lent and has to get back. Every later movement of the same
+     * counterparty in the opposite direction — whatever its category — settles that loan: it is
+     * applied to the oldest open loan first, up to its residual, and once the loan is settled the
+     * following movements are ordinary movements again. Nothing is written: the matching follows
+     * every edit of the register.
+     *
+     * @return array{counterparties:list<array<string,mixed>>,totals:array{payable:float,receivable:float}}
+     */
+    private function loanRegister(): array
+    {
+        $empty = ['counterparties' => [], 'totals' => ['payable' => 0.0, 'receivable' => 0.0]];
+        $columns = 'm.id, m.direction, m.amount, m.movement_date, m.description, m.category, m.beneficiary, m.member_id, m.is_loan, m.approved_at, m.account';
+        // Seed: the flagged loans plus the rows of the loan category recorded before the flag existed,
+        // so no counterparty of the old register disappears.
+        $seed = $this->db->fetchAll(
+            "SELECT $columns FROM treasury_movements m
+             WHERE (m.is_loan = 1 OR m.category = 'member_loan')
+               AND m.direction IN ('income', 'expense')
+               AND m.superseded_at IS NULL
+               AND (m.approved_at IS NOT NULL OR m.account = 'cash')
+             ORDER BY m.movement_date ASC, m.id ASC"
+        );
+        if ($seed === []) {
+            return $empty;
+        }
+        $memberIds = [];
+        $names = [];
+        foreach ($seed as $row) {
+            $memberId = (int) ($row['member_id'] ?? 0);
+            if ($memberId > 0) {
+                $memberIds[] = $memberId;
+            }
+            $beneficiary = (string) ($row['beneficiary'] ?? '');
+            $partyKey = $this->normalizePartyName($beneficiary);
+            if ($partyKey !== '') {
+                $names[$partyKey] = true;
+            }
+            $beneficiary = mb_strtolower(trim($beneficiary));
+            if ($beneficiary !== '') {
+                $names[$beneficiary] = true;
+            }
+        }
+        foreach ($this->memberNames($memberIds) as $memberName) {
+            $memberName = mb_strtolower(trim((string) $memberName));
+            if ($memberName !== '') {
+                $names[$memberName] = true;
+            }
+        }
+        $clauses = [];
+        $params = [];
+        if ($memberIds !== []) {
+            $clauses[] = 'm.member_id IN (' . implode(',', array_unique($memberIds)) . ')';
+        }
+        $namePlaceholders = [];
+        foreach (array_keys($names) as $index => $name) {
+            $placeholder = 'loan_party_' . $index;
+            $params[$placeholder] = (string) $name;
+            $namePlaceholders[] = ':' . $placeholder;
+        }
+        if ($namePlaceholders !== []) {
+            $clauses[] = "LOWER(TRIM(COALESCE(m.beneficiary, ''))) IN (" . implode(',', $namePlaceholders) . ')';
+        }
+        if ($clauses === []) {
+            return $empty;
+        }
+        // Every movement of those counterparties, in both directions: the repayments are ordinary
+        // movements, they only become repayments because they arrive in the opposite direction after
+        // the loan and until the loan is settled.
+        $moves = $this->db->fetchAll(
+            "SELECT $columns FROM treasury_movements m
+             WHERE m.direction IN ('income', 'expense')
+               AND m.superseded_at IS NULL
+               AND (m.approved_at IS NOT NULL OR m.account = 'cash')
+               AND (" . implode(' OR ', $clauses) . ")
+             ORDER BY m.movement_date ASC, m.id ASC",
+            $params
+        );
+        $all = [];
+        $seen = [];
+        foreach (array_merge($moves, $seed) as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            if ($id < 1 || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $all[] = $row;
+            $memberId = (int) ($row['member_id'] ?? 0);
+            if ($memberId > 0) {
+                $memberIds[] = $memberId;
+            }
+        }
+        usort($all, static function (array $a, array $b): int {
+            return strcmp((string) ($a['movement_date'] ?? ''), (string) ($b['movement_date'] ?? ''))
+                ?: ((int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0));
+        });
+        $memberNames = $this->memberNames($memberIds);
+
+        $groups = [];
+        foreach ($all as $row) {
+            $party = $this->counterpartyOf($row, $memberNames);
+            $key = (string) $party['key'];
+            $group = $groups[$key] ?? [
+                'name' => (string) $party['name'],
+                'member_id' => 0,
+                'counterparty_missing' => false,
+                'rows' => [],
+            ];
+            if ((int) $group['member_id'] === 0 && (int) $party['member_id'] > 0) {
+                $group['member_id'] = (int) $party['member_id'];
+            }
+            if (!empty($party['missing'])) {
+                $group['counterparty_missing'] = true;
+            }
+            $group['rows'][] = $row;
+            $groups[$key] = $group;
+        }
+
+        $counterparties = [];
+        $totals = ['payable' => 0.0, 'receivable' => 0.0];
+        foreach ($groups as $group) {
+            $entry = $this->matchLoans($group);
+            if ($entry === null) {
+                continue;
+            }
+            $counterparties[] = $entry;
+            $totals['payable'] = round($totals['payable'] + (float) $entry['payable'], 2);
+            $totals['receivable'] = round($totals['receivable'] + (float) $entry['receivable'], 2);
+        }
+
+        return ['counterparties' => $counterparties, 'totals' => $totals];
+    }
+
+    /**
+     * Walks the movements of one counterparty in date order: a flagged movement opens a loan, an
+     * unflagged movement of the opposite direction settles the oldest open loans up to their
+     * residual; what exceeds the residual is not a repayment.
+     *
+     * @param array{name:string,member_id:int,counterparty_missing:bool,rows:list<array<string,mixed>>} $group
+     * @return array<string,mixed>|null
+     */
+    private function matchLoans(array $group): ?array
+    {
+        $loans = [];
+        $unmatched = [];
+        $open = ['income' => [], 'expense' => []];
+        foreach ($group['rows'] as $row) {
+            $direction = (string) ($row['direction'] ?? '') === 'income' ? 'income' : 'expense';
+            $amount = round((float) ($row['amount'] ?? 0), 2);
+            $date = (string) ($row['movement_date'] ?? '');
+            $movement = [
+                'id' => (int) ($row['id'] ?? 0),
+                'direction' => $direction,
+                'date' => $date,
+                'date_formatted' => $date !== '' ? (string) (format_date($date) ?: $date) : '',
+                'amount' => $amount,
+                'description' => trim((string) ($row['description'] ?? '')),
+                'category_label' => treasury_category_label((string) ($row['category'] ?? '')),
+                'pending' => trim((string) ($row['approved_at'] ?? '')) === ''
+                    && self::requiresApproval((string) ($row['account'] ?? '')),
+            ];
+            if ((int) ($row['is_loan'] ?? 0) === 1) {
+                $open[$direction][] = count($loans);
+                $loans[] = $movement + ['repaid' => 0.0, 'outstanding' => $amount, 'repayments' => []];
+                continue;
+            }
+            $opposite = $direction === 'income' ? 'expense' : 'income';
+            $left = $amount;
+            $applied = 0.0;
+            foreach ($open[$opposite] as $index) {
+                if ($left <= 0.0) {
+                    break;
+                }
+                $residual = (float) $loans[$index]['outstanding'];
+                if ($residual <= 0.0) {
+                    continue;
+                }
+                $apply = round(min($left, $residual), 2);
+                if ($apply <= 0.0) {
+                    continue;
+                }
+                $loans[$index]['repayments'][] = $movement + ['applied' => $apply];
+                $loans[$index]['repaid'] = round((float) $loans[$index]['repaid'] + $apply, 2);
+                $loans[$index]['outstanding'] = round($residual - $apply, 2);
+                $applied = round($applied + $apply, 2);
+                $left = round($left - $apply, 2);
+            }
+            if ($applied <= 0.0 && (string) ($row['category'] ?? '') === 'member_loan') {
+                // A repayment of the old register with no open loan to settle: keep the row visible
+                // instead of dropping it from the register.
+                $unmatched[] = $movement;
+            }
+        }
+        if ($loans === [] && $unmatched === []) {
+            return null;
+        }
+
+        $result = [
+            'name' => (string) $group['name'],
+            'member_id' => (int) $group['member_id'],
+            'counterparty_missing' => (bool) $group['counterparty_missing'],
+            'movements' => 0,
+            'received' => 0.0,
+            'repaid' => 0.0,
+            'payable' => 0.0,
+            'given' => 0.0,
+            'recovered' => 0.0,
+            'receivable' => 0.0,
+            'last_date' => '',
+            'last_date_formatted' => '',
+            'loans' => $loans,
+            'unmatched' => $unmatched,
+        ];
+        foreach ($loans as $loan) {
+            $result['movements']++;
+            if ((string) $loan['direction'] === 'income') {
+                $result['received'] = round($result['received'] + (float) $loan['amount'], 2);
+                $result['repaid'] = round($result['repaid'] + (float) $loan['repaid'], 2);
+            } else {
+                $result['given'] = round($result['given'] + (float) $loan['amount'], 2);
+                $result['recovered'] = round($result['recovered'] + (float) $loan['repaid'], 2);
+            }
+            $dates = [(string) $loan['date']];
+            foreach ($loan['repayments'] as $repayment) {
+                $result['movements']++;
+                $dates[] = (string) $repayment['date'];
+            }
+            foreach ($dates as $candidateDate) {
+                if ($candidateDate > $result['last_date']) {
+                    $result['last_date'] = $candidateDate;
+                }
+            }
+        }
+        foreach ($unmatched as $row) {
+            $result['movements']++;
+            if ((string) $row['date'] > $result['last_date']) {
+                $result['last_date'] = (string) $row['date'];
+            }
+        }
+        $result['payable'] = round($result['received'] - $result['repaid'], 2);
+        $result['receivable'] = round($result['given'] - $result['recovered'], 2);
+        $result['last_date_formatted'] = $result['last_date'] !== ''
+            ? (string) (format_date($result['last_date']) ?: $result['last_date'])
+            : '';
+
+        return $result;
     }
 
     /** Security deposits (SIAE, municipality, rent contract, …): paid versus refunded. */
@@ -4635,9 +4958,10 @@ final class TreasuryService
     }
 
     /**
-     * Assign an income movement to the loan register (“Gestione prestiti”) with one click. The
-     * register reads the `is_loan` flag: the category, the Model D line and the cost centre the
-     * movement was classified with stay exactly as they are.
+     * Assign a movement to the loan register (“Gestione prestiti”) with one click. The register
+     * reads the `is_loan` flag: the category, the Model D line and the cost centre the movement was
+     * classified with stay exactly as they are. Both directions are loans: money received (to give
+     * back) and money given (to get back).
      *
      * @return array{ok:bool,message?:string,pending?:bool}
      */
@@ -4654,8 +4978,8 @@ final class TreasuryService
         if (trim((string) ($row['superseded_at'] ?? '')) !== '') {
             return ['ok' => false, 'message' => __('treasury.loan_unavailable')];
         }
-        if ((string) ($row['direction'] ?? '') !== 'income') {
-            return ['ok' => false, 'message' => __('treasury.loan_only_income')];
+        if (!in_array((string) ($row['direction'] ?? ''), ['income', 'expense'], true)) {
+            return ['ok' => false, 'message' => __('treasury.loan_transfer_unavailable')];
         }
         if ((int) ($row['is_loan'] ?? 0) === 1) {
             return ['ok' => true];
@@ -5334,10 +5658,11 @@ final class TreasuryService
         }
         // “È un prestito”: the loan register reads this flag, never the category. It arrives from the
         // form as hidden 0 + toggle 1; when the key is absent (bulk sheet, CSV import, internal calls)
-        // the stored flag is kept as it is. Only incoming movements can carry it.
+        // the stored flag is kept as it is. Both money received and money given can be a loan; an
+        // internal transfer cannot.
         $loanFlag = $existing !== null ? (int) ($existing['is_loan'] ?? 0) : 0;
         if (array_key_exists('is_loan', $input)) {
-            $loanFlag = $direction === 'income' && !empty($input['is_loan']) ? 1 : 0;
+            $loanFlag = !$isTransfer && !empty($input['is_loan']) ? 1 : 0;
         } elseif ($existing === null) {
             $loanFlag = 0;
         }

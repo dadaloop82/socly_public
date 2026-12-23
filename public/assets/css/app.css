@@ -14749,6 +14749,87 @@ a.suppliers-member-badge:hover,
 a.suppliers-member-badge:focus-visible { text-decoration: underline; }
 .suppliers-members-count { margin-left: 0.4rem; font-size: 0.85rem; }
 .suppliers-actions { text-align: right; white-space: nowrap; }
+/*
+ * “Gestione prestiti”: one card per counterparty, the loan as the macro-item and the movements that
+ * settled it underneath. The summary repeats the flows, so the register reads at a glance.
+ */
+.loan-register { display: grid; gap: 0.6rem; padding: 0.75rem; }
+.loan-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+.loan-card > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.9rem;
+  padding: 0.8rem 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.loan-card > summary::-webkit-details-marker { display: none; }
+.loan-card > summary::before {
+  content: '▸';
+  font-size: 0.85rem;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+.loan-card[open] > summary::before { transform: rotate(90deg); }
+.loan-card > summary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand-primary) 45%, transparent);
+  outline-offset: -2px;
+}
+.loan-card-name { font-weight: 700; color: var(--brand-primary-deep); }
+.loan-card-flows {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.85rem;
+  margin-left: auto;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.loan-card-flows .is-income { color: #0f6b4d; }
+.loan-card-flows .is-expense { color: #9a1c12; }
+.loan-card-flows .loan-card-open { font-weight: 700; color: var(--ink); }
+.loan-card-body { border-top: 1px solid var(--line); overflow-x: auto; }
+.loan-table { width: 100%; border-collapse: collapse; }
+.loan-table th,
+.loan-table td { padding: 0.5rem 0.9rem; text-align: left; font-size: 0.9rem; vertical-align: top; }
+.loan-table th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.loan-table td.is-num,
+.loan-table th.is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.loan-table tr.is-loan td { background: color-mix(in srgb, var(--brand-primary) 4%, #fff); }
+.loan-table tr.is-loan td.is-num { font-weight: 700; }
+.loan-table tr.is-repayment td:nth-child(2),
+.loan-table tr.is-legacy td:nth-child(2) { padding-left: 1.8rem; color: var(--ink); }
+.loan-table tr.is-legacy td { color: var(--muted); }
+.loan-tag {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-primary) 8%, #fff);
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.loan-tag.is-pending { background: color-mix(in srgb, #b54708 12%, #fff); color: #7a3e05; }
+.loan-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.6rem 0.9rem;
+  border-top: 1px solid var(--line);
+}
 .suppliers-merge {
   display: grid;
   gap: 0.85rem;

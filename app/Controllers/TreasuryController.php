@@ -288,6 +288,9 @@ final class TreasuryController extends BaseController
             'movement' => $prefill,
             'default_category' => $defaultCategory,
             'default_direction' => $defaultDirection,
+            // The loan register opens the form with “È un prestito” already on (a new loan, received
+            // or given): the flag lives in the movement, not in its category.
+            'default_loan' => trim((string) $request->input('is_loan', '')) === '1',
             'categories' => $categories,
             'category_groups' => $this->treasury->categoryGroups(),
             'accounts' => $this->treasury->accountOptions(),
@@ -911,7 +914,7 @@ final class TreasuryController extends BaseController
         redirect('/treasury');
     }
 
-    /** Assign an incoming movement to the loan register (“Gestione prestiti”). */
+    /** Assign a movement (money received or money given) to the loan register (“Gestione prestiti”). */
     public function markLoan(Request $request, string $id): void
     {
         require_component('treasury');

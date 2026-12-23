@@ -16544,13 +16544,16 @@ function initTreasuryCategory(root = document) {
         sync();
       }
       setFieldsLocked(transferWrap, !isTransfer);
-      // “Prestito” only makes sense on incoming movements (a repayment is an expense and keeps the
-      // ordinary category select).
+      // “Prestito” works on money received and on money given; an internal transfer is liquidity
+      // moving between own wallets, so the flag is switched off and hidden there.
       if (loanWrap) {
-        loanWrap.hidden = direction !== 'income';
+        loanWrap.hidden = isTransfer;
       }
       if (loanToggle instanceof HTMLButtonElement) {
-        loanToggle.disabled = direction !== 'income';
+        loanToggle.disabled = isTransfer;
+      }
+      if (isTransfer && loanInput instanceof HTMLInputElement && loanInput.value === '1') {
+        loanInput.value = '0';
       }
       syncLoan();
       if (transferSelect) {

@@ -463,11 +463,13 @@ if (array_key_exists('has_document', $values)) {
             'attrs' => ['data-treasury-category' => true],
         ]) ?>
         <?php
-        // “Gestione prestiti” reads a flag of the movement, not its category: on an incoming movement the
-        // button switches the flag on and off and the category select keeps the value the operator chose.
+        // “Gestione prestiti” reads a flag of the movement, not its category: the button switches the
+        // flag on and off and the category select keeps the value the operator chose. Both directions
+        // can be a loan — money received (to give back) and money given (to get back); an internal
+        // transfer cannot.
         $loanActive = !empty($values['is_loan']);
         ?>
-        <div class="treasury-loan-toggle" data-treasury-loan-wrap <?= $selectedDirection === 'income' ? '' : 'hidden' ?>>
+        <div class="treasury-loan-toggle" data-treasury-loan-wrap <?= $isTransfer ? 'hidden' : '' ?>>
             <?= field('hidden', ['name' => 'is_loan', 'value' => '0', 'attrs' => ['data-treasury-loan-input' => true]]) ?>
             <button type="button" class="btn btn-sm<?= $loanActive ? '' : ' btn-ghost' ?>"
                     data-treasury-loan-toggle
