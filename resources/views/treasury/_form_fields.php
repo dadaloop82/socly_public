@@ -452,6 +452,11 @@ if (array_key_exists('has_document', $values)) {
     </header>
     <div class="tmf-grid tmf-grid--2 tmf-grid--top">
     <div data-treasury-category-wrap <?= $isTransfer ? 'hidden' : '' ?>>
+        <?php
+        // “Gestione prestiti” reads the fixed categories of “Rapporti finanziari con i soci”: there is
+        // no flag to switch on — choosing one of those categories is what puts a movement in the
+        // register, and the direction has to match the category.
+        ?>
         <?= field('select', [
             'name' => 'category',
             'label' => (string) __('treasury.category'),
@@ -462,19 +467,6 @@ if (array_key_exists('has_document', $values)) {
             'options' => $treasuryCategoryGroups === [] ? $treasuryCategoryFlat : [],
             'attrs' => ['data-treasury-category' => true],
         ]) ?>
-        <?php
-        // “Gestione prestiti” reads a flag of the movement, not its category: the button switches the
-        // flag on and off and the category select keeps the value the operator chose. Both directions
-        // can be a loan — money received (to give back) and money given (to get back); an internal
-        // transfer cannot.
-        $loanActive = !empty($values['is_loan']);
-        ?>
-        <div class="treasury-loan-toggle" data-treasury-loan-wrap <?= $isTransfer ? 'hidden' : '' ?>>
-            <?= field('hidden', ['name' => 'is_loan', 'value' => '0', 'attrs' => ['data-treasury-loan-input' => true]]) ?>
-            <button type="button" class="btn btn-sm<?= $loanActive ? '' : ' btn-ghost' ?>"
-                    data-treasury-loan-toggle
-                    aria-pressed="<?= $loanActive ? 'true' : 'false' ?>"><?= e(__('treasury.loan_toggle')) ?></button>
-        </div>
         <div class="doc-new-category" data-treasury-new-category <?= $showNewCategory ? '' : 'hidden' ?>>
             <?= field('text', [
                 'name' => 'new_category',

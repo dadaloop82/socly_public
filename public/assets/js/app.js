@@ -16196,8 +16196,6 @@ function initTreasuryCategory(root = document) {
     const docsRows = [...form.querySelectorAll('[data-treasury-docs-row]')];
     const newCategoryWrap = form.querySelector('[data-treasury-new-category]');
     const newCategoryInput = form.querySelector('[data-treasury-new-category-input]');
-    const loanWrap = form.querySelector('[data-treasury-loan-wrap]');
-    const loanToggle = form.querySelector('[data-treasury-loan-toggle]');
     const directionRadios = [...form.querySelectorAll('[data-treasury-direction]')];
     const accountWrap = form.querySelector('[data-treasury-account-wrap]');
     const accountSelect = form.querySelector('[data-treasury-account]');
@@ -16491,22 +16489,7 @@ function initTreasuryCategory(root = document) {
     categorySelect.addEventListener('change', sync);
     sync();
 
-    // “È un prestito”: switches the loan-register flag (`is_loan`) on and off. The category select is
-    // never touched — the movement keeps being classified exactly as the operator chose.
-    const loanInput = form.querySelector('[data-treasury-loan-input]');
-    const syncLoan = () => {
-      if (!loanToggle) return;
-      const active = loanInput ? loanInput.value === '1' : loanToggle.getAttribute('aria-pressed') === 'true';
-      loanToggle.setAttribute('aria-pressed', active ? 'true' : 'false');
-      loanToggle.classList.toggle('btn-ghost', !active);
-    };
-    loanToggle?.addEventListener('click', () => {
-      if (loanInput instanceof HTMLInputElement) {
-        loanInput.value = loanInput.value === '1' ? '0' : '1';
-      }
-      syncLoan();
-    });
-    syncLoan();
+    // (no loan flag: “Gestione prestiti” reads the fixed categories of “Rapporti finanziari con i soci”)
 
     const syncDirection = () => {
       paintDirectionCards();
@@ -16544,18 +16527,6 @@ function initTreasuryCategory(root = document) {
         sync();
       }
       setFieldsLocked(transferWrap, !isTransfer);
-      // “Prestito” works on money received and on money given; an internal transfer is liquidity
-      // moving between own wallets, so the flag is switched off and hidden there.
-      if (loanWrap) {
-        loanWrap.hidden = isTransfer;
-      }
-      if (loanToggle instanceof HTMLButtonElement) {
-        loanToggle.disabled = isTransfer;
-      }
-      if (isTransfer && loanInput instanceof HTMLInputElement && loanInput.value === '1') {
-        loanInput.value = '0';
-      }
-      syncLoan();
       if (transferSelect) {
         transferSelect.required = isTransfer;
       }

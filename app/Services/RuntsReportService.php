@@ -191,7 +191,20 @@ final class RuntsReportService
         'marketing_promo' => ['expense' => 'E-E2'],
         'taxes' => ['expense' => 'E-E5'],
         'bank_fees' => ['expense' => 'D-E1'],
-        'member_loan' => ['expense' => 'INV-E4', 'income' => 'INV-I4'],
+        // “Rapporti finanziari con i soci”: the money received and the money given are financings and
+        // loans (rows 79–82), their settlements close them, the interest stays among the financial
+        // income and charges of section D.
+        'member_financing_received' => ['income' => 'INV-I4'],
+        'member_financing_refund' => ['expense' => 'INV-E4'],
+        'member_financing_early_settlement' => ['expense' => 'INV-E4'],
+        'member_loan_granted' => ['expense' => 'INV-E3'],
+        'member_loan_repayment' => ['income' => 'INV-I3'],
+        'member_loan_installment' => ['income' => 'INV-I3'],
+        'member_loan_early_settlement' => ['income' => 'INV-I3'],
+        'member_loan_offset' => ['income' => 'INV-I3', 'expense' => 'INV-E4'],
+        'member_loan_reversal' => ['income' => 'INV-I4', 'expense' => 'INV-E4'],
+        'member_loan_interest_income' => ['income' => 'D-I2'],
+        'member_loan_interest_expense' => ['expense' => 'D-E2'],
         'security_deposit' => ['expense' => 'INV-E3', 'income' => 'INV-I3'],
         'internal_transfer' => ['expense' => self::INTERNAL_LINE, 'income' => self::INTERNAL_LINE],
         'cash_deposit_withdrawal' => ['expense' => self::INTERNAL_LINE, 'income' => self::INTERNAL_LINE],

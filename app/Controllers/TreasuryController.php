@@ -288,9 +288,6 @@ final class TreasuryController extends BaseController
             'movement' => $prefill,
             'default_category' => $defaultCategory,
             'default_direction' => $defaultDirection,
-            // The loan register opens the form with “È un prestito” already on (a new loan, received
-            // or given): the flag lives in the movement, not in its category.
-            'default_loan' => trim((string) $request->input('is_loan', '')) === '1',
             'categories' => $categories,
             'category_groups' => $this->treasury->categoryGroups(),
             'accounts' => $this->treasury->accountOptions(),
@@ -914,27 +911,6 @@ final class TreasuryController extends BaseController
         redirect('/treasury');
     }
 
-    /** Assign a movement (money received or money given) to the loan register (“Gestione prestiti”). */
-    public function markLoan(Request $request, string $id): void
-    {
-        require_component('treasury');
-        if (!can('treasury.manage')) {
-            http_response_code(403);
-            $this->render('errors/403');
-            return;
-        }
-        $returnPath = $this->listReturnPath($request);
-        $result = $this->treasury->markAsLoan((int) $id, $request->ip());
-        if (empty($result['ok'])) {
-            $this->flash('errors', ['treasury' => (string) ($result['message'] ?? __('errors.404'))]);
-            redirect($returnPath);
-        }
-        $this->flash('success', !empty($result['pending'])
-            ? __('treasury.loan_marked_pending')
-            : __('treasury.loan_marked'));
-        redirect($returnPath);
-    }
-
     public function dismissHealthAlert(Request $request): void
     {
         require_component('treasury');
@@ -1486,7 +1462,9 @@ final class TreasuryController extends BaseController
         $this->render('treasury/positions', [
             'title' => $isLoan ? __('treasury.loans_title') : __('treasury.deposits_title'),
             'kind' => $isLoan ? 'loan' : 'deposit',
-            'category' => $isLoan ? 'member_loan' : 'security_deposit',
+            // The loan register drills down on the whole group of “Rapporti finanziari con i soci”:
+            // the ledger filter collects all its fixed categories in one screen.
+            'category' => $isLoan ? TreasuryService::MEMBER_FINANCIAL_FILTER : 'security_deposit',
             'positions' => $overview['rows'],
             'position_totals' => $overview['totals'],
             'search_query' => $query,
@@ -1654,7 +1632,9 @@ final class TreasuryController extends BaseController
             $account = '';
         }
         $category = trim((string) $request->input('category', ''));
-        if ($category !== '' && $category !== '__none__' && !in_array($category, array_column($this->treasury->categoryOptions(), 'key'), true)) {
+        if ($category !== '' && $category !== '__none__'
+            && $category !== TreasuryService::MEMBER_FINANCIAL_FILTER
+            && !in_array($category, array_column($this->treasury->categoryOptions(), 'key'), true)) {
             $category = '';
         }
         $runtsLine = strtoupper(trim((string) $request->input('runts_line', '')));

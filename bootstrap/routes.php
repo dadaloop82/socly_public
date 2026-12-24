@@ -215,8 +215,6 @@ $router->post('/treasury/bulk', [TreasuryController::class, 'bulk'], 'treasury.m
 // “Verifica movimenti doppi”: keep one row of a duplicate group, delete the others.
 $router->post('/treasury/duplicates/resolve', [TreasuryController::class, 'resolveDuplicates'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/treasury/{id}/approve', [TreasuryController::class, 'approve'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
-// One click from the ledger: an incoming movement goes to the loan register (Gestione prestiti).
-$router->post('/treasury/{id}/loan', [TreasuryController::class, 'markLoan'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/treasury/health/dismiss', [TreasuryController::class, 'dismissHealthAlert'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/treasury/recurring/{id}/toggle', [TreasuryController::class, 'toggleRecurring'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/treasury/recurring/{id}/delete', [TreasuryController::class, 'deleteRecurring'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);

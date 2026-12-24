@@ -21,13 +21,13 @@
  */
 
 /**
- * Managed positions of the cash book: loans (member financing) and security deposits
+ * Managed positions of the cash book: loans (financings with the members) and security deposits
  * (SIAE, municipality, rent contract…). Deposits keep the layout of the supplier register;
  * the loan register shows one card per counterparty — the loan as a macro-item with the movements
- * that settled it underneath.
+ * that settled it underneath, read straight from the categories of “Rapporti finanziari con i soci”.
  *
  * @var string $kind 'loan'|'deposit'
- * @var string $category Treasury category key (member_loan / security_deposit)
+ * @var string $category Ledger filter of the register (member-financial group / security_deposit)
  * @var list<array<string,mixed>> $positions
  * @var array<string,mixed> $position_totals
  * @var string $search_query
@@ -42,7 +42,7 @@ $totals = is_array($position_totals ?? null)
         ? ['count' => 0, 'movements' => 0, 'received' => 0.0, 'repaid' => 0.0, 'payable' => 0.0,
             'given' => 0.0, 'recovered' => 0.0, 'receivable' => 0.0]
         : ['count' => 0, 'movements' => 0, 'income' => 0.0, 'expense' => 0.0]);
-$category = (string) ($category ?? ($isLoan ? 'member_loan' : 'security_deposit'));
+$category = (string) ($category ?? ($isLoan ? \Socly\Services\TreasuryService::MEMBER_FINANCIAL_FILTER : 'security_deposit'));
 $query = (string) ($search_query ?? '');
 $sortKey = (string) ($sort ?? 'volume') === 'name' ? 'name' : 'volume';
 $key = $isLoan ? 'loans' : 'deposits';
@@ -64,14 +64,10 @@ $resetUrl = static function () use ($listPath, $query, $sortKey): string {
     $params = array_filter(['q' => $query, 'sort' => $sortKey === 'volume' ? '' : $sortKey]);
     return url($listPath) . ($params === [] ? '' : '?' . http_build_query($params));
 };
-// `$loan` opens the form with “È un prestito” already on: the flag is what puts a movement in this
-// register, both for money received and for money given.
-$createUrl = static function (string $direction, bool $loan = false) use ($category): string {
-    $params = ['category' => $category, 'direction' => $direction];
-    if ($loan) {
-        $params['is_loan'] = '1';
-    }
-    return url('/treasury/create?' . http_build_query($params));
+// Each button opens the form already on the category of the operation and on its own direction: the
+// category is what puts a movement in this register, there is no flag to switch on any more.
+$createUrl = static function (string $createCategory, string $direction): string {
+    return url('/treasury/create?' . http_build_query(['category' => $createCategory, 'direction' => $direction]));
 };
 $canManage = can('treasury.manage');
 $moveUrl = static function (int $id): string {
@@ -86,15 +82,15 @@ $moveUrl = static function (int $id): string {
     <div class="actions">
         <a class="btn btn-ghost" href="<?= e(url('/treasury')) ?>"><?= e(__('treasury.suppliers_back')) ?></a>
         <?php if ($canManage && $isLoan): ?>
-            <a class="btn" href="<?= e($createUrl('income', true)) ?>"><?= e(__('treasury.loans_new_received')) ?></a>
-            <a class="btn btn-ghost" href="<?= e($createUrl('expense', true)) ?>"><?= e(__('treasury.loans_new_given')) ?></a>
-            <a class="btn btn-ghost" href="<?= e($createUrl('expense')) ?>"><?= e(__('treasury.loans_repay')) ?></a>
-            <a class="btn btn-ghost" href="<?= e($createUrl('income')) ?>"><?= e(__('treasury.loans_collect')) ?></a>
+            <a class="btn" href="<?= e($createUrl('member_financing_received', 'income')) ?>"><?= e(__('treasury.loans_new_received')) ?></a>
+            <a class="btn btn-ghost" href="<?= e($createUrl('member_loan_granted', 'expense')) ?>"><?= e(__('treasury.loans_new_given')) ?></a>
+            <a class="btn btn-ghost" href="<?= e($createUrl('member_financing_refund', 'expense')) ?>"><?= e(__('treasury.loans_repay')) ?></a>
+            <a class="btn btn-ghost" href="<?= e($createUrl('member_loan_repayment', 'income')) ?>"><?= e(__('treasury.loans_collect')) ?></a>
         <?php elseif ($canManage): ?>
-            <a class="btn" href="<?= e($createUrl('expense')) ?>">
+            <a class="btn" href="<?= e($createUrl('security_deposit', 'expense')) ?>">
                 <?= e(__('treasury.' . $key . '_new')) ?>
             </a>
-            <a class="btn btn-ghost" href="<?= e($createUrl('income')) ?>">
+            <a class="btn btn-ghost" href="<?= e($createUrl('security_deposit', 'income')) ?>">
                 <?= e(__('treasury.' . $key . '_refund')) ?>
             </a>
         <?php endif; ?>
@@ -184,6 +180,7 @@ $moveUrl = static function (int $id): string {
                 $recovered = (float) ($row['recovered'] ?? 0);
                 $receivable = (float) ($row['receivable'] ?? 0);
                 $loans = is_array($row['loans'] ?? null) ? $row['loans'] : [];
+                $accessories = is_array($row['accessories'] ?? null) ? $row['accessories'] : [];
                 $unmatched = is_array($row['unmatched'] ?? null) ? $row['unmatched'] : [];
                 ?>
                 <details class="loan-card"<?= $payable > 0 || $receivable > 0 ? ' open' : '' ?>>
@@ -217,9 +214,14 @@ $moveUrl = static function (int $id): string {
                             <?php foreach ($loans as $loan): ?>
                                 <?php
                                 $loanId = (int) ($loan['id'] ?? 0);
-                                $loanLabel = (string) ($loan['direction'] ?? '') === 'income'
-                                    ? __('treasury.loans_new_received')
-                                    : __('treasury.loans_new_given');
+                                $loanLabel = (string) ($loan['category_label'] ?? '');
+                                if ($loanLabel === '') {
+                                    $loanLabel = (string) ($loan['direction'] ?? '') === 'income'
+                                        ? __('treasury.loans_new_received')
+                                        : __('treasury.loans_new_given');
+                                }
+                                $loanReversed = (float) ($loan['reversed'] ?? 0);
+                                $loanNet = round((float) ($loan['amount'] ?? 0) - $loanReversed, 2);
                                 $loanRowLink = $canManage && $loanId > 0
                                     ? ['data-href' => $moveUrl($loanId), 'tabindex' => '0', 'role' => 'link',
                                         'aria-label' => __('treasury.edit') . ': ' . $loanLabel]
@@ -229,16 +231,23 @@ $moveUrl = static function (int $id): string {
                                     <td><?= e((string) ($loan['date_formatted'] ?? '')) ?></td>
                                     <td>
                                         <strong><?= e($loanLabel) ?></strong>
-                                        <?php if ((string) ($loan['category_label'] ?? '') !== ''): ?><span class="loan-tag"><?= e((string) $loan['category_label']) ?></span><?php endif; ?>
+                                        <?php if ($loanReversed > 0): ?><span class="loan-tag"><?= e(__('treasury.loans_reversed')) ?></span><?php endif; ?>
                                         <?php if (!empty($loan['pending'])): ?><span class="loan-tag is-pending"><?= e(__('treasury.pending')) ?></span><?php endif; ?>
                                         <?php if ((string) ($loan['description'] ?? '') !== ''): ?><div class="muted"><?= e((string) $loan['description']) ?></div><?php endif; ?>
                                     </td>
-                                    <td class="is-num"><?= e($currency->format((float) ($loan['amount'] ?? 0))) ?></td>
+                                    <td class="is-num">
+                                        <?= e($currency->format($loanNet)) ?>
+                                        <?php if ($loanReversed > 0): ?>
+                                            <span class="muted">/ <?= e($currency->format((float) ($loan['amount'] ?? 0))) ?></span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="is-num"><?= (float) ($loan['outstanding'] ?? 0) > 0 ? e($currency->format((float) $loan['outstanding'])) : '—' ?></td>
                                 </tr>
                                 <?php foreach ((array) ($loan['repayments'] ?? []) as $repayment): ?>
                                     <?php
                                     $repaymentId = (int) ($repayment['id'] ?? 0);
+                                    $repaymentReversed = (float) ($repayment['reversed'] ?? 0);
+                                    $repaymentApplied = round((float) ($repayment['applied'] ?? 0) - $repaymentReversed, 2);
                                     $repaymentText = trim((string) ($repayment['description'] ?? ''));
                                     if ($repaymentText === '') {
                                         $repaymentText = (string) ($repayment['category_label'] ?? '');
@@ -252,14 +261,60 @@ $moveUrl = static function (int $id): string {
                                         <td><?= e((string) ($repayment['date_formatted'] ?? '')) ?></td>
                                         <td>
                                             <span aria-hidden="true">↳</span> <?= e($repaymentText) ?>
+                                            <?php if ($repaymentReversed > 0): ?><span class="loan-tag"><?= e(__('treasury.loans_reversed')) ?></span><?php endif; ?>
                                             <?php if ((float) ($repayment['amount'] ?? 0) > (float) ($repayment['applied'] ?? 0)): ?>
                                                 <span class="muted">/ <?= e($currency->format((float) ($repayment['amount'] ?? 0))) ?></span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="is-num"><?= e($currency->format((float) ($repayment['applied'] ?? 0))) ?></td>
+                                        <td class="is-num"><?= e($currency->format($repaymentApplied)) ?></td>
                                         <td></td>
                                     </tr>
                                 <?php endforeach; ?>
+                                <?php foreach ((array) ($loan['reversals'] ?? []) as $reversal): ?>
+                                    <?php
+                                    $reversalId = (int) ($reversal['id'] ?? 0);
+                                    $reversalText = trim((string) ($reversal['description'] ?? ''));
+                                    if ($reversalText === '') {
+                                        $reversalText = (string) ($reversal['category_label'] ?? '');
+                                    }
+                                    $reversalLink = $canManage && $reversalId > 0
+                                        ? ['data-href' => $moveUrl($reversalId), 'tabindex' => '0', 'role' => 'link',
+                                            'aria-label' => __('treasury.edit') . ': ' . $reversalText]
+                                        : [];
+                                    ?>
+                                    <tr class="is-reversal<?= $canManage && $reversalId > 0 ? ' doc-row-editable' : '' ?>"<?php foreach ($reversalLink as $attr => $value): ?> <?= $attr ?>="<?= e($value) ?>"<?php endforeach; ?>>
+                                        <td><?= e((string) ($reversal['date_formatted'] ?? '')) ?></td>
+                                        <td>
+                                            <span aria-hidden="true">↳</span> <?= e($reversalText) ?>
+                                            <span class="loan-tag"><?= e(__('treasury.loans_reversion')) ?></span>
+                                        </td>
+                                        <td class="is-num">− <?= e($currency->format((float) ($reversal['applied'] ?? 0))) ?></td>
+                                        <td></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endforeach; ?>
+                            <?php foreach ($accessories as $accessory): ?>
+                                <?php
+                                $accessoryId = (int) ($accessory['id'] ?? 0);
+                                $accessoryText = (string) ($accessory['category_label'] ?? '');
+                                $accessoryReversed = (float) ($accessory['reversed'] ?? 0);
+                                $accessoryNet = round((float) ($accessory['amount'] ?? 0) - $accessoryReversed, 2);
+                                $accessoryLink = $canManage && $accessoryId > 0
+                                    ? ['data-href' => $moveUrl($accessoryId), 'tabindex' => '0', 'role' => 'link',
+                                        'aria-label' => __('treasury.edit') . ': ' . $accessoryText]
+                                    : [];
+                                ?>
+                                <tr class="is-accessory<?= $canManage && $accessoryId > 0 ? ' doc-row-editable' : '' ?>"<?php foreach ($accessoryLink as $attr => $value): ?> <?= $attr ?>="<?= e($value) ?>"<?php endforeach; ?>>
+                                    <td><?= e((string) ($accessory['date_formatted'] ?? '')) ?></td>
+                                    <td>
+                                        <strong><?= e($accessoryText) ?></strong>
+                                        <?php if ($accessoryReversed > 0): ?><span class="loan-tag"><?= e(__('treasury.loans_reversed')) ?></span><?php endif; ?>
+                                        <?php if (!empty($accessory['pending'])): ?><span class="loan-tag is-pending"><?= e(__('treasury.pending')) ?></span><?php endif; ?>
+                                        <?php if ((string) ($accessory['description'] ?? '') !== ''): ?><div class="muted"><?= e((string) $accessory['description']) ?></div><?php endif; ?>
+                                    </td>
+                                    <td class="is-num"><?= e($currency->format($accessoryNet)) ?></td>
+                                    <td class="is-num">—</td>
+                                </tr>
                             <?php endforeach; ?>
                             <?php foreach ($unmatched as $legacy): ?>
                                 <?php

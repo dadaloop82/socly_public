@@ -452,6 +452,10 @@ $categoryFilterOptions = [];
 foreach ($categories as $categoryOption) {
     $categoryFilterOptions[(string) ($categoryOption['key'] ?? '')] = (string) ($categoryOption['label'] ?? '');
 }
+// “Rapporti finanziari con i soci” as a whole: the ledger filter that lists every category of the
+// group in one screen (the drill-down of “Gestione prestiti”).
+$categoryFilterOptions = [\Socly\Services\TreasuryService::MEMBER_FINANCIAL_FILTER => (string) __('treasury.cat_group_member_financial')]
+    + $categoryFilterOptions;
 // Month/year of the operation date: two extra visible filters for the most common reading
 // (“March 2025”), next to the relative period presets.
 $monthFilterOptions = [];
@@ -1477,22 +1481,6 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
                                                 'label' => __('treasury.copy_movement'),
                                                 'show' => $canManage && !$isSuperseded,
                                                 'href' => $canManage && !$isSuperseded ? url('/treasury/' . $rowId . '/copy') . $retSuffix : '',
-                                            ],
-                                            // “Gestione prestiti” reads the `is_loan` flag: a movement (money received
-                                            // or money given) can be sent there without opening the edit form, and its
-                                            // category stays as it is.
-                                            [
-                                                'icon' => 'collect',
-                                                'label' => __('treasury.loan_mark'),
-                                                'show' => $canManage && !$isSuperseded && !$isTransfer && empty($row['is_loan']),
-                                                'form_action' => $canManage && !$isSuperseded && !$isTransfer && empty($row['is_loan'])
-                                                    ? url('/treasury/' . $rowId . '/loan')
-                                                    : '',
-                                                'form_attrs' => [
-                                                    'data-confirm' => __('treasury.loan_mark_confirm'),
-                                                    'data-treasury-loan' => true,
-                                                ],
-                                                'hidden' => ['ret' => $listPath],
                                             ],
                                             [
                                                 'icon' => 'edit',
