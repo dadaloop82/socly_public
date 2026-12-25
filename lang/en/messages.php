@@ -3216,6 +3216,7 @@ return [
         'nav_open_movement' => 'Opening the entry from :counterparty dated :date for :amount · :direction',
         'nav_open_movement_nocounterparty' => 'Opening the entry dated :date for :amount · :direction',
         'update' => 'Update entry',
+        'update_next' => 'Update and go to next',
         'updated' => 'Entry updated.',
         'direction' => 'Type',
         'direction_sign' => 'Operation type',

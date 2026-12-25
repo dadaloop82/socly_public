@@ -573,6 +573,13 @@ final class TreasuryController extends BaseController
         // One-shot marker for the persistent status next to the save button (the layout flash
         // auto-dismisses and the operator is often scrolled to the bottom of the card).
         $this->flash('treasury_saved', (string) (int) $id);
+        // “Aggiorna e vai al prossimo”: the form posts the movement the › arrow was pointing at,
+        // so the save lands on that card instead of staying here. If someone deleted it in the
+        // meantime find() returns null and the operator simply stays on the card just saved.
+        $gotoNextId = (int) ($posted['goto_next'] ?? 0);
+        if (!$embed && $gotoNextId > 0 && $gotoNextId !== (int) $id && $this->treasury->find($gotoNextId) !== null) {
+            redirect(self::withQuery('/treasury/' . $gotoNextId . '/edit', ['ret' => $returnPath]));
+        }
         // Modification with classification: the tab with the proposal on similar movements reopens.
         $classificationChanged = trim((string) ($posted['category'] ?? '')) !== trim((string) ($before['category'] ?? ''))
             || strtoupper(trim((string) ($posted['runts_line'] ?? ''))) !== strtoupper(trim((string) ($before['runts_line'] ?? '')))

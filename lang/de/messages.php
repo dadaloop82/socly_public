@@ -3216,6 +3216,7 @@ return [
         'nav_open_movement' => 'Ich öffne die Buchung von :counterparty vom :date über :amount · :direction',
         'nav_open_movement_nocounterparty' => 'Ich öffne die Buchung vom :date über :amount · :direction',
         'update' => 'Eintrag aktualisieren',
+        'update_next' => 'Aktualisieren und weiter zum nächsten',
         'updated' => 'Eintrag aktualisiert.',
         'direction' => 'Art',
         'direction_sign' => 'Vorgangsart',

@@ -2589,6 +2589,7 @@ return [
         'nav_open_movement' => 'Sto aprendo il movimento di :counterparty del :date di :amount · :direction',
         'nav_open_movement_nocounterparty' => 'Sto aprendo il movimento del :date di :amount · :direction',
         'update' => 'Aggiorna movimento',
+        'update_next' => 'Aggiorna e vai al prossimo',
         'updated' => 'Movimento aggiornato.',
         'direction' => 'Tipo',
         'direction_sign' => 'Tipo di operazione',

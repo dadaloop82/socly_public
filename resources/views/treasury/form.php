@@ -123,10 +123,15 @@ $pageTitle = $isCopy
     ? __('treasury.copy_movement')
     : ($isEdit ? __('treasury.edit') : __('treasury.add_movement'));
 $pageLede = $isEdit ? __('treasury.edit_lede') : __('treasury.add_lede');
-$submitLabel = $isEdit ? __('treasury.update') : __('treasury.submit');
 $adjacent = is_array($adjacent ?? null) ? $adjacent : ['prev' => null, 'next' => null];
 $adjacentPrev = is_array($adjacent['prev'] ?? null) ? $adjacent['prev'] : null;
 $adjacentNext = is_array($adjacent['next'] ?? null) ? $adjacent['next'] : null;
+// “Aggiorna e vai al prossimo”: when the ledger came with a next movement the save button also
+// walks to it (same target as the › arrow); on the last movement it stays a plain “update”.
+$gotoNextId = $isEdit && !$embed && $adjacentNext !== null ? (int) ($adjacentNext['id'] ?? 0) : 0;
+$submitLabel = $isEdit
+    ? ($gotoNextId > 0 ? __('treasury.update_next') : __('treasury.update'))
+    : __('treasury.submit');
 // Position of this movement inside the filtered list: the arrows can say how many movements are
 // still left behind and ahead of it, not only which one comes next. The service counts them on the
 // same ranked set the arrows walk, so a record outside the current filters still reports the
@@ -344,6 +349,9 @@ if ($probe !== null && $movementId > 0) {
     <?php endif; ?>
     <?php require __DIR__ . '/_form_fields.php'; ?>
     <?= field('hidden', ['name' => 'ret', 'value' => $returnPath]) ?>
+    <?php if ($gotoNextId > 0): ?>
+        <?= field('hidden', ['name' => 'goto_next', 'value' => (string) $gotoNextId]) ?>
+    <?php endif; ?>
     <div class="form-actions form-actions-end">
         <?php if ($justSaved): ?>
             <p class="treasury-save-status" role="status" data-treasury-save-status>
