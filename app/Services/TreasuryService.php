@@ -3506,10 +3506,13 @@ final class TreasuryService
 
     /**
      * Loans and member financing (“Gestione prestiti”): each loan is a macro-item and under it the
-     * movements of the same counterparty that settled it.
+     * movements that settled it. The register is split in two sections — money received (to give
+     * back) and money given (to recover): each side has its own counterparties, totals and actions,
+     * and a counterparty with both a financing and a loan appears in both.
      *
      * @return array{
      *     rows:list<array<string,mixed>>,
+     *     sections:array{received:array<string,mixed>,given:array<string,mixed>},
      *     totals:array{count:int,movements:int,received:float,repaid:float,payable:float,given:float,recovered:float,receivable:float}
      * }
      */
@@ -3520,6 +3523,16 @@ final class TreasuryService
         }
         $needle = mb_strtolower(trim($query));
         $list = [];
+        $sections = [
+            'received' => [
+                'rows' => [],
+                'totals' => ['count' => 0, 'movements' => 0, 'received' => 0.0, 'repaid' => 0.0, 'payable' => 0.0],
+            ],
+            'given' => [
+                'rows' => [],
+                'totals' => ['count' => 0, 'movements' => 0, 'given' => 0.0, 'recovered' => 0.0, 'receivable' => 0.0],
+            ],
+        ];
         $totals = [
             'count' => 0,
             'movements' => 0,
@@ -3543,6 +3556,34 @@ final class TreasuryService
             $totals['given'] += (float) $row['given'];
             $totals['recovered'] += (float) $row['recovered'];
             $totals['receivable'] += (float) $row['receivable'];
+            foreach (['received', 'given'] as $side) {
+                $entry = $this->loanSectionEntry($row, $side);
+                if ($entry === null) {
+                    continue;
+                }
+                $sections[$side]['rows'][] = $entry;
+                $sections[$side]['totals']['count']++;
+                $sections[$side]['totals']['movements'] += (int) $entry['movements'];
+                foreach ($sections[$side]['totals'] as $key => $value) {
+                    if ($key !== 'count' && $key !== 'movements') {
+                        $sections[$side]['totals'][$key] = round((float) $value + (float) $entry[$key], 2);
+                    }
+                }
+            }
+        }
+        foreach (['received', 'given'] as $side) {
+            $sectionRows = $sections[$side]['rows'];
+            if ($sort === 'name') {
+                usort($sectionRows, static fn (array $a, array $b): int => strnatcasecmp((string) $a['name'], (string) $b['name'])
+                    ?: strcmp((string) $b['last_date'], (string) $a['last_date']));
+            } else {
+                $primaryKey = $side === 'given' ? 'given' : 'received';
+                $secondaryKey = $side === 'given' ? 'recovered' : 'repaid';
+                usort($sectionRows, static fn (array $a, array $b): int => (((float) $b[$primaryKey] + (float) $b[$secondaryKey])
+                    <=> ((float) $a[$primaryKey] + (float) $a[$secondaryKey]))
+                    ?: strnatcasecmp((string) $a['name'], (string) $b['name']));
+            }
+            $sections[$side]['rows'] = $sectionRows;
         }
         if ($sort === 'name') {
             usort($list, static fn (array $a, array $b): int => strnatcasecmp((string) $a['name'], (string) $b['name']));
@@ -3555,7 +3596,117 @@ final class TreasuryService
             $totals[$key] = round((float) $totals[$key], 2);
         }
 
-        return ['rows' => $list, 'totals' => $totals];
+        return ['rows' => $list, 'sections' => $sections, 'totals' => $totals];
+    }
+
+    /**
+     * Open loans a settlement can be linked to (“Collega a prestito”), whatever their counterparty:
+     * every loan of the register still holding a residual, with the party it belongs to.
+     *
+     * @return list<array{id:int,direction:string,party:string,date:string,date_formatted:string,amount:float,outstanding:float}>
+     */
+    public function loanLinkCandidates(): array
+    {
+        if ($this->loanRegisterCache === null) {
+            $this->loanRegisterCache = $this->loanRegister();
+        }
+        $candidates = [];
+        foreach ($this->loanRegisterCache['counterparties'] as $counterparty) {
+            foreach ((array) ($counterparty['loans'] ?? []) as $loan) {
+                $loanId = (int) ($loan['id'] ?? 0);
+                $outstanding = round((float) ($loan['outstanding'] ?? 0), 2);
+                if ($loanId < 1 || $outstanding <= 0.0) {
+                    continue;
+                }
+                $candidates[] = [
+                    'id' => $loanId,
+                    'direction' => (string) ($loan['direction'] ?? '') === 'income' ? 'income' : 'expense',
+                    'party' => (string) ($counterparty['name'] ?? ''),
+                    'date' => (string) ($loan['date'] ?? ''),
+                    'date_formatted' => (string) ($loan['date_formatted'] ?? ''),
+                    'amount' => round((float) ($loan['amount'] ?? 0), 2),
+                    'outstanding' => $outstanding,
+                ];
+            }
+        }
+        usort($candidates, static fn (array $a, array $b): int => strcmp((string) $b['date'], (string) $a['date'])
+            ?: strnatcasecmp((string) $a['party'], (string) $b['party']));
+
+        return $candidates;
+    }
+
+    /**
+     * “Collega a prestito”: a settlement closes the chosen open loan, even of another counterparty.
+     * The choice is stored one per movement (a later link replaces it) and read back by the register,
+     * which from then on applies that movement to the linked loan only. Refused when the movement is
+     * not a counted settlement, when the loan is not an open loan, or when the two share the same
+     * direction.
+     */
+    public function linkLoan(int $movementId, int $loanId, string $ip = ''): bool
+    {
+        if ($movementId < 1 || $loanId < 1 || $movementId === $loanId) {
+            return false;
+        }
+        $movement = $this->db->fetch(
+            "SELECT id, direction, category, amount, movement_date, account, approved_at
+               FROM treasury_movements
+              WHERE id = :id AND superseded_at IS NULL
+                AND direction IN ('income', 'expense')
+                AND (approved_at IS NOT NULL OR account = 'cash')",
+            ['id' => $movementId]
+        );
+        if ($movement === null) {
+            return false;
+        }
+        $direction = (string) ($movement['direction'] ?? '') === 'income' ? 'income' : 'expense';
+        if (self::memberFinancialRole((string) ($movement['category'] ?? ''), $direction) !== 'settle') {
+            return false;
+        }
+        $target = null;
+        foreach ($this->loanLinkCandidates() as $candidate) {
+            if ($candidate['id'] === $loanId) {
+                $target = $candidate;
+                break;
+            }
+        }
+        if ($target === null || $target['direction'] === $direction) {
+            return false;
+        }
+        $this->db->query(
+            'INSERT INTO treasury_loan_links (movement_id, loan_id, user_id) VALUES (:movement, :loan, :user)
+             ON DUPLICATE KEY UPDATE loan_id = VALUES(loan_id), user_id = VALUES(user_id)',
+            ['movement' => $movementId, 'loan' => $loanId, 'user' => auth_user()['id'] ?? null]
+        );
+        $this->loanRegisterCache = null;
+        $this->audit->log('treasury.loan_linked', 'treasury', $movementId, null, [
+            'loan_id' => $loanId,
+            'amount' => $movement['amount'] ?? null,
+            'movement_date' => $movement['movement_date'] ?? null,
+        ], $ip);
+
+        return true;
+    }
+
+    /** Removes the manual link of a settlement: the register matches it on the counterparty again. */
+    public function unlinkLoan(int $movementId, string $ip = ''): bool
+    {
+        if ($movementId < 1) {
+            return false;
+        }
+        $link = $this->db->fetch(
+            'SELECT movement_id, loan_id FROM treasury_loan_links WHERE movement_id = :id',
+            ['id' => $movementId]
+        );
+        if ($link === null) {
+            return false;
+        }
+        $this->db->query('DELETE FROM treasury_loan_links WHERE movement_id = :id', ['id' => $movementId]);
+        $this->loanRegisterCache = null;
+        $this->audit->log('treasury.loan_unlinked', 'treasury', (string) $movementId, null, [
+            'loan_id' => (int) ($link['loan_id'] ?? 0),
+        ], $ip);
+
+        return true;
     }
 
     /**
@@ -3649,6 +3800,59 @@ final class TreasuryService
             $groups[$key] = $group;
         }
 
+        // “Collega a prestito”: a movement linked by hand closes that loan only, even when the loan
+        // belongs to another counterparty. It is moved into the group of the loan, so the matching
+        // there applies it to the chosen loan; the party it came from stays on the row for the label.
+        $links = $this->loanLinks();
+        if ($links !== []) {
+            $rowGroup = [];
+            foreach ($groups as $key => $group) {
+                foreach ($group['rows'] as $row) {
+                    $rowGroup[(int) $row['id']] = $key;
+                }
+            }
+            foreach ($links as $movementId => $loanId) {
+                $fromKey = $rowGroup[$movementId] ?? null;
+                $toKey = $rowGroup[$loanId] ?? null;
+                if ($fromKey === null || $toKey === null) {
+                    continue;
+                }
+                $found = null;
+                foreach ($groups[$fromKey]['rows'] as $index => $candidate) {
+                    if ((int) $candidate['id'] !== $movementId) {
+                        continue;
+                    }
+                    $direction = (string) ($candidate['direction'] ?? '') === 'income' ? 'income' : 'expense';
+                    if (self::memberFinancialRole((string) ($candidate['category'] ?? ''), $direction) !== 'settle') {
+                        break;
+                    }
+                    $found = $index;
+                    break;
+                }
+                if ($found === null) {
+                    continue;
+                }
+                if ($fromKey === $toKey) {
+                    $groups[$fromKey]['rows'][$found]['linked_loan_id'] = $loanId;
+                    continue;
+                }
+                $linkedRow = $groups[$fromKey]['rows'][$found];
+                unset($groups[$fromKey]['rows'][$found]);
+                $linkedRow['linked_loan_id'] = $loanId;
+                $linkedRow['linked_from'] = (string) $groups[$fromKey]['name'];
+                $groups[$toKey]['rows'][] = $linkedRow;
+                $rowGroup[$movementId] = $toKey;
+            }
+            foreach ($groups as $key => $group) {
+                $rows = array_values($group['rows']);
+                usort($rows, static fn (array $a, array $b): int => strcmp(
+                    (string) ($a['movement_date'] ?? ''),
+                    (string) ($b['movement_date'] ?? '')
+                ) ?: ((int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0)));
+                $groups[$key]['rows'] = $rows;
+            }
+        }
+
         $counterparties = [];
         $totals = ['payable' => 0.0, 'receivable' => 0.0];
         foreach ($groups as $group) {
@@ -3662,6 +3866,120 @@ final class TreasuryService
         }
 
         return ['counterparties' => $counterparties, 'totals' => $totals];
+    }
+
+    /**
+     * Manual links of the register (“Collega a prestito”), read once per register computation.
+     *
+     * @return array<int,int> movement id => loan movement id
+     */
+    private function loanLinks(): array
+    {
+        $links = [];
+        foreach ($this->db->fetchAll('SELECT movement_id, loan_id FROM treasury_loan_links') as $row) {
+            $movementId = (int) ($row['movement_id'] ?? 0);
+            $loanId = (int) ($row['loan_id'] ?? 0);
+            if ($movementId > 0 && $loanId > 0) {
+                $links[$movementId] = $loanId;
+            }
+        }
+
+        return $links;
+    }
+
+    /**
+     * One counterparty as seen from one side of the register: only the loans of that side, their
+     * settlements and the sums of the side. null when the counterparty has nothing on that side.
+     *
+     * @param array<string,mixed> $row register row
+     * @return array<string,mixed>|null
+     */
+    private function loanSectionEntry(array $row, string $side): ?array
+    {
+        $direction = $side === 'given' ? 'expense' : 'income';
+        $settleDirection = $side === 'given' ? 'income' : 'expense';
+        $loans = [];
+        $loaned = 0.0;
+        $settled = 0.0;
+        $movements = 0;
+        $dates = [];
+        foreach ((array) ($row['loans'] ?? []) as $loan) {
+            if ((string) ($loan['direction'] ?? '') !== $direction) {
+                continue;
+            }
+            $loans[] = $loan;
+            $movements++;
+            $dates[] = (string) ($loan['date'] ?? '');
+            $loaned = round($loaned + (float) ($loan['amount'] ?? 0) - (float) ($loan['reversed'] ?? 0), 2);
+            foreach ((array) ($loan['repayments'] ?? []) as $repayment) {
+                $movements++;
+                $dates[] = (string) ($repayment['date'] ?? '');
+                $settled = round(
+                    $settled + (float) ($repayment['applied'] ?? 0) - (float) ($repayment['reversed'] ?? 0),
+                    2
+                );
+            }
+            foreach ((array) ($loan['reversals'] ?? []) as $reversal) {
+                $movements++;
+                $dates[] = (string) ($reversal['date'] ?? '');
+            }
+        }
+        if ($loans === []) {
+            return null;
+        }
+        $accessories = [];
+        foreach ((array) ($row['accessories'] ?? []) as $accessory) {
+            if ((string) ($accessory['direction'] ?? '') !== $direction) {
+                continue;
+            }
+            $accessories[] = $accessory;
+            $movements++;
+            $dates[] = (string) ($accessory['date'] ?? '');
+        }
+        $unmatched = [];
+        foreach ((array) ($row['unmatched'] ?? []) as $legacy) {
+            if ((string) ($legacy['direction'] ?? '') !== $settleDirection) {
+                continue;
+            }
+            $unmatched[] = $legacy;
+            $movements++;
+            $dates[] = (string) ($legacy['date'] ?? '');
+        }
+        $lastDate = '';
+        foreach ($dates as $date) {
+            if ($date > $lastDate) {
+                $lastDate = $date;
+            }
+        }
+        $entry = [
+            'name' => (string) ($row['name'] ?? ''),
+            'member_id' => (int) ($row['member_id'] ?? 0),
+            'counterparty_missing' => (bool) ($row['counterparty_missing'] ?? false),
+            'side' => $side,
+            'movements' => $movements,
+            'received' => 0.0,
+            'repaid' => 0.0,
+            'payable' => 0.0,
+            'given' => 0.0,
+            'recovered' => 0.0,
+            'receivable' => 0.0,
+            'last_date' => $lastDate,
+            'last_date_formatted' => $lastDate !== '' ? (string) (format_date($lastDate) ?: $lastDate) : '',
+            'loans' => $loans,
+            'accessories' => $accessories,
+            'unmatched' => $unmatched,
+        ];
+        if ($side === 'given') {
+            $entry['given'] = $loaned;
+            $entry['recovered'] = $settled;
+            $entry['receivable'] = round($loaned - $settled, 2);
+        } else {
+            $entry['received'] = $loaned;
+            $entry['repaid'] = $settled;
+            $entry['payable'] = round($loaned - $settled, 2);
+        }
+
+        return $entry;
     }
 
     /**
@@ -3703,6 +4021,8 @@ final class TreasuryService
                 'category_label' => treasury_category_label($category),
                 'pending' => trim((string) ($row['approved_at'] ?? '')) === ''
                     && self::requiresApproval((string) ($row['account'] ?? '')),
+                'linked' => (int) ($row['linked_loan_id'] ?? 0) > 0,
+                'linked_from' => (string) ($row['linked_from'] ?? ''),
             ];
             if ($role === 'open') {
                 $open[$direction][] = count($loans);
@@ -3737,6 +4057,40 @@ final class TreasuryService
                 $opposite = $direction === 'income' ? 'expense' : 'income';
                 $left = $amount;
                 $applied = 0.0;
+                $linkedLoanId = (int) ($row['linked_loan_id'] ?? 0);
+                if ($linkedLoanId > 0) {
+                    // Linked by hand: it closes that loan only and never spills over to the next one.
+                    foreach ($loans as $loanIndex => $loan) {
+                        if ((int) $loan['id'] !== $linkedLoanId || (string) $loan['direction'] !== $opposite) {
+                            continue;
+                        }
+                        $residual = (float) $loan['outstanding'];
+                        if ($residual <= 0.0) {
+                            continue;
+                        }
+                        $apply = round(min($amount, $residual), 2);
+                        if ($apply <= 0.0) {
+                            continue;
+                        }
+                        $loans[$loanIndex]['repayments'][] = $movement + ['applied' => $apply, 'reversed' => 0.0];
+                        $loans[$loanIndex]['repaid'] = round((float) $loan['repaid'] + $apply, 2);
+                        $loans[$loanIndex]['outstanding'] = round($residual - $apply, 2);
+                        $applied = round($applied + $apply, 2);
+                        $left = round($amount - $apply, 2);
+                        $history[] = [
+                            'type' => 'settle',
+                            'loan' => $loanIndex,
+                            'index' => count($loans[$loanIndex]['repayments']) - 1,
+                            'direction' => $direction,
+                            'remaining' => $apply,
+                        ];
+                        break;
+                    }
+                    if ($applied <= 0.0) {
+                        $unmatched[] = $movement;
+                    }
+                    continue;
+                }
                 foreach ($open[$opposite] as $loanIndex) {
                     if ($left <= 0.0) {
                         break;

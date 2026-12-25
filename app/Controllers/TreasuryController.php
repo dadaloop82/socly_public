@@ -1474,12 +1474,70 @@ final class TreasuryController extends BaseController
             'category' => $isLoan ? TreasuryService::MEMBER_FINANCIAL_FILTER : 'security_deposit',
             'positions' => $overview['rows'],
             'position_totals' => $overview['totals'],
+            // Loans are shown in two sections (received / given), each with its own rows and sums.
+            'loan_sections' => $isLoan ? (array) ($overview['sections'] ?? []) : [],
+            'loan_link_candidates' => $isLoan && can('treasury.manage') ? $this->treasury->loanLinkCandidates() : [],
             'search_query' => $query,
             'sort' => $sort,
             'currency' => $this->currency,
         ]);
     }
 
+    /**
+     * “Collega a prestito”: the chosen settlement closes the picked open loan, even of another
+     * counterparty. The link is stored and the register reads it back on the next render.
+     */
+    public function linkLoan(Request $request): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $ok = $this->treasury->linkLoan(
+            (int) $request->input('movement_id', 0),
+            (int) $request->input('loan_id', 0),
+            $request->ip()
+        );
+        if ($ok) {
+            $this->flash('success', __('treasury.loans_link_done'));
+        } else {
+            $this->flash('errors', ['loan_link' => __('treasury.loans_link_failed')]);
+        }
+        redirect($this->loansReturnPath($request));
+    }
+
+    /** Removes the manual link of a settlement: the register matches it on the counterparty again. */
+    public function unlinkLoan(Request $request): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        if ($this->treasury->unlinkLoan((int) $request->input('movement_id', 0), $request->ip())) {
+            $this->flash('success', __('treasury.loans_unlink_done'));
+        } else {
+            $this->flash('errors', ['loan_link' => __('treasury.loans_unlink_failed')]);
+        }
+        redirect($this->loansReturnPath($request));
+    }
+
+    /**
+     * Back to the loan register with its search and sort. Only that screen (path + query) is
+     * accepted, so the action never turns into an open redirect.
+     */
+    private function loansReturnPath(Request $request): string
+    {
+        $raw = trim((string) $request->input('ret', ''));
+        if ($raw === '' || mb_strlen($raw) > 200) {
+            return '/treasury/loans';
+        }
+
+        return preg_match('#^/treasury/loans(\?[^\s"\'<>]*)?$#', $raw) === 1 ? $raw : '/treasury/loans';
+    }
 
     /**
      * Proposal “also apply to similar movements” calculated server-side for a movement.

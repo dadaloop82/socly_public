@@ -14753,7 +14753,32 @@ a.suppliers-member-badge:focus-visible { text-decoration: underline; }
  * “Gestione prestiti”: one card per counterparty, the loan as the macro-item and the movements that
  * settled it underneath. The summary repeats the flows, so the register reads at a glance.
  */
-.loan-register { display: grid; gap: 0.6rem; padding: 0.75rem; }
+.loan-register { display: grid; gap: 1.1rem; padding: 0.75rem; }
+/* Two sections — loans received and loans given: the register is read one side at a time, each
+   with its own header, sums, actions and empty state. */
+.loan-section { display: grid; gap: 0.6rem; }
+.loan-section-head {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.1rem 0.15rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+}
+.loan-section-heading { display: grid; gap: 0.1rem; }
+.loan-section-title { margin: 0; font-size: 1.05rem; color: var(--brand-primary-deep); }
+.loan-section-heading .muted { margin: 0; font-size: 0.85rem; }
+.loan-section-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.85rem;
+}
+.loan-section-flows { margin-left: 0; }
+.loan-section-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
+.loan-section-empty { margin: 0.3rem 0.15rem 0; font-size: 0.9rem; }
+/* “Collega a prestito”: the tag on the row becomes a button that opens the picker. */
+.loan-link-open { margin-left: 0.4rem; }
+.loan-link-dialog .member-leave-shell { display: grid; gap: 0.4rem; }
+.loan-link-dialog form { display: grid; gap: 0.75rem; margin-top: 0.35rem; }
 .loan-card {
   border: 1px solid var(--line);
   border-radius: 14px;

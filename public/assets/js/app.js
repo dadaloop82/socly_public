@@ -209,6 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTreasuryStatementCropZoom();
   initTreasuryRuntsWizard();
   initTreasuryAdvancedFilters();
+  initTreasuryLoanLinks();
   initBudgetSectionSort();
   initBudgetCategoryRename();
   restoreFilterFocus();
@@ -21936,5 +21937,52 @@ function initMinutesWizard(root = document) {
     }
 
     showStep(serverErrorStep > 0 ? serverErrorStep : 1);
+  });
+}
+
+/**
+ * “Gestione prestiti” — “Collega a prestito”: every loan section carries its own dialog with the
+ * open loans of that side, so the picker is already filtered when it opens. The click only stores
+ * the movement that is being linked (id for the hidden field, sentence for the dialog header).
+ */
+function initTreasuryLoanLinks() {
+  document.querySelectorAll('[data-loan-section]').forEach((section) => {
+    if (!(section instanceof HTMLElement)) return;
+    const dialog = section.querySelector('[data-loan-link-dialog]');
+    if (!(dialog instanceof HTMLDialogElement)) return;
+    const form = dialog.querySelector('[data-loan-link-form]');
+    const movementInput = dialog.querySelector('[data-loan-link-movement]');
+    const context = dialog.querySelector('[data-loan-link-context]');
+    const select = dialog.querySelector('select[name="loan_id"]');
+    const closeDialog = () => {
+      if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
+    };
+    dialog.querySelectorAll('[data-loan-link-close]').forEach((btn) => {
+      btn.addEventListener('click', closeDialog);
+    });
+    dialog.addEventListener('click', (event) => {
+      // Clicks on the backdrop target the dialog element itself.
+      if (event.target === dialog) closeDialog();
+    });
+    section.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const trigger = target.closest('[data-loan-link-open]');
+      if (!(trigger instanceof HTMLElement)) return;
+      if (form instanceof HTMLFormElement) form.reset();
+      if (movementInput instanceof HTMLInputElement) movementInput.value = trigger.dataset.movementId || '';
+      if (context instanceof HTMLElement) context.textContent = trigger.dataset.movementContext || '';
+      if (select instanceof HTMLSelectElement) select.value = '';
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', 'open');
+      }
+      if (select instanceof HTMLSelectElement) select.focus();
+    });
   });
 }

@@ -73,6 +73,22 @@ $canManage = can('treasury.manage');
 $moveUrl = static function (int $id): string {
     return url('/treasury/' . $id . '/edit');
 };
+// “Gestione prestiti” is read in two sections — money received and money given: same register,
+// split by the direction of the loan, each side with its own rows, sums and actions.
+$loanSections = is_array($loan_sections ?? null) ? $loan_sections : [];
+$loanSectionsOrder = ['received', 'given'];
+$linkCandidates = is_array($loan_link_candidates ?? null) ? $loan_link_candidates : [];
+$sectionCandidates = [];
+foreach ($loanSectionsOrder as $side) {
+    $sideDirection = $side === 'given' ? 'expense' : 'income';
+    $sectionCandidates[$side] = array_values(array_filter(
+        $linkCandidates,
+        static fn (array $candidate): bool => (string) ($candidate['direction'] ?? '') === $sideDirection
+    ));
+}
+// Where “Collega a prestito” / “Scollega” come back to: the register as the operator is reading it.
+$returnParams = array_filter(['q' => $query, 'sort' => $sortKey === 'volume' ? '' : $sortKey]);
+$returnPath = $listPath . ($returnParams === [] ? '' : '?' . http_build_query($returnParams));
 ?>
 <div class="page-header">
     <div class="titles">
@@ -81,12 +97,7 @@ $moveUrl = static function (int $id): string {
     </div>
     <div class="actions">
         <a class="btn btn-ghost" href="<?= e(url('/treasury')) ?>"><?= e(__('treasury.suppliers_back')) ?></a>
-        <?php if ($canManage && $isLoan): ?>
-            <a class="btn" href="<?= e($createUrl('member_financing_received', 'income')) ?>"><?= e(__('treasury.loans_new_received')) ?></a>
-            <a class="btn btn-ghost" href="<?= e($createUrl('member_loan_granted', 'expense')) ?>"><?= e(__('treasury.loans_new_given')) ?></a>
-            <a class="btn btn-ghost" href="<?= e($createUrl('member_financing_refund', 'expense')) ?>"><?= e(__('treasury.loans_repay')) ?></a>
-            <a class="btn btn-ghost" href="<?= e($createUrl('member_loan_repayment', 'income')) ?>"><?= e(__('treasury.loans_collect')) ?></a>
-        <?php elseif ($canManage): ?>
+        <?php if ($canManage && !$isLoan): ?>
             <a class="btn" href="<?= e($createUrl('security_deposit', 'expense')) ?>">
                 <?= e(__('treasury.' . $key . '_new')) ?>
             </a>
@@ -171,7 +182,61 @@ $moveUrl = static function (int $id): string {
         </div>
     <?php elseif ($isLoan): ?>
         <div class="loan-register">
-            <?php foreach ($positions as $row): ?>
+            <?php foreach ($loanSectionsOrder as $side): ?>
+                <?php
+                $section = is_array($loanSections[$side] ?? null) ? $loanSections[$side] : [];
+                $sectionRows = is_array($section['rows'] ?? null) ? $section['rows'] : [];
+                $sectionTotals = is_array($section['totals'] ?? null) ? $section['totals'] : [];
+                // Open loans of this side: the settlement of an unmatched movement can point at them.
+                $candidates = $sectionCandidates[$side] ?? [];
+                $linkOptions = [];
+                foreach ($candidates as $candidate) {
+                    $linkOptions[] = [
+                        'value' => (string) (int) ($candidate['id'] ?? 0),
+                        'label' => (string) __('treasury.loans_link_option', [
+                            'party' => (string) ($candidate['party'] ?? ''),
+                            'date' => (string) ($candidate['date_formatted'] ?? ''),
+                            'amount' => $currency->format((float) ($candidate['amount'] ?? 0)),
+                            'outstanding' => $currency->format((float) ($candidate['outstanding'] ?? 0)),
+                        ]),
+                    ];
+                }
+                ?>
+                <section class="loan-section" data-loan-section="<?= e($side) ?>">
+                    <header class="loan-section-head">
+                        <div class="loan-section-heading">
+                            <h2 class="loan-section-title"><?= e(__('treasury.loans_section_' . $side)) ?></h2>
+                            <p class="muted"><?= e(__('treasury.loans_section_' . $side . '_lede')) ?></p>
+                        </div>
+                        <div class="loan-section-bar">
+                            <div class="loan-card-flows loan-section-flows">
+                                <?php if ($side === 'received'): ?>
+                                    <span class="is-income"><?= e(__('treasury.loans_received')) ?> <?= e($currency->format((float) ($sectionTotals['received'] ?? 0))) ?></span>
+                                    <span class="is-expense"><?= e(__('treasury.loans_repaid')) ?> <?= e($currency->format((float) ($sectionTotals['repaid'] ?? 0))) ?></span>
+                                    <span class="loan-card-open"><?= e(__('treasury.loans_outstanding')) ?> <?= e($currency->format((float) ($sectionTotals['payable'] ?? 0))) ?></span>
+                                <?php else: ?>
+                                    <span class="is-expense"><?= e(__('treasury.loans_given')) ?> <?= e($currency->format((float) ($sectionTotals['given'] ?? 0))) ?></span>
+                                    <span class="is-income"><?= e(__('treasury.loans_recovered')) ?> <?= e($currency->format((float) ($sectionTotals['recovered'] ?? 0))) ?></span>
+                                    <span class="loan-card-open"><?= e(__('treasury.loans_receivable')) ?> <?= e($currency->format((float) ($sectionTotals['receivable'] ?? 0))) ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($canManage && $side === 'received'): ?>
+                                <div class="loan-section-actions">
+                                    <a class="btn btn-sm" href="<?= e($createUrl('member_financing_received', 'income')) ?>"><?= e(__('treasury.loans_new_received')) ?></a>
+                                    <a class="btn btn-ghost btn-sm" href="<?= e($createUrl('member_financing_refund', 'expense')) ?>"><?= e(__('treasury.loans_repay')) ?></a>
+                                </div>
+                            <?php elseif ($canManage): ?>
+                                <div class="loan-section-actions">
+                                    <a class="btn btn-sm" href="<?= e($createUrl('member_loan_granted', 'expense')) ?>"><?= e(__('treasury.loans_new_given')) ?></a>
+                                    <a class="btn btn-ghost btn-sm" href="<?= e($createUrl('member_loan_repayment', 'income')) ?>"><?= e(__('treasury.loans_collect')) ?></a>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </header>
+                    <?php if ($sectionRows === []): ?>
+                        <p class="muted loan-section-empty"><?= e(__('treasury.loans_section_empty')) ?></p>
+                    <?php endif; ?>
+            <?php foreach ($sectionRows as $row): ?>
                 <?php
                 $received = (float) ($row['received'] ?? 0);
                 $repaid = (float) ($row['repaid'] ?? 0);
@@ -265,6 +330,21 @@ $moveUrl = static function (int $id): string {
                                             <?php if ((float) ($repayment['amount'] ?? 0) > (float) ($repayment['applied'] ?? 0)): ?>
                                                 <span class="muted">/ <?= e($currency->format((float) ($repayment['amount'] ?? 0))) ?></span>
                                             <?php endif; ?>
+                                            <?php if (!empty($repayment['linked'])): ?>
+                                                <span class="loan-tag"><?= e(__('treasury.loans_linked_manual')) ?></span>
+                                                <?php if ((string) ($repayment['linked_from'] ?? '') !== ''): ?>
+                                                    <span class="muted"><?= e(__('treasury.loans_linked_from', ['party' => (string) $repayment['linked_from']])) ?></span>
+                                                <?php endif; ?>
+                                                <?php if ($canManage && $repaymentId > 0): ?>
+                                                    <form class="inline-form" method="post" action="<?= e(url('/treasury/loans/unlink')) ?>"
+                                                          data-confirm="<?= e(__('treasury.loans_unlink_confirm')) ?>">
+                                                        <?= csrf_field() ?>
+                                                        <?= field('hidden', ['name' => 'movement_id', 'value' => (string) $repaymentId]) ?>
+                                                        <?= field('hidden', ['name' => 'ret', 'value' => $returnPath]) ?>
+                                                        <button type="submit" class="btn btn-ghost btn-sm"><?= e(__('treasury.loans_unlink_action')) ?></button>
+                                                    </form>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
                                         </td>
                                         <td class="is-num"><?= e($currency->format($repaymentApplied)) ?></td>
                                         <td></td>
@@ -330,7 +410,34 @@ $moveUrl = static function (int $id): string {
                                 ?>
                                 <tr class="is-legacy<?= $canManage && $legacyId > 0 ? ' doc-row-editable' : '' ?>"<?php foreach ($legacyLink as $attr => $value): ?> <?= $attr ?>="<?= e($value) ?>"<?php endforeach; ?>>
                                     <td><?= e((string) ($legacy['date_formatted'] ?? '')) ?></td>
-                                    <td><span aria-hidden="true">↳</span> <?= e($legacyText) ?> <span class="loan-tag"><?= e(__('treasury.loans_unmatched')) ?></span></td>
+                                    <td>
+                                        <span aria-hidden="true">↳</span> <?= e($legacyText) ?>
+                                        <?php if (!empty($legacy['linked_from'])): ?>
+                                            <span class="muted"><?= e(__('treasury.loans_linked_from', ['party' => (string) $legacy['linked_from']])) ?></span>
+                                        <?php endif; ?>
+                                        <?php if ($canManage && $legacyId > 0 && !empty($legacy['linked'])): ?>
+                                            <form class="inline-form" method="post" action="<?= e(url('/treasury/loans/unlink')) ?>"
+                                                  data-confirm="<?= e(__('treasury.loans_unlink_confirm')) ?>">
+                                                <?= csrf_field() ?>
+                                                <?= field('hidden', ['name' => 'movement_id', 'value' => (string) $legacyId]) ?>
+                                                <?= field('hidden', ['name' => 'ret', 'value' => $returnPath]) ?>
+                                                <button type="submit" class="btn btn-ghost btn-sm"><?= e(__('treasury.loans_unlink_action')) ?></button>
+                                            </form>
+                                        <?php elseif ($canManage && $legacyId > 0 && $linkOptions !== []): ?>
+                                            <button type="button" class="btn btn-ghost btn-sm loan-link-open"
+                                                    data-loan-link-open
+                                                    data-movement-id="<?= e((string) $legacyId) ?>"
+                                                    data-movement-context="<?= e((string) __('treasury.loans_link_context', [
+                                                        'date' => (string) ($legacy['date_formatted'] ?? ''),
+                                                        'amount' => $currency->format((float) ($legacy['amount'] ?? 0)),
+                                                        'movement' => $legacyText,
+                                                    ])) ?>">
+                                                <?= e(__('treasury.loans_link_action')) ?>
+                                            </button>
+                                        <?php else: ?>
+                                            <span class="loan-tag"><?= e(__('treasury.loans_unmatched')) ?></span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="is-num"><?= e($currency->format((float) ($legacy['amount'] ?? 0))) ?></td>
                                     <td></td>
                                 </tr>
@@ -342,6 +449,38 @@ $moveUrl = static function (int $id): string {
                         </p>
                     </div>
                 </details>
+            <?php endforeach; ?>
+                    <?php if ($canManage && $linkOptions !== []): ?>
+                        <?php // One dialog per section: it only lists the open loans of that side, so the
+                        // picked settlement already has the right direction (a repayment closes a loan
+                        // received, a collection closes a loan given). ?>
+                        <dialog class="member-collect-dialog loan-link-dialog" data-loan-link-dialog>
+                            <div class="member-leave-shell">
+                                <h3 class="section-title"><?= e(__('treasury.loans_link_title')) ?></h3>
+                                <p class="muted" data-loan-link-context><?= e(__('treasury.loans_link_lede')) ?></p>
+                                <form method="post" action="<?= e(url('/treasury/loans/link')) ?>" data-loan-link-form>
+                                    <?= csrf_field() ?>
+                                    <?= field('hidden', ['name' => 'movement_id', 'id' => 'loan-link-movement-' . $side, 'value' => '', 'attrs' => ['data-loan-link-movement' => true]]) ?>
+                                    <?= field('hidden', ['name' => 'ret', 'id' => 'loan-link-ret-' . $side, 'value' => $returnPath]) ?>
+                                    <?= field('select', [
+                                        'name' => 'loan_id',
+                                        'id' => 'loan-link-target-' . $side,
+                                        'label' => (string) __('treasury.loans_link_target'),
+                                        'context' => 'member',
+                                        'required' => true,
+                                        'include_empty' => true,
+                                        'empty_label' => (string) __('treasury.loans_link_placeholder'),
+                                        'options' => $linkOptions,
+                                    ]) ?>
+                                    <div class="member-leave-actions">
+                                        <button type="button" class="btn btn-ghost" data-loan-link-close><?= e(__('common.cancel')) ?></button>
+                                        <button type="submit" class="btn"><?= e(__('treasury.loans_link_submit')) ?></button>
+                                    </div>
+                                </form>
+                            </div>
+                        </dialog>
+                    <?php endif; ?>
+                </section>
             <?php endforeach; ?>
         </div>
     <?php else: ?>

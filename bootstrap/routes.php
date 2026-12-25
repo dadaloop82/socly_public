@@ -206,6 +206,10 @@ $router->post('/treasury/suppliers/link-members', [TreasuryController::class, 'l
 $router->get('/treasury/supplier-movements', [TreasuryController::class, 'supplierMovements'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/loans', [TreasuryController::class, 'loans'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/deposits', [TreasuryController::class, 'deposits'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
+// “Collega a prestito”: a settlement closes the chosen open loan (static paths, so they are not
+// captured by POST /treasury/{id}).
+$router->post('/treasury/loans/link', [TreasuryController::class, 'linkLoan'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/treasury/loans/unlink', [TreasuryController::class, 'unlinkLoan'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->get('/treasury/accounts/balances', [TreasuryController::class, 'accountBalances'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/budget-items', [TreasuryController::class, 'budgetItemsForDate'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 // Bank-statement excerpts linked to a movement: readable with treasury.view, whatever the role's
