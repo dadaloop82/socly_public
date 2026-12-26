@@ -1526,6 +1526,53 @@ final class TreasuryController extends BaseController
     }
 
     /**
+     * “Registra restituzione / rimborso”: settlements already in the cash book that can close an open
+     * loan of that side (JSON for the search of the dialog). The query follows the ledger search and
+     * also matches amount and date, so the operator finds the movement that already exists instead of
+     * recording a duplicate. Linking itself goes through POST /treasury/loans/link.
+     */
+    public function loanSettlements(Request $request): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $side = (string) $request->input('side', 'received') === 'given' ? 'given' : 'received';
+        $query = trim((string) $request->input('q', ''));
+        $movements = [];
+        foreach ($this->treasury->loanSettlementSearch($side, $query, 20) as $row) {
+            $amount = (float) ($row['amount'] ?? 0);
+            $amountFormatted = $this->currency->format($amount);
+            $dateFormatted = (string) ($row['date_formatted'] ?? '');
+            $label = (string) ($row['description'] ?? '');
+            $movements[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'date' => (string) ($row['date'] ?? ''),
+                'date_formatted' => $dateFormatted,
+                'amount' => $amount,
+                'amount_formatted' => $amountFormatted,
+                'party' => (string) ($row['party'] ?? ''),
+                'label' => $label,
+                'category_label' => (string) ($row['category_label'] ?? ''),
+                'linked' => !empty($row['linked']),
+                'context' => (string) __('treasury.loans_link_context', [
+                    'date' => $dateFormatted,
+                    'amount' => $amountFormatted,
+                    'movement' => $label,
+                ]),
+            ];
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok' => true,
+            'side' => $side,
+            'movements' => $movements,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
      * Back to the loan register with its search and sort. Only that screen (path + query) is
      * accepted, so the action never turns into an open redirect.
      */

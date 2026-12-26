@@ -461,6 +461,44 @@ model is a new JSON file in `templates/`; it never changes the PHP code. Source:
 php tools/addons/addon-tool.php build addons-src/bank_statement_import dist/bank_statement_import-1.4.80.soclyaddon --incoming
 ```
 
+## Amazon orders reconciliation (`amazon_orders_reconciliation`)
+
+Imports the **Amazon Business “Items” CSV report** and reconciles it against the charges Amazon
+already booked in the first cash book. The wizard has four steps: guide + export + upload, import
+report, matching, invoice check.
+
+The parser recognises the columns by header name (Italian, German, English; `order_id` and
+`item_total` are mandatory), detects the delimiter (comma or semicolon), the date format (ISO, EU,
+US) and the amount format (`1.234,56` / `1,234.56`, with or without currency symbol), converts
+Windows-1252 files to UTF-8 and folds the per-item rows into one order per order number. It never
+guesses: rows without an order number, total rows, zero/unreadable amounts and undated rows are
+listed as skipped with their reason. A negative amount is a **refund** and is matched only against
+incoming movements. Re-uploading the same file updates orders instead of duplicating them.
+
+Matching looks only at cash-book movements whose counterparty, description or invoice title
+contains *amazon*/*amzn* as a whole word: first an order with the same amount (1 cent tolerance)
+within 5 days of shipment (`exact`), then the sum of two or three orders of the same week
+(`group_sum`, 7-day window, 3 orders at most) when the single order does not exist; the operator can
+also pick any order manually. An order already used by another charge cannot be claimed twice.
+Confirming writes the reference note into the movement through `TreasuryService`: the block (order
+number, amount, item count, first three items, delivery date, sellers) is **appended** to the
+existing notes — never overwriting them, a repeated block is a no-op and nothing is written when
+there is no room. Movements can be marked “not to reconcile” or restored to the automatic proposal.
+
+The last step checks the invoice of every matched order (`core` when the movement already carries a
+number and a date, `linked` when the add-on applied one, `missing` otherwise) and proposes a
+purchase invoice from the **Revenue Agency invoices** add-on when present: first by invoice number
+containing the order number, then by amount inside the order/charge date window; an invoice already
+used by another order is never proposed. Every decision is audited (`treasury.amazon_match_*`,
+`treasury.amazon_invoice_*`, `treasury.amazon_orders_reset`) and the add-on tables
+(`addon_amazon_runs|orders|items|matches|match_orders|invoices`) survive uninstall, so an update
+never loses imported orders; “Azzera dati add-on” empties them on demand. Source:
+`addons-src/amazon_orders_reconciliation/`.
+
+```bash
+php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.0.0.soclyaddon --incoming
+```
+
 ## Revenue Agency invoices (`agenzia_entrate_invoices`)
 
 v2.0.0 replaced the server-side Chromium (CDP) harvester with a **Chrome extension** that runs in the

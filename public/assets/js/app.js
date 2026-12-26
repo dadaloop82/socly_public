@@ -210,6 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTreasuryRuntsWizard();
   initTreasuryAdvancedFilters();
   initTreasuryLoanLinks();
+  initTreasuryLoanSettle();
   initBudgetSectionSort();
   initBudgetCategoryRename();
   restoreFilterFocus();
@@ -21983,6 +21984,200 @@ function initTreasuryLoanLinks() {
         dialog.setAttribute('open', 'open');
       }
       if (select instanceof HTMLSelectElement) select.focus();
+    });
+  });
+}
+
+/**
+ * “Gestione prestiti” — “Registra restituzione / rimborso”: the settlement may already sit in the
+ * cash book, so the button asks first — associate an existing movement (searched live among the
+ * settlements of that side, `GET /treasury/loans/settlements`) or record a new one (the plain link
+ * on the movement form, which stays the no-JS fallback). Picking a row fills the movement of the
+ * form that links it to the chosen open loan, and preselects the loan of the same counterparty.
+ */
+function initTreasuryLoanSettle() {
+  document.querySelectorAll('[data-loan-section]').forEach((section) => {
+    if (!(section instanceof HTMLElement)) return;
+    const dialog = section.querySelector('[data-loan-settle-dialog]');
+    if (!(dialog instanceof HTMLElement)) return;
+    const trigger = section.querySelector('[data-loan-settle-open]');
+    if (!(trigger instanceof HTMLElement)) return;
+    const side = dialog.getAttribute('data-side') || 'received';
+    const endpoint = dialog.getAttribute('data-search-url') || '';
+    const emptyText = dialog.getAttribute('data-empty-text') || '';
+    const errorText = dialog.getAttribute('data-error-text') || '';
+    const linkedText = dialog.getAttribute('data-linked-text') || '';
+    const choice = dialog.querySelector('[data-loan-settle-choice]');
+    const existingButton = dialog.querySelector('[data-loan-settle-existing]');
+    const form = dialog.querySelector('[data-loan-settle-form]');
+    const queryInput = dialog.querySelector('[data-loan-settle-query]');
+    const results = dialog.querySelector('[data-loan-settle-results]');
+    const status = dialog.querySelector('[data-loan-settle-status]');
+    const picked = dialog.querySelector('[data-loan-settle-context]');
+    const movementInput = dialog.querySelector('[data-loan-settle-movement]');
+    const select = dialog.querySelector('select[name="loan_id"]');
+    const submit = dialog.querySelector('[data-loan-settle-submit]');
+    let timer = null;
+    let request = 0;
+
+    const normalize = (value) => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+    const closeDialog = () => {
+      if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
+    };
+
+    const clearPick = () => {
+      if (movementInput instanceof HTMLInputElement) movementInput.value = '';
+      if (picked instanceof HTMLElement) {
+        picked.textContent = '';
+        picked.hidden = true;
+      }
+      if (submit instanceof HTMLButtonElement) submit.disabled = true;
+      if (select instanceof HTMLSelectElement) select.value = '';
+    };
+    const pick = (row) => {
+      if (results instanceof HTMLElement) {
+        results.querySelectorAll('[data-loan-settle-pick]').forEach((item) => {
+          if (item instanceof HTMLElement) item.setAttribute('aria-pressed', item === row ? 'true' : 'false');
+        });
+      }
+      if (movementInput instanceof HTMLInputElement) movementInput.value = row.dataset.id || '';
+      if (picked instanceof HTMLElement) {
+        picked.textContent = row.dataset.context || '';
+        picked.hidden = (row.dataset.context || '') === '';
+      }
+      // The loan of the same counterparty is the likely target: preselect it when the option
+      // carries that name, otherwise the operator picks the loan by hand.
+      if (select instanceof HTMLSelectElement) {
+        const party = normalize(row.dataset.party || '');
+        let match = '';
+        if (party !== '') {
+          Array.from(select.options).forEach((option) => {
+            if (match !== '' || option.value === '') return;
+            if (normalize(option.textContent).includes(party)) match = option.value;
+          });
+        }
+        select.value = match;
+      }
+      if (submit instanceof HTMLButtonElement) submit.disabled = false;
+    };
+
+    const render = (movements) => {
+      if (!(results instanceof HTMLElement)) return;
+      results.textContent = '';
+      if (movements.length === 0) {
+        if (status instanceof HTMLElement) status.textContent = emptyText;
+        return;
+      }
+      if (status instanceof HTMLElement) status.textContent = '';
+      movements.forEach((movement) => {
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'loan-settle-result';
+        button.setAttribute('data-loan-settle-pick', '');
+        button.setAttribute('aria-pressed', 'false');
+        button.dataset.id = String(movement.id || '');
+        button.dataset.party = String(movement.party || '');
+        button.dataset.context = String(movement.context || '');
+        const date = document.createElement('span');
+        date.className = 'loan-settle-result-date';
+        date.textContent = String(movement.date_formatted || '');
+        const label = document.createElement('span');
+        label.className = 'loan-settle-result-label';
+        const text = String(movement.label || '');
+        const party = String(movement.party || '');
+        label.textContent = party !== '' && normalize(party) !== normalize(text) ? text + ' · ' + party : text;
+        const category = document.createElement('span');
+        category.className = 'loan-settle-result-category';
+        category.textContent = String(movement.category_label || '');
+        const amount = document.createElement('span');
+        amount.className = 'loan-settle-result-amount';
+        amount.textContent = String(movement.amount_formatted || '');
+        button.append(date, label, category, amount);
+        if (movement.linked && linkedText !== '') {
+          const tag = document.createElement('span');
+          tag.className = 'loan-tag';
+          tag.textContent = linkedText;
+          button.append(tag);
+        }
+        button.addEventListener('click', () => pick(button));
+        item.append(button);
+        results.append(item);
+      });
+    };
+    const search = () => {
+      if (endpoint === '') return;
+      const query = queryInput instanceof HTMLInputElement ? queryInput.value.trim() : '';
+      const current = ++request;
+      clearPick();
+      if (status instanceof HTMLElement) status.textContent = '';
+      fetch(endpoint + '?side=' + encodeURIComponent(side) + '&q=' + encodeURIComponent(query), {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+      })
+        .then((response) => (response.ok ? response.json() : Promise.reject(new Error('http'))))
+        .then((payload) => {
+          if (current !== request) return;
+          render(Array.isArray(payload && payload.movements) ? payload.movements : []);
+        })
+        .catch(() => {
+          if (current !== request) return;
+          if (status instanceof HTMLElement) status.textContent = errorText;
+        });
+    };
+
+    const openDialog = () => {
+      if (form instanceof HTMLFormElement) form.reset();
+      if (choice instanceof HTMLElement) choice.hidden = false;
+      if (form instanceof HTMLElement) form.hidden = true;
+      if (status instanceof HTMLElement) status.textContent = '';
+      if (results instanceof HTMLElement) results.textContent = '';
+      clearPick();
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', 'open');
+      }
+      if (existingButton instanceof HTMLElement) existingButton.focus();
+    };
+
+    trigger.addEventListener('click', (event) => {
+      event.preventDefault();
+      openDialog();
+    });
+
+    if (existingButton instanceof HTMLElement) {
+      existingButton.addEventListener('click', () => {
+        if (choice instanceof HTMLElement) choice.hidden = true;
+        if (form instanceof HTMLElement) form.hidden = false;
+        if (queryInput instanceof HTMLInputElement) queryInput.focus();
+        search();
+      });
+    }
+
+    if (queryInput instanceof HTMLInputElement) {
+      queryInput.addEventListener('input', () => {
+        if (timer !== null) window.clearTimeout(timer);
+        timer = window.setTimeout(search, 250);
+      });
+      // Enter inside the search must search again, not send the form with no movement picked.
+      queryInput.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        search();
+      });
+    }
+
+    dialog.querySelectorAll('[data-loan-settle-close]').forEach((button) => {
+      button.addEventListener('click', closeDialog);
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closeDialog();
     });
   });
 }

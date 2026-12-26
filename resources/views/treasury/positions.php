@@ -223,12 +223,17 @@ $returnPath = $listPath . ($returnParams === [] ? '' : '?' . http_build_query($r
                             <?php if ($canManage && $side === 'received'): ?>
                                 <div class="loan-section-actions">
                                     <a class="btn btn-sm" href="<?= e($createUrl('member_financing_received', 'income')) ?>"><?= e(__('treasury.loans_new_received')) ?></a>
-                                    <a class="btn btn-ghost btn-sm" href="<?= e($createUrl('member_financing_refund', 'expense')) ?>"><?= e(__('treasury.loans_repay')) ?></a>
+                                    <?php // The settlement may already be in the cash book: the dialog asks whether to
+                                    // associate an existing movement or to record a new one. Without JS the link
+                                    // goes straight to the form with the category of the settlement. ?>
+                                    <a class="btn btn-ghost btn-sm" href="<?= e($createUrl('member_financing_refund', 'expense')) ?>"
+                                       data-loan-settle-open><?= e(__('treasury.loans_repay')) ?></a>
                                 </div>
                             <?php elseif ($canManage): ?>
                                 <div class="loan-section-actions">
                                     <a class="btn btn-sm" href="<?= e($createUrl('member_loan_granted', 'expense')) ?>"><?= e(__('treasury.loans_new_given')) ?></a>
-                                    <a class="btn btn-ghost btn-sm" href="<?= e($createUrl('member_loan_repayment', 'income')) ?>"><?= e(__('treasury.loans_collect')) ?></a>
+                                    <a class="btn btn-ghost btn-sm" href="<?= e($createUrl('member_loan_repayment', 'income')) ?>"
+                                       data-loan-settle-open><?= e(__('treasury.loans_collect')) ?></a>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -451,6 +456,63 @@ $returnPath = $listPath . ($returnParams === [] ? '' : '?' . http_build_query($r
                 </details>
             <?php endforeach; ?>
                     <?php if ($canManage && $linkOptions !== []): ?>
+                        <?php
+                        // “Registra restituzione / rimborso”: first ask whether the settlement is
+                        // already in the cash book. “Associa un movimento esistente” searches the
+                        // settlements of this side (`GET /treasury/loans/settlements`) and links the
+                        // picked one to an open loan; “Registra un nuovo movimento” opens the movement
+                        // form on the category of the settlement, as the button did before.
+                        $settleCategory = $side === 'given' ? 'member_loan_repayment' : 'member_financing_refund';
+                        $settleDirection = $side === 'given' ? 'income' : 'expense';
+                        $settleTitle = $side === 'given' ? __('treasury.loans_collect') : __('treasury.loans_repay');
+                        ?>
+                        <dialog class="member-collect-dialog loan-link-dialog loan-settle-dialog"
+                                data-loan-settle-dialog
+                                data-side="<?= e($side) ?>"
+                                data-search-url="<?= e(url('/treasury/loans/settlements')) ?>"
+                                data-empty-text="<?= e(__('treasury.loans_settle_search_empty')) ?>"
+                                data-error-text="<?= e(__('treasury.loans_settle_search_error')) ?>"
+                                data-linked-text="<?= e(__('treasury.loans_settle_linked')) ?>">
+                            <div class="member-leave-shell">
+                                <h3 class="section-title"><?= e($settleTitle) ?></h3>
+                                <p class="muted"><?= e(__('treasury.loans_settle_lede')) ?></p>
+                                <div class="loan-settle-choice" data-loan-settle-choice>
+                                    <button type="button" class="btn" data-loan-settle-existing><?= e(__('treasury.loans_settle_existing')) ?></button>
+                                    <a class="btn btn-ghost" href="<?= e($createUrl($settleCategory, $settleDirection)) ?>"><?= e(__('treasury.loans_settle_new')) ?></a>
+                                </div>
+                                <form method="post" action="<?= e(url('/treasury/loans/link')) ?>" data-loan-settle-form hidden>
+                                    <?= csrf_field() ?>
+                                    <?= field('hidden', ['name' => 'movement_id', 'id' => 'loan-settle-movement-' . $side, 'value' => '', 'attrs' => ['data-loan-settle-movement' => true]]) ?>
+                                    <?= field('hidden', ['name' => 'ret', 'id' => 'loan-settle-ret-' . $side, 'value' => $returnPath]) ?>
+                                    <?php // No name: the search text stays out of the POST, the dialog searches live. ?>
+                                    <?= field('search', [
+                                        'name' => '',
+                                        'id' => 'loan-settle-query-' . $side,
+                                        'label' => (string) __('treasury.loans_settle_search_label'),
+                                        'placeholder' => (string) __('treasury.loans_settle_search_placeholder'),
+                                        'maxlength' => 120,
+                                        'attrs' => ['data-loan-settle-query' => true, 'enterkeyhint' => 'search'],
+                                    ]) ?>
+                                    <ul class="loan-settle-results" data-loan-settle-results></ul>
+                                    <p class="muted loan-settle-status" data-loan-settle-status></p>
+                                    <p class="loan-settle-picked" data-loan-settle-context hidden></p>
+                                    <?= field('select', [
+                                        'name' => 'loan_id',
+                                        'id' => 'loan-settle-target-' . $side,
+                                        'label' => (string) __('treasury.loans_link_target'),
+                                        'context' => 'member',
+                                        'required' => true,
+                                        'include_empty' => true,
+                                        'empty_label' => (string) __('treasury.loans_link_placeholder'),
+                                        'options' => $linkOptions,
+                                    ]) ?>
+                                    <div class="member-leave-actions">
+                                        <button type="button" class="btn btn-ghost" data-loan-settle-close><?= e(__('common.cancel')) ?></button>
+                                        <button type="submit" class="btn" data-loan-settle-submit disabled><?= e(__('treasury.loans_link_submit')) ?></button>
+                                    </div>
+                                </form>
+                            </div>
+                        </dialog>
                         <?php // One dialog per section: it only lists the open loans of that side, so the
                         // picked settlement already has the right direction (a repayment closes a loan
                         // received, a collection closes a loan given). ?>

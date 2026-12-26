@@ -206,6 +206,9 @@ $router->post('/treasury/suppliers/link-members', [TreasuryController::class, 'l
 $router->get('/treasury/supplier-movements', [TreasuryController::class, 'supplierMovements'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/loans', [TreasuryController::class, 'loans'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/deposits', [TreasuryController::class, 'deposits'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
+// “Registra restituzione / rimborso”: search among the settlements already in the cash book, to
+// associate an existing movement to an open loan instead of recording a second one (JSON).
+$router->get('/treasury/loans/settlements', [TreasuryController::class, 'loanSettlements'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth']);
 // “Collega a prestito”: a settlement closes the chosen open loan (static paths, so they are not
 // captured by POST /treasury/{id}).
 $router->post('/treasury/loans/link', [TreasuryController::class, 'linkLoan'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);

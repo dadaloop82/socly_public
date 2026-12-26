@@ -3636,6 +3636,107 @@ final class TreasuryService
     }
 
     /**
+     * Settlements already in the cash book, searched by “Registra restituzione / rimborso” when the
+     * operator answers that the movement exists already: the list holds exactly what `linkLoan()`
+     * accepts — counted movements (approved, or cash account) of the settlement categories allowed
+     * in that direction — so whatever is picked can be linked without a second check. The search
+     * covers the ledger text (description, counterparty, member, category, method, wallet) plus
+     * the amount and the date, in the same query format the ledger uses.
+     *
+     * @param string $side 'received' (money to give back, settlement is an expense) | 'given'
+     * @param string $query Free text: ledger search fields plus amount and date
+     * @param int $limit Maximum rows returned (1–50)
+     * @return list<array{id:int,date:string,date_formatted:string,amount:float,party:string,description:string,category:string,category_label:string,linked:bool}>
+     */
+    public function loanSettlementSearch(string $side, string $query = '', int $limit = 20): array
+    {
+        $direction = $side === 'given' ? 'income' : 'expense';
+        $params = ['settle_direction' => $direction];
+        $placeholders = [];
+        foreach (self::MEMBER_FINANCIAL_CATEGORIES as $index => $categoryKey) {
+            if (self::memberFinancialRole($categoryKey, $direction) !== 'settle') {
+                continue;
+            }
+            $placeholder = 'settle_category_' . $index;
+            $placeholders[] = ':' . $placeholder;
+            $params[$placeholder] = $categoryKey;
+        }
+        if ($placeholders === []) {
+            return [];
+        }
+        $where = [
+            'm.category IN (' . implode(', ', $placeholders) . ')',
+            'm.direction = :settle_direction',
+            'm.superseded_at IS NULL',
+            "(m.approved_at IS NOT NULL OR m.account = 'cash')",
+        ];
+        $query = trim($query);
+        if (mb_strlen($query) > 120) {
+            $query = mb_substr($query, 0, 120);
+        }
+        if ($query !== '') {
+            $search = [$this->buildSearchWhere($query, $params)];
+            // A settlement is often looked up by how much was paid or when: the ledger search does
+            // not cover those columns, the dialog search does.
+            $search[] = 'CAST(m.amount AS CHAR) LIKE :settle_like_amount';
+            $params['settle_like_amount'] = '%' . $this->escapeLike(str_replace(',', '.', $query)) . '%';
+            $search[] = 'm.movement_date LIKE :settle_like_date';
+            $params['settle_like_date'] = '%' . $this->escapeLike($query) . '%';
+            if (preg_match('#^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$#', $query, $dateParts) === 1) {
+                $search[] = 'm.movement_date = :settle_date_iso';
+                $params['settle_date_iso'] = sprintf('%04d-%02d-%02d', (int) $dateParts[3], (int) $dateParts[2], (int) $dateParts[1]);
+            }
+            $where[] = '(' . implode(' OR ', $search) . ')';
+        }
+        $limit = max(1, min(50, $limit));
+        $rows = $this->db->fetchAll(
+            'SELECT m.id, m.movement_date, m.category, m.amount, m.description, m.beneficiary, m.member_id
+               FROM treasury_movements m
+              WHERE ' . implode(' AND ', $where) . '
+              ORDER BY m.movement_date DESC, m.id DESC
+              LIMIT ' . $limit,
+            $params
+        );
+        if ($rows === []) {
+            return [];
+        }
+        $memberIds = [];
+        foreach ($rows as $row) {
+            $memberId = (int) ($row['member_id'] ?? 0);
+            if ($memberId > 0) {
+                $memberIds[] = $memberId;
+            }
+        }
+        $memberNames = $this->memberNames($memberIds);
+        $links = $this->loanLinks();
+        $out = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            $date = (string) ($row['movement_date'] ?? '');
+            $category = (string) ($row['category'] ?? '');
+            $categoryLabel = treasury_category_label($category);
+            $party = $this->counterpartyOf($row, $memberNames);
+            $description = trim((string) ($row['description'] ?? ''));
+            if ($description === '') {
+                $description = $categoryLabel;
+            }
+            $out[] = [
+                'id' => $id,
+                'date' => $date,
+                'date_formatted' => $date !== '' ? (string) (format_date($date) ?: $date) : '',
+                'amount' => round((float) ($row['amount'] ?? 0), 2),
+                'party' => (string) ($party['name'] ?? ''),
+                'description' => $description,
+                'category' => $category,
+                'category_label' => $categoryLabel,
+                'linked' => isset($links[$id]),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * “Collega a prestito”: a settlement closes the chosen open loan, even of another counterparty.
      * The choice is stored one per movement (a later link replaces it) and read back by the register,
      * which from then on applies that movement to the linked loan only. Refused when the movement is

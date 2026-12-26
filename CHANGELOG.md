@@ -10,6 +10,24 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- Gestione prestiti: **Registra restituzione** and **Registra rimborso** now ask first whether the
+  settlement is already in the cash book. **“Associa un movimento esistente”** searches the
+  settlements of that side — by date, amount, description or counterparty — and links the picked one
+  to the open loan chosen in the same dialog: the loan of the same counterparty is preselected, and a
+  movement that already has a link carries a “già collegato” tag. **“Registra un nuovo movimento”**
+  opens the movement form exactly as before (and so does the button when JavaScript is off). Only
+  movements the link accepts are listed: counted (approved or cash), not superseded, of the
+  settlement categories valid for that direction.
+- New add-on **Riconciliazione ordini Amazon** (add-on 1.0.0): a four-step wizard that imports the
+  Amazon Business “Items” CSV report, reconciles it with the Amazon charges already in Prima cassa
+  and checks the invoice of every matched order. The import report lists the detected columns, the
+  skipped rows with their reason and the duplicate uploads; matching proposes the order with the
+  same amount within 5 days of shipment, or the sum of two or three orders of the same week, and
+  the operator can confirm, pick another order, mark a charge as “not to reconcile” or restore the
+  proposal. Confirming **appends** the reference note (order numbers, items, delivery date, seller)
+  to the movement notes without ever overwriting what is already written. The last step shows
+  whether the invoice is already in the movement, applied by the add-on or missing, and proposes
+  the purchase invoice from the Revenue Agency invoices add-on when that add-on is active.
 - Prima cassa: when a movement imported from a bank statement has **no excerpt**, its card offers
   **“Genera ritaglio da estratto conto”** (bank-statement add-on 1.5.10). The repair is scoped to
   the archived statement(s) that can contain that row, runs with the usual progress overlay and

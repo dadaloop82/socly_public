@@ -1,11 +1,13 @@
 {
-    "version": "1.15.96",
-    "released_at": "2026-12-25T21:06:53+00:00",
+    "version": "1.15.99",
+    "released_at": "2026-12-26T07:37:27+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
     "install_guide_url": "https://github.com/dadaloop82/socly_public/blob/main/README.md#updates",
     "changelog": [
+        "Gestione prestiti: **Registra restituzione** and **Registra rimborso** now ask first whether the settlement is already in the cash book. **“Associa un movimento esistente”** searches the settlements of that side — by …",
+        "New add-on **Riconciliazione ordini Amazon** (add-on 1.0.0): a four-step wizard that imports the Amazon Business “Items” CSV report, reconciles it with the Amazon charges already in Prima cassa and checks the invoice …",
         "Prima cassa: when a movement imported from a bank statement has **no excerpt**, its card offers **“Genera ritaglio da estratto conto”** (bank-statement add-on 1.5.10). The repair is scoped to the archived statement(s)…",
         "**Settings → Operazioni periodiche**: a small scheduler for the tasks Socly runs by itself. Each operation has its frequency, an enable switch, the last/next run and a **Esegui ora** button; the same registry runs aut…",
         "Gestione Controparti: the counterparties written as a member (**first and last name in any order**) are linked to the member profile, so the movements show the member instead of a generic supplier and the typed name i…",
@@ -15,8 +17,6 @@
         "Bank-statement import: an unreadable amount now has **Riprova a leggere la cifra** on the review card, with six alternate crops/OCR modes on the same line. If the number still cannot be read the card offers **Copia lo…",
         "Board voting: **Esporta PDF** replaces “Stampa / PDF”. The results report (summary, outcomes, participation register and, for open polls, the individual ballots) opens inline in the browser with the association brandi…",
         "Documents: a document in **Draft** status can now be deleted from its detail or edit page with a double confirmation. Approved, signed and archived documents remain immutable; the deletion is recorded in the activity …",
-        "Org chart: the vice-president office is no longer monocratic, so an association can record two (or more) vice presidents. The chart shows every assignee plus the “Add” node, and a migration clears a legacy `is_unique`…",
-        "Session expiry warning: 30 seconds before the idle timeout a card with a countdown ring and a soft chime says the session is about to end, with a “Stay signed in” button that renews it in one click. The idle timeout i…",
-        "Maintenance console: when the platform **SuperAdmin** signs in, the dashboard opens with a technical card (“Benvenuto Socly SuperAdmin”) showing who is connected, when the session started, the previous sign-in, the la…"
+        "Org chart: the vice-president office is no longer monocratic, so an association can record two (or more) vice presidents. The chart shows every assignee plus the “Add” node, and a migration clears a legacy `is_unique`…"
     ]
 }
