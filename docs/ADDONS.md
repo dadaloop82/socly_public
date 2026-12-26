@@ -412,7 +412,9 @@ descriptive fields (description, counterparty, category, cost centre) — is “
 in the one-card wizard (Previous/Next or the arrow keys). A movement leaves the list only when its
 stored values match the statement or when the operator explicitly declares it correct with “Questo
 movimento è corretto”, which stores a fingerprint of the recorded row so it is not flagged again until
-it changes (`addon_bank_statement_accepted`). Applying changes stores the selected values and then
+it changes (`addon_bank_statement_accepted`). The rows confirmed in the review step get the same
+fingerprint when the import stores them in Prima cassa, so the next audit does not propose them again.
+Applying changes stores the selected values and then
 records that movement as correct **with the updated values** (same fingerprint as “Questo movimento è
 corretto”): the card disappears and the wizard moves to the next one, while movements left untouched
 stay “Da correggere”. “Seleziona tutte le differenze” only touches the card on screen. The 1.3.12
@@ -447,7 +449,9 @@ are stored in `addon_bank_statement_learned`. The counterparty is not guessed: i
 the statement, but when the operator **renames** a raw counterparty (e.g. “AMZN Mktp” → “Amazon”) the
 add-on stores that alias in the same table (`beneficiary`, keyed by the normalised raw text). The alias
 is applied to the following rows of the current statement and to the next uploads; rows that carry a
-different literal counterparty are never overwritten. Next uploads — and the remaining cards of the same
+different literal counterparty are never overwritten. The same learned values are applied when the
+anomaly audit re-reads an archived statement, so a kind of line the operator already classified is
+not reported again on every analysis. Next uploads — and the remaining cards of the same
 statement — start from those values: the latest decision per field wins, values read literally from
 the PDF are never overridden, and a learned value carries the “appreso / gelernt / learned” badge
 instead of “dedotto / abgeleitet / inferred”. Deductions therefore get more reliable as the operator
@@ -470,16 +474,28 @@ report, matching, invoice check.
 The parser recognises the columns by header name (Italian, German, English; `order_id` and
 `item_total` are mandatory), detects the delimiter (comma or semicolon), the date format (ISO, EU,
 US) and the amount format (`1.234,56` / `1,234.56`, with or without currency symbol), converts
-Windows-1252 files to UTF-8 and folds the per-item rows into one order per order number. It never
-guesses: rows without an order number, total rows, zero/unreadable amounts and undated rows are
-listed as skipped with their reason. A negative amount is a **refund** and is matched only against
-incoming movements. Re-uploading the same file updates orders instead of duplicating them.
+Windows-1252 files to UTF-8 and folds the per-item rows into one order per order number. The
+reference file is the **full “Items report”** exported with every column selected: the line amount
+is the **net** item total (`Totale netto dell'articolo` / `Item Net Total`, VAT included — the
+subtotal alone is not what the card is charged), the order net total (`Totale netto dell'ordine`),
+the item quantity, title and seller, the **charge identifier** and the **payment date** are read
+too, and the reported order total is what the order stores. It never guesses: rows without an order
+number, total rows, zero/unreadable amounts, undated rows, **cancelled orders** and lines whose
+**item quantity is 0** (they stayed in the report but were never charged) are listed as skipped with
+their reason. A negative amount is a **refund** and is matched only against incoming movements.
+Re-uploading the same file updates orders instead of duplicating them.
 
 Matching looks only at cash-book movements whose counterparty, description or invoice title
-contains *amazon*/*amzn* as a whole word: first an order with the same amount (1 cent tolerance)
-within 5 days of shipment (`exact`), then the sum of two or three orders of the same week
-(`group_sum`, 7-day window, 3 orders at most) when the single order does not exist; the operator can
-also pick any order manually. An order already used by another charge cannot be claimed twice.
+contains *amazon*/*amzn* as a whole word: the order date compared with the charge is the shipment
+date, then the **payment date** (the day Amazon charged the card, the closest to the bank booking),
+then the order date. First an order with the same amount (1 cent tolerance) within 5 days
+(`exact`), then the sum of two or three orders of the same week (`group_sum`, 7-day window, 3 orders
+at most) when the single order does not exist; the operator can also pick any order manually. An
+order already used by another charge cannot be claimed twice; an order Amazon charged in more than
+one debit says so in “Ordini senza addebito” (`charges_count`), because no single movement matches
+it. Step 1 of the wizard carries **one** link (the report page) and the “one year” export advice:
+columns, charge delay and date/amount formats are recognised from the file, so nothing else has to
+be explained.
 Confirming writes the reference note into the movement through `TreasuryService`: the block (order
 number, amount, item count, first three items, delivery date, sellers) is **appended** to the
 existing notes — never overwriting them, a repeated block is a no-op and nothing is written when
@@ -493,10 +509,10 @@ used by another order is never proposed. Every decision is audited (`treasury.am
 `treasury.amazon_invoice_*`, `treasury.amazon_orders_reset`) and the add-on tables
 (`addon_amazon_runs|orders|items|matches|match_orders|invoices`) survive uninstall, so an update
 never loses imported orders; “Azzera dati add-on” empties them on demand. Source:
-`addons-src/amazon_orders_reconciliation/`.
+`addons-src/amazon_orders_reconciliation/` (private repo; `addons-src/` is not part of the public export).
 
 ```bash
-php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.0.0.soclyaddon --incoming
+php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.1.0.soclyaddon --incoming
 ```
 
 ## Revenue Agency invoices (`agenzia_entrate_invoices`)

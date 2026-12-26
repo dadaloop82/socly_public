@@ -10,6 +10,19 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Riconciliazione ordini Amazon** (add-on 1.1.0): il caricamento legge il **report “Items”
+  completo** di Amazon Business, esportato con tutte le colonne — l'**importo netto dell'articolo**
+  (`Totale netto dell'articolo` / `Item Net Total`, IVA inclusa: è quello che la carta paga), il
+  totale netto dell'ordine, la quantità, il titolo e il venditore dell'articolo, l'identificativo di
+  addebito e la data di pagamento. La versione precedente conosceva solo la colonna “Importo
+  articolo”, che quel report non contiene, e rifiutava il file con “Colonne obbligatorie mancanti”.
+  Gli ordini annullati e le righe con quantità 0 vengono elencati tra le righe scartate invece di
+  gonfiare il totale dell'ordine, il totale salvato è quello dichiarato da Amazon e l'abbinamento usa
+  la **data di pagamento** quando manca la data di spedizione (è il giorno più vicino alla
+  registrazione in banca). Il passo 1 è più corto: un solo link diretto alla pagina del report, via
+  le schede su colonne, ritardo dell'addebito e formato di date e importi (il file si riconosce da
+  solo) e il consiglio di esportazione è “un anno”. In “Ordini senza addebito” un ordine pagato in
+  più addebiti Amazon lo dice.
 - Gestione prestiti: **Registra restituzione** and **Registra rimborso** now ask first whether the
   settlement is already in the cash book. **“Associa un movimento esistente”** searches the
   settlements of that side — by date, amount, description or counterparty — and links the picked one
@@ -28,6 +41,14 @@ every 100 patches bump the series, and each bump is published to this rep come o
   to the movement notes without ever overwriting what is already written. The last step shows
   whether the invoice is already in the movement, applied by the add-on or missing, and proposes
   the purchase invoice from the Revenue Agency invoices add-on when that add-on is active.
+- Bank-statement import (add-on 1.5.11): the decisions already taken by the operator are applied by
+  the anomaly analysis too. The re-read of an archived statement now goes through the same learned
+  values as the upload — renamed counterparties, learned category/payment method/RUNTS line/cost
+  centre and remembered missing counterparties — so a kind of line already decided does not come
+  back as “Da correggere” on every verification. The rows confirmed in the import summary are
+  fingerprinted when they reach Prima cassa (same fingerprint as “Questo movimento è corretto”), so
+  the next analysis does not propose them again; values read literally from the PDF are never
+  overridden.
 - Prima cassa: when a movement imported from a bank statement has **no excerpt**, its card offers
   **“Genera ritaglio da estratto conto”** (bank-statement add-on 1.5.10). The repair is scoped to
   the archived statement(s) that can contain that row, runs with the usual progress overlay and
