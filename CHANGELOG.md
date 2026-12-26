@@ -10,6 +10,20 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Riconciliazione ordini Amazon** (add-on 1.3.0): l'abbinamento ora usa il **numero di addebito**
+  del report Amazon (`charge_id`): le righe con lo stesso numero sono ciò che la carta ha pagato in
+  un'unica operazione, quindi la loro somma e la data di pagamento vengono confrontate con il
+  movimento (finestra 10 giorni, tolleranza 1 centesimo) — è la regola più precisa e gestisce anche
+  gli ordini che Amazon ha spezzato in due addebiti. La decisione ricorda l'addebito, che diventa il
+  vincolo: l'ordine resta libero per il suo altro addebito. Il passo “Matching & Note” esamina i 300
+  movimenti Amazon più recenti invece di 60 (e lo dice quando ce ne sono di più), la finestra
+  dell'ordine singolo passa da 5 a 7 giorni e le differenze di pochi euro (fino a 2 €) diventano una
+  proposta **“Da verificare”**: confidenza bassa, mai confermata da “Conferma tutti”, nota con la
+  differenza di importo. Il passo “Import & Analisi” mostra la **copertura per anno** (gli anni con
+  ordini e nessun movimento Amazon sono dichiarati non riconciliabili) e un pulsante ignora in blocco
+  i movimenti del periodo importato senza proposta (Prime, spedizioni, servizi cloud), reversibili uno
+  per uno. Su un report reale (279 ordini, 160 movimenti): da 38 a 144 abbinamenti, 16 movimenti
+  senza proposta.
 - **Riconciliazione ordini Amazon** (add-on 1.2.3): il passo “Verifica & Fatture” mostra ora **i campi
   fattura** di ogni movimento abbinato — tipo di documento, oggetto, scadenza pagamento, flag
   “pagamento fattura” e presenza del **file** della fattura (con link per aprirlo) — e segnala con

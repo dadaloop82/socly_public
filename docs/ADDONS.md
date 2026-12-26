@@ -488,14 +488,16 @@ Re-uploading the same file updates orders instead of duplicating them.
 Matching looks only at cash-book movements whose counterparty, description or invoice title
 contains *amazon*/*amzn* as a whole word: the order date compared with the charge is the shipment
 date, then the **payment date** (the day Amazon charged the card, the closest to the bank booking),
-then the order date. First an order with the same amount (1 cent tolerance) within 5 days
-(`exact`), then the sum of two or three orders of the same week (`group_sum`, 7-day window, 3 orders
-at most) when the single order does not exist; the operator can also pick any order manually. An
-order already used by another charge cannot be claimed twice; an order Amazon charged in more than
-one debit says so in “Ordini senza addebito” (`charges_count`), because no single movement matches
-it. Step 1 of the wizard carries **one** link (the report page) and the “one year” export advice:
-columns, charge delay and date/amount formats are recognised from the file, so nothing else has to
-be explained.
+then the order date. First the **debit** of the report (`charge`): the lines sharing a charge id are
+what the card paid in one go, so their sum is compared with the movement within 10 days; then an
+order with the same amount (1 cent tolerance) within 7 days (`exact`), then the sum of two or three
+orders of the same week (`group_sum`, 7-day window, 3 orders at most) when the single order does not
+exist. A match that is up to 2,00 € off is only a **weak proposal** (“Da verificare”, confidence
+below 60, never confirmed in bulk). An order charged in two debits is proposed by its debits, never
+as a whole order; the debit is the claim of a debit decision, the order the claim of an order
+decision, so nothing is taken twice. The operator can always pick any order manually. Step 1 of the
+wizard carries **one** link (the report page) and the “one year” export advice: columns, charge
+delay and date/amount formats are recognised from the file, so nothing else has to be explained.
 Confirming writes the reference note into the movement through `TreasuryService`: the block (order
 number, amount, item count, first three items, delivery date, sellers) is **appended** to the
 existing notes — never overwriting them, a repeated block is a no-op and nothing is written when
@@ -545,6 +547,23 @@ hash), linked to `treasury` / `movement:{id}` and opened from the row with
 `/treasury/{id}/attachment`. No file in the AdE invoice means no attachment: nothing is invented and
 the row stays “senza file”. The outcome (`attached`, `document_id`) goes into the
 `treasury.amazon_invoice_applied` audit row.
+Since v1.3.0 the matcher uses the **charge id** printed on every line of the report (`charge_id`):
+`chargesForMovements()` groups the lines by debit id (sum of the net item totals, latest payment
+date) and the new `charge` rule compares that sum with the movement inside a 10-day window. It wins
+over every other rule and handles an order Amazon split over two separate debits — the order total
+matches nothing, the two debits do. A decision taken on a debit stores the id on
+`addon_amazon_match_orders` (migration 11) and claims **that debit**, so the same order stays free
+for its other debit, while a decision taken on an order claims the order; an order charged in
+several debits is never proposed as a whole order. The single-order window grew from 5 to 7 days and
+step 3 examines 300 movements instead of 60 (“Esaminati X movimenti su Y” when the ledger holds
+more). A weak proposal (`close`, `weakProposal()`, up to 2,00 € off, confidence always below 60) is
+shown as “Da verificare”: “Conferma tutti” never confirms it, the note states the gap from the debit
+and the operator confirms it one by one. The import analysis lists the **coverage per year** (orders
+with no Amazon movement in Prima cassa are flagged as not reconcilable) and a bulk button ignores
+the movements of the imported period with no proposal at all (the non-goods debits: Prime, shipping,
+cloud services), each one reversible. Measured on a real association report (279 orders, 160 Amazon
+movements, 38 matches before): 144 matches after — 102 from debit ids, 4 single order, 38 already
+confirmed — and 16 movements left without a proposal.
 In Prima cassa the “Prodotti acquistati” card sits **next to** the bank-statement excerpt
 (`.treasury-evidence-grid`): details on the left, a 120 px photo on the right, and the zoom dialog
 fits the picture in both directions at 100% (scrollbars only once zoomed in). Every decision is
@@ -556,7 +575,7 @@ update never loses imported orders; “Azzera dati add-on” empties them on dem
 `addons-src/amazon_orders_reconciliation/` (private repo; `addons-src/` is not part of the public export).
 
 ```bash
-php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.2.3.soclyaddon --incoming
+php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.3.0.soclyaddon --incoming
 ```
 
 ## Revenue Agency invoices (`agenzia_entrate_invoices`)

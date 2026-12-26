@@ -1,11 +1,12 @@
 {
-    "version": "1.16.21",
-    "released_at": "2026-12-26T16:02:54+00:00",
+    "version": "1.16.23",
+    "released_at": "2026-12-26T16:51:45+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
     "install_guide_url": "https://github.com/dadaloop82/socly_public/blob/main/README.md#updates",
     "changelog": [
+        "**Riconciliazione ordini Amazon** (add-on 1.3.0): l'abbinamento ora usa il **numero di addebito** del report Amazon (`charge_id`): le righe con lo stesso numero sono ciò che la carta ha pagato in un'unica operazione, …",
         "**Riconciliazione ordini Amazon** (add-on 1.2.3): il passo “Verifica & Fatture” mostra ora **i campi fattura** di ogni movimento abbinato — tipo di documento, oggetto, scadenza pagamento, flag “pagamento fattura” e pr…",
         "**Riconciliazione ordini Amazon** (add-on 1.2.2): il passo “Matching & Note” ha **due schede**, **“Da abbinare”** (proposte del matcher, movimenti senza candidato e movimenti ignorati) e **“Abbinati”** (confermati dal…",
         "**Riconciliazione ordini Amazon** (add-on 1.2.1): rifinito il passo “Matching & Note”. La **nota** scritta nel movimento dichiara sempre lo **stato della fattura**: numero e data quando il movimento la porta già, altr…",
@@ -16,7 +17,6 @@
         "New add-on **Riconciliazione ordini Amazon** (add-on 1.0.0): a four-step wizard that imports the Amazon Business “Items” CSV report, reconciles it with the Amazon charges already in Prima cassa and checks the invoice …",
         "Bank-statement import (add-on 1.5.11): the decisions already taken by the operator are applied by the anomaly analysis too. The re-read of an archived statement now goes through the same learned values as the upload —…",
         "Prima cassa: when a movement imported from a bank statement has **no excerpt**, its card offers **“Genera ritaglio da estratto conto”** (bank-statement add-on 1.5.10). The repair is scoped to the archived statement(s)…",
-        "**Settings → Operazioni periodiche**: a small scheduler for the tasks Socly runs by itself. Each operation has its frequency, an enable switch, the last/next run and a **Esegui ora** button; the same registry runs aut…",
-        "Gestione Controparti: the counterparties written as a member (**first and last name in any order**) are linked to the member profile, so the movements show the member instead of a generic supplier and the typed name i…"
+        "**Settings → Operazioni periodiche**: a small scheduler for the tasks Socly runs by itself. Each operation has its frequency, an enable switch, the last/next run and a **Esegui ora** button; the same registry runs aut…"
     ]
 }
