@@ -223,6 +223,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- Gestione prestiti: a settlement linked by hand to a loan now closes that loan even when it is
+  dated **before** the loan. The link is kept while the register walks the movements of the
+  counterparty and applied when the chosen loan opens, up to its residual and to that loan only: the
+  loan card shows the repayment and the outstanding drops, instead of listing the movement as
+  “senza prestito collegato” and leaving the loan untouched. A link pointing at a loan that never
+  opens (edited away, superseded) still leaves the settlement in the register as unmatched.
 - Anomaly log: the 404s produced by automated scanners no longer count as anomalies. Requests for
   WordPress endpoints (`/wp-json/batch/v1`), exposed configuration dumps (`/configuration.yml`,
   `/core/config/databases.yml`, `/core-cloud-config.yml`), `.env` / `.git` / phpMyAdmin / backup

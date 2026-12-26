@@ -4088,7 +4088,9 @@ final class TreasuryService
      * `open` opens a loan, `settle` closes the oldest open loan of the opposite direction up to its
      * residual, `interest` is an accessory row that never moves the principal, `reversal` undoes
      * the most recent entry of the opposite direction. What finds nothing to apply stays in the
-     * card as “no linked loan” instead of disappearing from the register.
+     * card as “no linked loan” instead of disappearing from the register. A settlement linked by
+     * hand closes the chosen loan only and applies even when it is dated before that loan: the link
+     * waits for the loan to open instead of being dropped.
      *
      * @param array{name:string,member_id:int,counterparty_missing:bool,rows:list<array<string,mixed>>} $group
      * @return array<string,mixed>|null
@@ -4102,6 +4104,8 @@ final class TreasuryService
         // “Ledger” of what the movements did so far: a reversal walks it backwards (LIFO) to undo
         // the most recent entry and nothing else.
         $history = [];
+        // Settlements linked by hand to a loan dated later than them: applied when that loan opens.
+        $pendingLinked = [];
         foreach ($group['rows'] as $row) {
             $direction = (string) ($row['direction'] ?? '') === 'income' ? 'income' : 'expense';
             $category = (string) ($row['category'] ?? '');
@@ -4134,13 +4138,27 @@ final class TreasuryService
                     'repayments' => [],
                     'reversals' => [],
                 ];
+                $loanIndex = count($loans) - 1;
                 $history[] = [
                     'type' => 'open',
-                    'loan' => count($loans) - 1,
+                    'loan' => $loanIndex,
                     'index' => -1,
                     'direction' => $direction,
                     'remaining' => $amount,
                 ];
+                // A settlement linked by hand can be dated before the loan it closes (the cash
+                // movement already in the book, the financing recorded later): now that the loan
+                // exists, the link applies to it only and never spills over.
+                foreach ($pendingLinked[(int) $movement['id']] ?? [] as $pending) {
+                    $this->applyLinkedSettlement(
+                        $loans,
+                        $history,
+                        $loanIndex,
+                        $pending,
+                        (float) ($pending['amount'] ?? 0.0)
+                    );
+                }
+                unset($pendingLinked[(int) $movement['id']]);
                 continue;
             }
             if ($role === 'interest') {
@@ -4161,33 +4179,20 @@ final class TreasuryService
                 $linkedLoanId = (int) ($row['linked_loan_id'] ?? 0);
                 if ($linkedLoanId > 0) {
                     // Linked by hand: it closes that loan only and never spills over to the next one.
+                    $targetIndex = null;
                     foreach ($loans as $loanIndex => $loan) {
-                        if ((int) $loan['id'] !== $linkedLoanId || (string) $loan['direction'] !== $opposite) {
-                            continue;
+                        if ((int) $loan['id'] === $linkedLoanId && (string) $loan['direction'] === $opposite) {
+                            $targetIndex = $loanIndex;
+                            break;
                         }
-                        $residual = (float) $loan['outstanding'];
-                        if ($residual <= 0.0) {
-                            continue;
-                        }
-                        $apply = round(min($amount, $residual), 2);
-                        if ($apply <= 0.0) {
-                            continue;
-                        }
-                        $loans[$loanIndex]['repayments'][] = $movement + ['applied' => $apply, 'reversed' => 0.0];
-                        $loans[$loanIndex]['repaid'] = round((float) $loan['repaid'] + $apply, 2);
-                        $loans[$loanIndex]['outstanding'] = round($residual - $apply, 2);
-                        $applied = round($applied + $apply, 2);
-                        $left = round($amount - $apply, 2);
-                        $history[] = [
-                            'type' => 'settle',
-                            'loan' => $loanIndex,
-                            'index' => count($loans[$loanIndex]['repayments']) - 1,
-                            'direction' => $direction,
-                            'remaining' => $apply,
-                        ];
-                        break;
                     }
-                    if ($applied <= 0.0) {
+                    if ($targetIndex === null) {
+                        // The chosen loan is dated after this settlement: keep the link aside and
+                        // apply it when the loan opens, instead of silently dropping the choice.
+                        $pendingLinked[$linkedLoanId][] = $movement;
+                        continue;
+                    }
+                    if ($this->applyLinkedSettlement($loans, $history, $targetIndex, $movement, $amount) <= 0.0) {
                         $unmatched[] = $movement;
                     }
                     continue;
@@ -4270,6 +4275,13 @@ final class TreasuryService
                 $unmatched[] = $movement;
             }
         }
+        // A link pointing at a loan that never opened (edited away, superseded) stays visible as an
+        // unmatched settlement instead of disappearing from the register.
+        foreach ($pendingLinked as $pendingRows) {
+            foreach ($pendingRows as $pending) {
+                $unmatched[] = $pending;
+            }
+        }
         if ($loans === [] && $unmatched === [] && $accessories === []) {
             return null;
         }
@@ -4343,6 +4355,49 @@ final class TreasuryService
             : '';
 
         return $result;
+    }
+
+    /**
+     * Applies a settlement linked by hand to one loan of the group: it closes that loan only, up to
+     * its residual, and never spills over to the next one. The entry goes into the ledger so a later
+     * reversal undoes it exactly as if the settlement came after the loan.
+     *
+     * @param list<array<string,mixed>> $loans
+     * @param list<array<string,mixed>> $history
+     * @param array<string,mixed> $movement
+     * @return float Amount actually applied to the loan (0.0 when the loan cannot take it)
+     */
+    private function applyLinkedSettlement(
+        array &$loans,
+        array &$history,
+        int $loanIndex,
+        array $movement,
+        float $amount
+    ): float {
+        $loan = $loans[$loanIndex] ?? null;
+        if ($loan === null || (string) $loan['direction'] === (string) ($movement['direction'] ?? '')) {
+            return 0.0;
+        }
+        $residual = round((float) $loan['outstanding'], 2);
+        if ($residual <= 0.0 || $amount <= 0.0) {
+            return 0.0;
+        }
+        $apply = round(min($amount, $residual), 2);
+        if ($apply <= 0.0) {
+            return 0.0;
+        }
+        $loans[$loanIndex]['repayments'][] = $movement + ['applied' => $apply, 'reversed' => 0.0];
+        $loans[$loanIndex]['repaid'] = round((float) $loan['repaid'] + $apply, 2);
+        $loans[$loanIndex]['outstanding'] = round($residual - $apply, 2);
+        $history[] = [
+            'type' => 'settle',
+            'loan' => $loanIndex,
+            'index' => count($loans[$loanIndex]['repayments']) - 1,
+            'direction' => (string) ($movement['direction'] ?? ''),
+            'remaining' => $apply,
+        ];
+
+        return $apply;
     }
 
     /** Security deposits (SIAE, municipality, rent contract, …): paid versus refunded. */
