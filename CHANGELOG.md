@@ -10,6 +10,29 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Riconciliazione ordini Amazon** (add-on 1.2.3): il passo “Verifica & Fatture” mostra ora **i campi
+  fattura** di ogni movimento abbinato — tipo di documento, oggetto, scadenza pagamento, flag
+  “pagamento fattura” e presenza del **file** della fattura (con link per aprirlo) — e segnala con
+  l'indicatore **“Fatture senza file”** i movimenti che hanno il numero ma non il documento.
+  Applicando una fattura proposta dall'add-on Agenzia delle Entrate vengono scritti nel movimento solo
+  i campi ancora vuoti (tipo `Fattura` sulle uscite, oggetto venditore + numero, pagamento fattura) e
+  viene allegato il **file vero** della fattura AdE: il PDF se l'estensione l'ha scaricato, altrimenti
+  l'XML della fattura elettronica, archiviato nel repository documenti e collegato al movimento. Se la
+  fattura AdE non ha file non viene inventato nulla: la riga resta “senza file”. La proposta dichiara
+  prima cosa scriverà (file disponibile e campi che verranno compilati) e il messaggio di conferma dice
+  se il file è stato allegato. I campi già compilati dal tesoriere non vengono mai sovrascritti.
+- **Riconciliazione ordini Amazon** (add-on 1.2.2): il passo “Matching & Note” ha **due schede**,
+  **“Da abbinare”** (proposte del matcher, movimenti senza candidato e movimenti ignorati) e
+  **“Abbinati”** (confermati dal matcher e scelti a mano), ognuna con il proprio contatore; sopra
+  l'elenco si filtrano gli ordini per **anno**, **venditore** e **testo libero** (numero ordine,
+  titolo articolo, ASIN, causale o beneficiario). Scheda e filtri stanno nell'indirizzo
+  (`?tab=todo&anno=2025&venditore=…&q=…`), quindi restano dopo conferma, abbinamento manuale,
+  “ignora” e “ripristina”, e si possono ricaricare o condividere; i contatori e “Conferma tutti”
+  guardano sempre tutti i movimenti esaminati, non solo quelli visibili con i filtri, e l'elenco
+  “Ordini non ancora abbinati” segue gli stessi filtri. Tolto dal passo 3 il pulsante **“Scarica le
+  immagini dei prodotti”**: le copertine degli abbinamenti già confermati si recuperano da sole, una
+  dozzina di movimenti a ogni caricamento del report. Ricaricare un file già caricato non mostra più
+  l'avviso di file duplicato: ordini e articoli restano quelli di prima.
 - **Riconciliazione ordini Amazon** (add-on 1.2.1): rifinito il passo “Matching & Note”. La **nota**
   scritta nel movimento dichiara sempre lo **stato della fattura**: numero e data quando il movimento
   la porta già, altrimenti `Fattura: da verificare`, riga che il passo “Verifica fatture” sostituisce
