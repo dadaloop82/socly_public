@@ -41,6 +41,7 @@ final class DocumentService
         'runts_cert',
         'balance',
         'statement_excerpt',
+        'product_image',
         'five_per_thousand',
         'receipt',
         'f24',
@@ -58,7 +59,7 @@ final class DocumentService
     public const CATEGORY_GROUPS = [
         'organs' => ['minutes', 'board_minutes', 'audit_minutes', 'members_register'],
         'legal' => ['statute', 'constitutive_act', 'runts_cert', 'regulation'],
-        'finance' => ['balance', 'statement_excerpt', 'five_per_thousand', 'receipt', 'f24', 'invoice'],
+        'finance' => ['balance', 'statement_excerpt', 'product_image', 'five_per_thousand', 'receipt', 'f24', 'invoice'],
         'contracts' => ['contract', 'insurance', 'lease', 'dvr', 'safeguarding'],
         'other' => ['other'],
     ];
@@ -126,10 +127,11 @@ final class DocumentService
             $where[] = 'd.category = :filter_category';
             $params['filter_category'] = $category;
         } else {
-            // Bank-statement crops are evidence attached to a movement, not archive documents:
-            // keep them out of the default list so hundreds of crops never hide verbali,
-            // statuto and the other real documents. Pick the category explicitly to browse them.
-            $where[] = "d.category <> 'statement_excerpt'";
+            // Bank-statement crops and product photos are evidence attached to a movement, not
+            // archive documents: keep them out of the default list so hundreds of pictures never
+            // hide verbali, statuto and the other real documents. Pick the category explicitly to
+            // browse them.
+            $where[] = "d.category NOT IN ('statement_excerpt', 'product_image')";
         }
         $section = trim((string) ($filters['section'] ?? ''));
         if ($section !== '') {
@@ -157,7 +159,7 @@ final class DocumentService
         }
         // Official books/docs before statement excerpts so older years are never truncated
         // away by hundreds of current-year bank PDFs; then newest reference period first.
-        $sql .= ' ORDER BY CASE WHEN d.category = \'statement_excerpt\' THEN 1 ELSE 0 END ASC,
+        $sql .= ' ORDER BY CASE WHEN d.category IN (\'statement_excerpt\', \'product_image\') THEN 1 ELSE 0 END ASC,
                          ' . $effectiveYear . ' DESC,
                          COALESCE(d.reference_month_to, d.reference_month_from, MONTH(COALESCE(d.document_date, d.created_at)), 0) DESC,
                          COALESCE(d.document_date, d.created_at) DESC,
@@ -235,7 +237,7 @@ final class DocumentService
                     SUM(CASE WHEN expires_at IS NOT NULL AND expires_at >= :expires_from AND expires_at <= :expires_to THEN 1 ELSE 0 END) AS expiring
              FROM association_documents
              WHERE deleted_at IS NULL
-               AND category <> \'statement_excerpt\'',
+               AND category NOT IN (\'statement_excerpt\', \'product_image\')',
             [
                 'expires_from' => date('Y-m-d'),
                 'expires_to' => date('Y-m-d', strtotime('+30 days')),
@@ -255,7 +257,7 @@ final class DocumentService
             'SELECT COUNT(*) AS c
                FROM association_documents
               WHERE deleted_at IS NULL
-                AND category <> \'statement_excerpt\''
+                AND category NOT IN (\'statement_excerpt\', \'product_image\')'
         );
         return (int) ($row['c'] ?? 0);
     }

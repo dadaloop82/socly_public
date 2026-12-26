@@ -17317,7 +17317,43 @@ a.treasury-overview-year-step:focus-visible {
   width: 100%;
   height: auto;
 }
+/* Product photos of a matched order (Amazon orders add-on): read-only strip on the movement card.
+   The border sits on the image so an unavailable photo (hidden by the broken-image guard) leaves
+   no empty box behind. */
+.treasury-product-images-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+.treasury-product-image {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: zoom-in;
+  appearance: none;
+}
+.treasury-product-image img {
+  display: block;
+  width: 84px;
+  height: 84px;
+  border: 1px solid var(--line, #d7e3df);
+  border-radius: 10px;
+  background: #fff;
+  object-fit: contain;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.treasury-product-image:hover img,
+.treasury-product-image:focus-visible img {
+  border-color: var(--brand-primary, #0d6e66);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary, #0d6e66) 12%, transparent);
+}
 .treasury-crop-dialog {
+  width: min(1100px, 94vw);
   width: min(1100px, 94vw);
   height: 90vh;
   padding: 0;

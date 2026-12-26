@@ -368,8 +368,8 @@ $repoSizeLabel = $repoSize >= 1048576
                 <?php $groupItems = $groups[$groupKey] ?? []; ?>
                 <?php if ($groupItems === []) { continue; } ?>
                 <?php
-                // Dense secondary archives (misc files, statement crops) stay collapsed by default.
-                $isCollapsibleGroup = in_array($groupKey, ['other', 'statement_excerpt'], true);
+                // Dense secondary archives (misc files, statement crops, product photos) stay collapsed by default.
+                $isCollapsibleGroup = in_array($groupKey, ['other', 'statement_excerpt', 'product_image'], true);
                 $groupOpen = $isCollapsibleGroup && $filterCategory === $groupKey;
                 $groupTag = $isCollapsibleGroup ? 'details' : 'section';
                 ?>

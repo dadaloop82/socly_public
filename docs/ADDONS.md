@@ -508,18 +508,30 @@ popup and closing it goes back to the same step. The warning banner of the impor
 only when a **mandatory column** is missing: skipped rows (cancelled orders, never-shipped lines)
 are normal in the full report and stay listed below with their reason.
 
+Since v1.2.0 the wizard also shows the **product photos**: the cover of each ASIN is downloaded once
+from the Amazon image host (or taken from an optional `image_url` column, https and Amazon hosts
+only), validated (an unknown ASIN answers 200 with a 1×1 placeholder, so the edges are checked) and
+stored in the document repository as category `product_image`. Step 3 shows the thumbnails of the
+first three items of every order while the operator decides; confirming a match links the covers to
+the movement, and the Prima cassa card shows a read-only “Prodotti acquistati” strip with the zoom
+dialog, only when there is at least one photo. Ignoring or dropping the decision unlinks them, and
+“Scarica le immagini dei prodotti” links the covers of the matches confirmed earlier. Product photos
+stay out of the default document archive list, exactly like the bank-statement excerpts, and are
+served with `treasury.view` by `/treasury/excerpt/{id}` only for documents linked to a movement.
+
 The last step checks the invoice of every matched order (`core` when the movement already carries a
 number and a date, `linked` when the add-on applied one, `missing` otherwise) and proposes a
 purchase invoice from the **Revenue Agency invoices** add-on when present: first by invoice number
 containing the order number, then by amount inside the order/charge date window; an invoice already
 used by another order is never proposed. Every decision is audited (`treasury.amazon_match_*`,
-`treasury.amazon_invoice_*`, `treasury.amazon_orders_reset`) and the add-on tables
-(`addon_amazon_runs|orders|items|matches|match_orders|invoices`) survive uninstall, so an update
-never loses imported orders; “Azzera dati add-on” empties them on demand. Source:
+`treasury.amazon_invoice_*`, `treasury.amazon_images_linked`, `treasury.amazon_orders_reset`) and
+the add-on tables
+(`addon_amazon_runs|orders|items|matches|match_orders|invoices|images`) survive uninstall, so an
+update never loses imported orders; “Azzera dati add-on” empties them on demand. Source:
 `addons-src/amazon_orders_reconciliation/` (private repo; `addons-src/` is not part of the public export).
 
 ```bash
-php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.1.1.soclyaddon --incoming
+php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.2.0.soclyaddon --incoming
 ```
 
 ## Revenue Agency invoices (`agenzia_entrate_invoices`)

@@ -40,6 +40,8 @@ final class TreasuryController extends BaseController
 {
     /** Source section used by the bank-statement add-on for the excerpt images. */
     private const STATEMENT_SOURCE_SECTION = 'bank_statement_import';
+    /** Source section of the product photos some add-ons link to a movement (e.g. Amazon orders). */
+    private const PRODUCT_IMAGE_SOURCE_SECTION = 'amazon_orders_reconciliation';
 
     public function __construct(
         View $view,
@@ -442,6 +444,13 @@ final class TreasuryController extends BaseController
                 'treasury',
                 ['movement:' . (int) $movement['id']],
                 self::STATEMENT_SOURCE_SECTION
+            )['movement:' . (int) $movement['id']] ?? [],
+            // Photos of the products the charge paid for (Amazon orders add-on): read-only strip on the
+            // card, shown only when an add-on linked some to this movement.
+            'product_images' => $this->files->linkedDocumentsForRefs(
+                'treasury',
+                ['movement:' . (int) $movement['id']],
+                self::PRODUCT_IMAGE_SOURCE_SECTION
             )['movement:' . (int) $movement['id']] ?? [],
             // Optional bank-statement add-on: the form offers “Genera ritaglio da estratto conto”
             // only when the excerpt is missing and the add-on can cut it.
@@ -1207,10 +1216,10 @@ final class TreasuryController extends BaseController
     }
 
     /**
-     * Serves the bank-statement excerpt linked to a cash-book movement. The crop is stored in the
-     * central document repository, but the document archive can be closed to the role that manages
-     * the cash book (e.g. the treasurer): this route keeps the evidence readable with treasury.view
-     * and exposes only the excerpts the add-on linked to a movement.
+     * Serves the bank-statement excerpt (or the product photo) linked to a cash-book movement. Both
+     * are stored in the central document repository, but the document archive can be closed to the
+     * role that manages the cash book (e.g. the treasurer): this route keeps the evidence readable
+     * with treasury.view and exposes only the documents an add-on linked to a movement.
      */
     public function statementExcerpt(Request $request, string $id): void
     {
@@ -1218,7 +1227,9 @@ final class TreasuryController extends BaseController
         $documentId = (int) $id;
         $row = $documentId > 0 ? $this->files->fileInfo($documentId) : null;
         $path = $documentId > 0 ? $this->files->absolutePath($documentId) : null;
-        if ($row === null || $path === null || (string) ($row['source_section'] ?? '') !== self::STATEMENT_SOURCE_SECTION) {
+        $sourceSection = $row !== null ? (string) ($row['source_section'] ?? '') : '';
+        if ($row === null || $path === null
+            || !in_array($sourceSection, [self::STATEMENT_SOURCE_SECTION, self::PRODUCT_IMAGE_SOURCE_SECTION], true)) {
             http_response_code(404);
             $this->render('errors/404');
             return;

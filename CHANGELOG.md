@@ -10,6 +10,17 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Riconciliazione ordini Amazon** (add-on 1.2.0): le **foto dei prodotti** degli ordini abbinati. In
+  “Matching & Note” ogni ordine mostra le miniature dei primi articoli (`ASIN` → copertina Amazon,
+  oppure l'URL di immagine del CSV quando punta a un host Amazon): la copertina viene scaricata una
+  sola volta, validata (un ASIN inesistente risponde con un 1×1, quindi si scartano le immagini
+  troppo piccole) e archiviata in Verbali e documenti come *Foto dei prodotti*. Confermando
+  l'abbinamento le foto vengono collegate al movimento: la scheda di Prima cassa mostra la striscia
+  **“Prodotti acquistati”** con l'anteprima ingrandibile, solo quando ci sono immagini. Togliendo o
+  ignorando la decisione le foto si sganciano; il pulsante “Scarica le immagini dei prodotti” nel
+  passo 3 collega quelle degli abbinamenti già confermati. Le foto non compaiono nell'elenco
+  predefinito dell'archivio documenti (come i ritagli dell'estratto conto) e si ritrovano filtrando
+  per categoria.
 - **Riconciliazione ordini Amazon** (add-on 1.1.1): in “Matching & Note” ogni riga dei “Movimenti con
   controparte Amazon” mostra sotto l'ordine anche il **movimento di Prima cassa** trovato dal
   matcher o scelto a mano (`Movimento di Prima cassa #12 · 12/03/2026 · € 145,90`). Ogni link che

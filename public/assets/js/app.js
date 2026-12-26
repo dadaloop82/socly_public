@@ -2602,6 +2602,9 @@ function initTreasuryStatementCropZoom() {
   if (!(cropDialog instanceof HTMLElement)) return;
   const cropImage = cropDialog.querySelector('[data-treasury-crop-image]');
   const cropBody = cropDialog.querySelector('[data-treasury-crop-body]');
+  // The same dialog shows statement excerpts and product photos: the button may name the picture.
+  const cropTitle = cropDialog.querySelector('strong');
+  const cropDefaultTitle = cropTitle ? cropTitle.textContent : '';
   let cropZoom = 1;
   const applyCropZoom = (value) => {
     cropZoom = Math.min(8, Math.max(1, Math.round(value * 10) / 10));
@@ -2625,6 +2628,9 @@ function initTreasuryStatementCropZoom() {
       cropImage.hidden = false;
       cropImage.classList.remove('is-broken');
       cropImage.src = button.getAttribute('data-src') || '';
+      if (cropTitle) {
+        cropTitle.textContent = button.getAttribute('data-treasury-crop-title') || cropDefaultTitle;
+      }
       applyCropZoom(1);
       if (cropDialog instanceof HTMLDialogElement && typeof cropDialog.showModal === 'function') {
         cropDialog.showModal();

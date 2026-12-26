@@ -730,6 +730,10 @@ if (array_key_exists('has_document', $values)) {
 </section>
 <?php
 $statementCrops = is_array($statement_crops ?? null) ? $statement_crops : [];
+// Product photos linked to this movement by an add-on (Amazon orders): read-only strip, rendered
+// only when there is at least one picture.
+$productImages = is_array($product_images ?? null) ? $product_images : [];
+$showProductImages = !empty($isEdit) && $productImages !== [];
 ?>
 <?php if (!empty($isEdit) && ($statementCrops !== [] || isset($anomalyByField['statement_evidence']))): ?>
 <section class="tmf-card treasury-statement-evidence">
@@ -754,23 +758,6 @@ $statementCrops = is_array($statement_crops ?? null) ? $statement_crops : [];
             </button>
         <?php endforeach; ?>
     </div>
-    <dialog class="treasury-crop-dialog" data-treasury-crop-dialog>
-        <header class="treasury-crop-dialog-head">
-            <strong><?= e(__('treasury.statement_evidence_title')) ?></strong>
-            <div class="treasury-crop-dialog-tools">
-                <button type="button" class="btn btn-sm btn-ghost" data-treasury-crop-zoom-out
-                    aria-label="<?= e(__('treasury.statement_crop_zoom_out')) ?>" title="<?= e(__('treasury.statement_crop_zoom_out')) ?>">−</button>
-                <button type="button" class="btn btn-sm btn-ghost" data-treasury-crop-reset
-                    title="<?= e(__('treasury.statement_crop_reset')) ?>">100%</button>
-                <button type="button" class="btn btn-sm btn-ghost" data-treasury-crop-zoom-in
-                    aria-label="<?= e(__('treasury.statement_crop_zoom_in')) ?>" title="<?= e(__('treasury.statement_crop_zoom_in')) ?>">+</button>
-                <button type="button" class="btn btn-sm btn-ghost" data-treasury-crop-close><?= e(__('treasury.statement_crop_close')) ?></button>
-            </div>
-        </header>
-        <div class="treasury-crop-dialog-body" data-treasury-crop-body>
-            <img data-treasury-crop-image alt="<?= e(__('treasury.statement_evidence_alt')) ?>">
-        </div>
-    </dialog>
     <?php endif; ?>
     <?php
     // Missing excerpt on a movement imported from a bank statement: offer to cut it now, scoped to
@@ -813,6 +800,51 @@ $statementCrops = is_array($statement_crops ?? null) ? $statement_crops : [];
         </p>
     <?php endif; ?>
 </section>
+<?php endif; ?>
+<?php if ($showProductImages): ?>
+<section class="tmf-card treasury-product-images" data-treasury-product-images>
+    <header class="tmf-card-head">
+        <h2 class="tmf-card-title"><?= e(__('treasury.product_images_title')) ?></h2>
+    </header>
+    <p class="section-lede"><?= e(__('treasury.product_images_hint')) ?></p>
+    <div class="treasury-product-images-strip">
+        <?php // Newest document first from the query: the photos follow the item order of the order. ?>
+        <?php foreach (array_reverse($productImages) as $productImage): ?>
+            <?php $productImageId = (int) ($productImage['id'] ?? 0); ?>
+            <?php if ($productImageId < 1) { continue; } ?>
+            <?php $productImageSrc = url('/treasury/excerpt/' . $productImageId); ?>
+            <?php $productImageTitle = trim((string) ($productImage['title'] ?? '')); ?>
+            <button type="button" class="treasury-product-image" data-treasury-crop-open
+                data-src="<?= e($productImageSrc) ?>"
+                data-treasury-crop-title="<?= e(__('treasury.product_images_preview')) ?>"
+                title="<?= e($productImageTitle !== '' ? $productImageTitle : __('treasury.product_images_preview')) ?>"
+                aria-label="<?= e(__('treasury.product_images_preview')) ?>">
+                <img src="<?= e($productImageSrc) ?>"
+                    alt="<?= e($productImageTitle !== '' ? $productImageTitle : __('treasury.product_images_alt')) ?>"
+                    loading="lazy" decoding="async">
+            </button>
+        <?php endforeach; ?>
+    </div>
+</section>
+<?php endif; ?>
+<?php if ($statementCrops !== [] || $showProductImages): ?>
+<dialog class="treasury-crop-dialog" data-treasury-crop-dialog>
+    <header class="treasury-crop-dialog-head">
+        <strong><?= e(__('treasury.statement_evidence_title')) ?></strong>
+        <div class="treasury-crop-dialog-tools">
+            <button type="button" class="btn btn-sm btn-ghost" data-treasury-crop-zoom-out
+                aria-label="<?= e(__('treasury.statement_crop_zoom_out')) ?>" title="<?= e(__('treasury.statement_crop_zoom_out')) ?>">−</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-treasury-crop-reset
+                title="<?= e(__('treasury.statement_crop_reset')) ?>">100%</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-treasury-crop-zoom-in
+                aria-label="<?= e(__('treasury.statement_crop_zoom_in')) ?>" title="<?= e(__('treasury.statement_crop_zoom_in')) ?>">+</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-treasury-crop-close><?= e(__('treasury.statement_crop_close')) ?></button>
+        </div>
+    </header>
+    <div class="treasury-crop-dialog-body" data-treasury-crop-body>
+        <img data-treasury-crop-image alt="<?= e(__('treasury.statement_evidence_alt')) ?>">
+    </div>
+</dialog>
 <?php endif; ?>
 <?php if (empty($isEdit)): ?>
 <section class="tmf-card" data-treasury-recurring-card <?= $isTransfer ? 'hidden' : '' ?>>
