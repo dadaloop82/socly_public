@@ -531,6 +531,20 @@ used by another order is never proposed. The note always states the invoice: `Fa
 “Associazione” (`data-busy-title`/`data-busy-text`). “Conferma tutti e scrivi nota”
 (`POST /treasury/amazon-orders/match/confirm-all`, `AdminController::confirmAll()`) loops over the
 rows the board still proposes and calls the same `accept()` per movement, flashing the totals.
+Since v1.2.3 the last step also reads the **invoice fields** of every matched movement through
+`AmazonInvoiceFacts::of()` — document type, subject, due date, the “invoice payment” flag and
+whether the real file is attached — and counts the movements that carry a number without a document
+(`counts.nofile`, KPI “Fatture senza file”): a number alone is not an invoice (`complete` needs
+number, type and file). The proposed invoice declares which file it carries (`pdf`, `xml` or none,
+`AmazonInvoiceFacts::fileKind()`) and the fields applying it will fill
+(`AmazonInvoiceFacts::gaps()`, same rules as the write: type only on an expense, date only together
+with the number). Applying writes **only the empty fields** — what the treasurer typed in Prima
+cassa is never overwritten — and attaches the **real AdE file** (PDF when the extension downloaded
+it, else the XML) through `attachInvoiceFile()`: stored in the document archive (deduplicated by
+hash), linked to `treasury` / `movement:{id}` and opened from the row with
+`/treasury/{id}/attachment`. No file in the AdE invoice means no attachment: nothing is invented and
+the row stays “senza file”. The outcome (`attached`, `document_id`) goes into the
+`treasury.amazon_invoice_applied` audit row.
 In Prima cassa the “Prodotti acquistati” card sits **next to** the bank-statement excerpt
 (`.treasury-evidence-grid`): details on the left, a 120 px photo on the right, and the zoom dialog
 fits the picture in both directions at 100% (scrollbars only once zoomed in). Every decision is
@@ -542,7 +556,7 @@ update never loses imported orders; “Azzera dati add-on” empties them on dem
 `addons-src/amazon_orders_reconciliation/` (private repo; `addons-src/` is not part of the public export).
 
 ```bash
-php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.2.1.soclyaddon --incoming
+php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.2.3.soclyaddon --incoming
 ```
 
 ## Revenue Agency invoices (`agenzia_entrate_invoices`)
