@@ -500,6 +500,13 @@ Confirming writes the reference note into the movement through `TreasuryService`
 number, amount, item count, first three items, delivery date, sellers) is **appended** to the
 existing notes — never overwriting them, a repeated block is a no-op and nothing is written when
 there is no room. Movements can be marked “not to reconcile” or restored to the automatic proposal.
+Every row of “Movimenti con controparte Amazon” also prints, under the matched order, the **Prima
+cassa movement** the matcher proposed or the operator picked by hand. Links that leave the wizard
+(the movement of a row, the movements listed in the import analysis, “Apri il movimento”) open a
+`<dialog>` with the bare cash-book card inside an iframe (`embed=1`), so the wizard stays behind the
+popup and closing it goes back to the same step. The warning banner of the import analysis shows
+only when a **mandatory column** is missing: skipped rows (cancelled orders, never-shipped lines)
+are normal in the full report and stay listed below with their reason.
 
 The last step checks the invoice of every matched order (`core` when the movement already carries a
 number and a date, `linked` when the add-on applied one, `missing` otherwise) and proposes a
@@ -512,7 +519,7 @@ never loses imported orders; “Azzera dati add-on” empties them on demand. So
 `addons-src/amazon_orders_reconciliation/` (private repo; `addons-src/` is not part of the public export).
 
 ```bash
-php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.1.0.soclyaddon --incoming
+php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.1.1.soclyaddon --incoming
 ```
 
 ## Revenue Agency invoices (`agenzia_entrate_invoices`)

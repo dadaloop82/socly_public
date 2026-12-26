@@ -10,6 +10,15 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Riconciliazione ordini Amazon** (add-on 1.1.1): in “Matching & Note” ogni riga dei “Movimenti con
+  controparte Amazon” mostra sotto l'ordine anche il **movimento di Prima cassa** trovato dal
+  matcher o scelto a mano (`Movimento di Prima cassa #12 · 12/03/2026 · € 145,90`). Ogni link che
+  esce dal wizard — il movimento di una riga, i movimenti elencati nell'analisi dell'import, “Apri il
+  movimento” nella verifica fatture — si apre in un **popup** con la scheda in un iframe
+  (`embed=1`): il wizard resta dietro e chiudendo il popup si torna allo stesso passo, e se il
+  movimento è stato salvato la pagina si aggiorna. L'avviso del passo 2 compare **solo se manca una
+  colonna obbligatoria**: le righe scartate (ordini annullati, righe mai spedite) sono normali nel
+  report completo e restano elencate sotto con il motivo.
 - **Riconciliazione ordini Amazon** (add-on 1.1.0): il caricamento legge il **report “Items”
   completo** di Amazon Business, esportato con tutte le colonne — l'**importo netto dell'articolo**
   (`Totale netto dell'articolo` / `Item Net Total`, IVA inclusa: è quello che la carta paga), il
