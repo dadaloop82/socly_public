@@ -730,12 +730,18 @@ if (array_key_exists('has_document', $values)) {
 </section>
 <?php
 $statementCrops = is_array($statement_crops ?? null) ? $statement_crops : [];
-// Product photos linked to this movement by an add-on (Amazon orders): read-only strip, rendered
+// Product photos linked to this movement by an add-on (Amazon orders): read-only list, rendered
 // only when there is at least one picture.
 $productImages = is_array($product_images ?? null) ? $product_images : [];
 $showProductImages = !empty($isEdit) && $productImages !== [];
+$showStatementEvidence = !empty($isEdit) && ($statementCrops !== [] || isset($anomalyByField['statement_evidence']));
+$showEvidenceRow = $showStatementEvidence || $showProductImages;
 ?>
-<?php if (!empty($isEdit) && ($statementCrops !== [] || isset($anomalyByField['statement_evidence']))): ?>
+<?php if ($showEvidenceRow): ?>
+<?php // Statement excerpt and product photos sit side by side: one row, less vertical space. ?>
+<div class="treasury-evidence-grid">
+<?php endif; ?>
+<?php if ($showStatementEvidence): ?>
 <section class="tmf-card treasury-statement-evidence">
     <header class="tmf-card-head">
         <h2 class="tmf-card-title">
@@ -807,25 +813,57 @@ $showProductImages = !empty($isEdit) && $productImages !== [];
         <h2 class="tmf-card-title"><?= e(__('treasury.product_images_title')) ?></h2>
     </header>
     <p class="section-lede"><?= e(__('treasury.product_images_hint')) ?></p>
-    <div class="treasury-product-images-strip">
+    <ul class="treasury-product-list">
         <?php // Newest document first from the query: the photos follow the item order of the order. ?>
         <?php foreach (array_reverse($productImages) as $productImage): ?>
             <?php $productImageId = (int) ($productImage['id'] ?? 0); ?>
             <?php if ($productImageId < 1) { continue; } ?>
             <?php $productImageSrc = url('/treasury/excerpt/' . $productImageId); ?>
-            <?php $productImageTitle = trim((string) ($productImage['title'] ?? '')); ?>
-            <button type="button" class="treasury-product-image" data-treasury-crop-open
-                data-src="<?= e($productImageSrc) ?>"
-                data-treasury-crop-title="<?= e(__('treasury.product_images_preview')) ?>"
-                title="<?= e($productImageTitle !== '' ? $productImageTitle : __('treasury.product_images_preview')) ?>"
-                aria-label="<?= e(__('treasury.product_images_preview')) ?>">
-                <img src="<?= e($productImageSrc) ?>"
-                    alt="<?= e($productImageTitle !== '' ? $productImageTitle : __('treasury.product_images_alt')) ?>"
-                    loading="lazy" decoding="async">
-            </button>
+            <?php
+            // Archived title is “Amazon · <item title>”: the item title alone reads better here.
+            $productImageTitle = trim((string) ($productImage['title'] ?? ''));
+            $productImageLabel = trim((string) preg_replace('/^\s*Amazon\s*·\s*/u', '', $productImageTitle));
+            if ($productImageLabel === '') {
+                $productImageLabel = (string) __('treasury.product_images_alt');
+            }
+            $productImageAsin = strtoupper(trim((string) preg_replace('/^asin:/i', '', (string) ($productImage['source_ref'] ?? ''))));
+            if (preg_match('/^[A-Z0-9]{10}$/', $productImageAsin) !== 1) {
+                $productImageAsin = '';
+            }
+            $productImageAdded = substr(trim((string) ($productImage['created_at'] ?? '')), 0, 10);
+            $productImageAdded = $productImageAdded !== '' ? (format_date($productImageAdded) ?: $productImageAdded) : '';
+            ?>
+            <li class="treasury-product-item">
+                <div class="treasury-product-meta">
+                    <strong class="treasury-product-title"><?= e($productImageLabel) ?></strong>
+                    <?php if ($productImageAsin !== '' || $productImageAdded !== ''): ?>
+                        <span class="treasury-product-detail muted">
+                            <?php if ($productImageAsin !== ''): ?>
+                                <?= e(__('treasury.product_images_asin', ['asin' => $productImageAsin])) ?>
+                            <?php endif; ?>
+                            <?php if ($productImageAsin !== '' && $productImageAdded !== ''): ?> · <?php endif; ?>
+                            <?php if ($productImageAdded !== ''): ?>
+                                <?= e(__('treasury.product_images_added', ['date' => $productImageAdded])) ?>
+                            <?php endif; ?>
+                        </span>
+                    <?php endif; ?>
+                </div>
+                <button type="button" class="treasury-product-image" data-treasury-crop-open
+                    data-src="<?= e($productImageSrc) ?>"
+                    data-treasury-crop-title="<?= e($productImageLabel) ?>"
+                    title="<?= e($productImageTitle !== '' ? $productImageTitle : __('treasury.product_images_preview')) ?>"
+                    aria-label="<?= e(__('treasury.product_images_preview')) ?>">
+                    <img src="<?= e($productImageSrc) ?>"
+                        alt="<?= e($productImageLabel) ?>"
+                        loading="lazy" decoding="async">
+                </button>
+            </li>
         <?php endforeach; ?>
-    </div>
+    </ul>
 </section>
+<?php endif; ?>
+<?php if ($showEvidenceRow): ?>
+</div>
 <?php endif; ?>
 <?php if ($statementCrops !== [] || $showProductImages): ?>
 <dialog class="treasury-crop-dialog" data-treasury-crop-dialog>

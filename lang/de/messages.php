@@ -3450,6 +3450,8 @@ return [
         'product_images_hint' => 'Bilder der Artikel der diesem Vorgang zugeordneten Amazon-Bestellung. Zum Vergrößern auf ein Foto klicken.',
         'product_images_preview' => 'Bildvorschau',
         'product_images_alt' => 'Produktbild',
+        'product_images_asin' => 'ASIN :asin',
+        'product_images_added' => 'Hinzugefügt am :date',
         'direction_income' => 'Einnahme',
         'direction_expense' => 'Ausgabe',
         'kind_operating' => 'Operativ',

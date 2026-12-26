@@ -2821,6 +2821,8 @@ return [
         'product_images_hint' => 'Immagini degli articoli dell’ordine Amazon abbinato a questo movimento. Clicca su una foto per ingrandirla.',
         'product_images_preview' => 'Anteprima immagine',
         'product_images_alt' => 'Immagine del prodotto',
+        'product_images_asin' => 'ASIN :asin',
+        'product_images_added' => 'Aggiunta il :date',
         'direction_income' => 'Entrata',
         'direction_expense' => 'Uscita',
         'kind_operating' => 'Operativo',

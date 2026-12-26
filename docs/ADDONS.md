@@ -523,7 +523,18 @@ The last step checks the invoice of every matched order (`core` when the movemen
 number and a date, `linked` when the add-on applied one, `missing` otherwise) and proposes a
 purchase invoice from the **Revenue Agency invoices** add-on when present: first by invoice number
 containing the order number, then by amount inside the order/charge date window; an invoice already
-used by another order is never proposed. Every decision is audited (`treasury.amazon_match_*`,
+used by another order is never proposed. The note always states the invoice: `Fattura <number> del
+<date>` when the movement already carries it, otherwise the `to be checked` line
+(`note_invoice_pending`), which `applyInvoice()` swaps for the real invoice line
+(`AmazonMatcher::dropNoteLine()`). The confirm dialogs of the wizard are not marked as destructive
+(no `data-confirm-danger`), so they keep the core 30-minute snooze, and the busy overlay reads
+“Associazione” (`data-busy-title`/`data-busy-text`). “Conferma tutti e scrivi nota”
+(`POST /treasury/amazon-orders/match/confirm-all`, `AdminController::confirmAll()`) loops over the
+rows the board still proposes and calls the same `accept()` per movement, flashing the totals.
+In Prima cassa the “Prodotti acquistati” card sits **next to** the bank-statement excerpt
+(`.treasury-evidence-grid`): details on the left, a 120 px photo on the right, and the zoom dialog
+fits the picture in both directions at 100% (scrollbars only once zoomed in). Every decision is
+audited (`treasury.amazon_match_*`,
 `treasury.amazon_invoice_*`, `treasury.amazon_images_linked`, `treasury.amazon_orders_reset`) and
 the add-on tables
 (`addon_amazon_runs|orders|items|matches|match_orders|invoices|images`) survive uninstall, so an
@@ -531,7 +542,7 @@ update never loses imported orders; “Azzera dati add-on” empties them on dem
 `addons-src/amazon_orders_reconciliation/` (private repo; `addons-src/` is not part of the public export).
 
 ```bash
-php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.2.0.soclyaddon --incoming
+php tools/addons/addon-tool.php build addons-src/amazon_orders_reconciliation dist/amazon_orders_reconciliation-1.2.1.soclyaddon --incoming
 ```
 
 ## Revenue Agency invoices (`agenzia_entrate_invoices`)

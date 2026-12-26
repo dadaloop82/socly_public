@@ -1,11 +1,12 @@
 {
-    "version": "1.16.10",
-    "released_at": "2026-12-26T12:07:28+00:00",
+    "version": "1.16.12",
+    "released_at": "2026-12-26T14:45:53+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
     "install_guide_url": "https://github.com/dadaloop82/socly_public/blob/main/README.md#updates",
     "changelog": [
+        "**Riconciliazione ordini Amazon** (add-on 1.2.1): rifinito il passo “Matching & Note”. La **nota** scritta nel movimento dichiara sempre lo **stato della fattura**: numero e data quando il movimento la porta già, altr…",
         "**Riconciliazione ordini Amazon** (add-on 1.2.0): le **foto dei prodotti** degli ordini abbinati. In “Matching & Note” ogni ordine mostra le miniature dei primi articoli (`ASIN` → copertina Amazon, oppure l'URL di imm…",
         "**Riconciliazione ordini Amazon** (add-on 1.1.1): in “Matching & Note” ogni riga dei “Movimenti con controparte Amazon” mostra sotto l'ordine anche il **movimento di Prima cassa** trovato dal matcher o scelto a mano (…",
         "**Riconciliazione ordini Amazon** (add-on 1.1.0): il caricamento legge il **report “Items” completo** di Amazon Business, esportato con tutte le colonne — l'**importo netto dell'articolo** (`Totale netto dell'articolo…",
@@ -16,7 +17,6 @@
         "**Settings → Operazioni periodiche**: a small scheduler for the tasks Socly runs by itself. Each operation has its frequency, an enable switch, the last/next run and a **Esegui ora** button; the same registry runs aut…",
         "Gestione Controparti: the counterparties written as a member (**first and last name in any order**) are linked to the member profile, so the movements show the member instead of a generic supplier and the typed name i…",
         "Lists with endless scroll (treasury ledger and member archive): **“select all” now asks** whether the operator means the **whole filtered set** or only the rows already loaded. The whole-set choice posts the current f…",
-        "Prima cassa: the top band shows **restricted funds** (security deposits and member loans, money held for third parties) next to the **free liquidity**, each with a link to its register.",
-        "Pause mini-game (“Stiamo lavorando per te”): the bubbles no longer end after ten pops — the field is endless and every pop makes the bubbles faster. A proper scoreboard shows the current score, the operator's best and…"
+        "Prima cassa: the top band shows **restricted funds** (security deposits and member loans, money held for third parties) next to the **free liquidity**, each with a link to its register."
     ]
 }

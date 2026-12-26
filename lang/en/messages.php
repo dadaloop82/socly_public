@@ -3450,6 +3450,8 @@ return [
         'product_images_hint' => 'Photos of the items of the Amazon order matched to this movement. Click a photo to enlarge it.',
         'product_images_preview' => 'Image preview',
         'product_images_alt' => 'Product image',
+        'product_images_asin' => 'ASIN :asin',
+        'product_images_added' => 'Added on :date',
         'direction_income' => 'Income',
         'direction_expense' => 'Expense',
         'kind_operating' => 'Operating',

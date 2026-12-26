@@ -17317,17 +17317,45 @@ a.treasury-overview-year-step:focus-visible {
   width: 100%;
   height: auto;
 }
-/* Product photos of a matched order (Amazon orders add-on): read-only strip on the movement card.
-   The border sits on the image so an unavailable photo (hidden by the broken-image guard) leaves
-   no empty box behind. */
-.treasury-product-images-strip {
-  display: flex;
-  flex-wrap: wrap;
+/* Statement excerpt and product photos share one row of the movement card: less vertical space. */
+.treasury-evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 0.9rem;
+  align-items: start;
+}
+/* Product photos of a matched order (Amazon orders add-on): read-only list on the movement card.
+   Details on the left, bigger photo on the right; the border sits on the image so an unavailable
+   photo (hidden by the broken-image guard) leaves no empty box behind. */
+.treasury-product-list {
+  display: grid;
   gap: 0.5rem;
-  margin-top: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.treasury-product-item {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.treasury-product-meta {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.treasury-product-title {
+  font-size: 0.9rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.treasury-product-detail {
+  font-size: 0.78rem;
 }
 .treasury-product-image {
   display: block;
+  flex: 0 0 auto;
   margin: 0;
   padding: 0;
   border: 0;
@@ -17339,8 +17367,8 @@ a.treasury-overview-year-step:focus-visible {
 }
 .treasury-product-image img {
   display: block;
-  width: 84px;
-  height: 84px;
+  width: 120px;
+  height: 120px;
   border: 1px solid var(--line, #d7e3df);
   border-radius: 10px;
   background: #fff;
@@ -17352,10 +17380,13 @@ a.treasury-overview-year-step:focus-visible {
   border-color: var(--brand-primary, #0d6e66);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary, #0d6e66) 12%, transparent);
 }
+/* Zoom popup: at 100% the picture fits the box in both directions (no scrollbars); zooming in
+   lets it grow to its zoomed size and the body scrolls to pan it. */
 .treasury-crop-dialog {
   width: min(1100px, 94vw);
-  width: min(1100px, 94vw);
+  max-width: 94vw;
   height: 90vh;
+  max-height: 90vh;
   padding: 0;
   border: 1px solid var(--line, #d7e3df);
   border-radius: 10px;
@@ -17381,16 +17412,30 @@ a.treasury-overview-year-step:focus-visible {
   align-items: center;
 }
 .treasury-crop-dialog-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: calc(90vh - 3.5rem);
   padding: 0.5rem;
-  overflow: auto;
+  overflow: hidden;
   background: #fff;
 }
 .treasury-crop-dialog-body img {
   display: block;
-  width: 100%;
-  max-width: none;
+  width: auto;
+  max-width: 100%;
   height: auto;
+  max-height: 100%;
+  object-fit: contain;
+}
+.treasury-crop-dialog.is-zoomed .treasury-crop-dialog-body {
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow: auto;
+}
+.treasury-crop-dialog.is-zoomed .treasury-crop-dialog-body img {
+  max-width: none;
+  max-height: none;
 }
 .tmf-field-anomaly {
   margin-left: 0.3rem;

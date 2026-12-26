@@ -2608,7 +2608,21 @@ function initTreasuryStatementCropZoom() {
   let cropZoom = 1;
   const applyCropZoom = (value) => {
     cropZoom = Math.min(8, Math.max(1, Math.round(value * 10) / 10));
-    if (cropImage instanceof HTMLImageElement) {
+    if (!(cropImage instanceof HTMLImageElement)) return;
+    // At 100% the picture is sized by CSS (fits the box in both directions, no scrollbars); above
+    // that it takes its zoomed pixel size and the body scrolls so the detail can be panned.
+    if (cropZoom <= 1) {
+      cropImage.style.removeProperty('width');
+      cropImage.style.removeProperty('height');
+      cropDialog.classList.remove('is-zoomed');
+      return;
+    }
+    cropDialog.classList.add('is-zoomed');
+    const naturalWidth = cropImage.naturalWidth || 0;
+    if (naturalWidth > 0) {
+      cropImage.style.width = Math.round(naturalWidth * cropZoom) + 'px';
+      cropImage.style.height = 'auto';
+    } else {
       cropImage.style.width = (cropZoom * 100) + '%';
     }
   };

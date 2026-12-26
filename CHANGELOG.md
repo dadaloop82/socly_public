@@ -10,6 +10,19 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Riconciliazione ordini Amazon** (add-on 1.2.1): rifinito il passo “Matching & Note”. La **nota**
+  scritta nel movimento dichiara sempre lo **stato della fattura**: numero e data quando il movimento
+  la porta già, altrimenti `Fattura: da verificare`, riga che il passo “Verifica fatture” sostituisce
+  con la fattura vera quando la collega. I dialoghi di conferma non sono più marcati come distruttivi:
+  resta l'opzione **“non chiedere più per 30 minuti”** e durante l'invio l'overlay dice
+  **“Associazione”** invece di “Eliminazione”. Sopra l'elenco dei movimenti il pulsante **“Conferma
+  tutti e scrivi nota”** conferma in un clic tutti gli abbinamenti proposti in pagina (stessa logica
+  della conferma singola, esito con i conteggi). Corretta la cella azioni delle tabelle di matching e
+  verifica fatture, che lasciava uno spazio vuoto dopo l'abbinamento. Nella scheda del movimento di
+  Prima cassa la card **“Prodotti acquistati”** sta **in linea** con il ritaglio dell'estratto conto
+  (una riga invece di due), con i dettagli del prodotto a sinistra e la foto più grande (120 px); lo
+  **zoom** si apre in un popup che adatta l'immagine in verticale e in orizzontale, senza barre di
+  scorrimento (compaiono solo ingrandendo oltre il 100%).
 - **Riconciliazione ordini Amazon** (add-on 1.2.0): le **foto dei prodotti** degli ordini abbinati. In
   “Matching & Note” ogni ordine mostra le miniature dei primi articoli (`ASIN` → copertina Amazon,
   oppure l'URL di immagine del CSV quando punta a un host Amazon): la copertina viene scaricata una
