@@ -239,6 +239,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Add-on: icona e voce di menù più corta** (agenzia_entrate_invoices 2.0.6,
+  amazon_orders_reconciliation 1.3.1, bank_statement_import 1.6.1, board_voting 1.2.6,
+  internal_forum 1.1.4, tablet_enrollment 1.0.10): ogni add-on dichiara ora la propria **icona**
+  nella voce di menù (`registerMenu()` `icon` — ricevuta, carrello, banca, scheda, chat, firma) e
+  l'etichetta si accorcia — «Fatture AdE», «Ordini Amazon», «Estratto conto», «Votazioni»,
+  «Forum», «Iscrizione» — così il menù laterale resta leggibile anche con tutti gli add-on attivi.
+  Le etichette sono tradotte in italiano, inglese e tedesco.
 - Prima cassa: **“Modifica selezionati”** keeps the year-scoped fields honest. When the selection
   spans more than one exercise — or, with “tutti i filtrati”, when the ledger filter does not pin a
   single year — **Centro di costo / Progetto** and **Voce del bilancio consuntivo (Modello D)** are
