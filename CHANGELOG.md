@@ -10,6 +10,14 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Bilancio annuale grafico**: ogni scheda anno di «Preventivi e bilanci» ha un pulsante **“Bilancio”**
+  che apre la scheda *Bilancio annuale* di quell'anno (`/budgets?tab=bilancio&year=YYYY#bil-bilancio`).
+  La scheda ha ora cinque grafici in più, tutti dai dati già calcolati del consuntivo: **preventivo vs
+  consuntivo** (entrate e uscite, barre chiare per il preventivo e piene per il consuntivo), **saldo
+  nel tempo** (giacenza di cassa a fine mese), **storico pluriennale** (entrate e uscite degli ultimi
+  cinque anni), **riepilogo RUNTS** per sezione e **saldi per conto** (i conti in rosso in colore
+  d'accento). Dove i dati mancano (RUNTS non compilato, nessuno storico) il pannello mostra il segno
+  “—” invece di un grafico vuoto.
 - **Riconciliazione ordini Amazon** (add-on 1.3.0): l'abbinamento ora usa il **numero di addebito**
   del report Amazon (`charge_id`): le righe con lo stesso numero sono ciò che la carta ha pagato in
   un'unica operazione, quindi la loro somma e la data di pagamento vengono confrontate con il

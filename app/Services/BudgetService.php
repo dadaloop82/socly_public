@@ -1684,6 +1684,15 @@ final class BudgetService
         }
         $closing = round($opening + $actual['income'] - $actual['expense'], 2);
 
+        // Running cash position at each month end: the year's balance trend from the opening
+        // position to the closing one, on the same monthly split as the monthly chart.
+        $monthlyBalance = [];
+        $runningBalance = $opening;
+        foreach ($monthly['income'] as $index => $monthIncome) {
+            $runningBalance += (float) $monthIncome - (float) ($monthly['expense'][$index] ?? 0.0);
+            $monthlyBalance[] = round($runningBalance, 2);
+        }
+
         $accounts = $this->treasury->accountBalances([
             'from' => sprintf('%04d-01-01', $year),
             'to' => sprintf('%04d-12-31', $year),
@@ -1710,10 +1719,39 @@ final class BudgetService
             }
         }
 
+        // History, RUNTS sections and accounts also become charts: the annual report is meant to be
+        // read at a glance, not only as tables.
+        $historyYears = $this->statistics(5)['years'];
+        $historyChart = ['labels' => [], 'income' => [], 'expense' => []];
+        foreach ($historyYears as $historyRow) {
+            $historyChart['labels'][] = (string) (int) ($historyRow['year'] ?? 0);
+            $historyChart['income'][] = round((float) ($historyRow['actual_income'] ?? 0), 2);
+            $historyChart['expense'][] = round((float) ($historyRow['actual_expense'] ?? 0), 2);
+        }
+
+        $runtsChart = ['labels' => [], 'expense' => [], 'income' => []];
+        foreach ($runtsSections as $section) {
+            $runtsChart['labels'][] = (string) ($section['label'] ?? $section['letter'] ?? '');
+            $runtsChart['expense'][] = round((float) ($section['expense'] ?? 0), 2);
+            $runtsChart['income'][] = round((float) ($section['income'] ?? 0), 2);
+        }
+
+        $accountsChart = ['labels' => [], 'balance' => []];
+        foreach ($accounts as $account) {
+            $label = trim((string) ($account['label'] ?? ''));
+            $accountsChart['labels'][] = $label !== '' ? $label : (string) ($account['key'] ?? '');
+            $accountsChart['balance'][] = round((float) ($account['balance'] ?? 0), 2);
+        }
+
         $charts = [
             'flow' => [
                 'labels' => [__('treasury.direction_income'), __('treasury.direction_expense')],
                 'values' => [$actual['income'], $actual['expense']],
+            ],
+            'planned_vs_actual' => [
+                'labels' => [__('budget.annual_income'), __('budget.annual_expense')],
+                'planned' => [$planned['income'], $planned['expense']],
+                'actual' => [$actual['income'], $actual['expense']],
             ],
             'expense_by_category' => [
                 'labels' => array_column(array_slice($categories['expense'], 0, 8), 'label'),
@@ -1724,6 +1762,13 @@ final class BudgetService
                 'values' => array_column(array_slice($categories['income'], 0, 8), 'amount'),
             ],
             'monthly' => $monthly,
+            'balance_trend' => [
+                'labels' => $monthly['labels'],
+                'values' => $monthlyBalance,
+            ],
+            'history' => $historyChart,
+            'runts_sections' => $runtsChart,
+            'accounts' => $accountsChart,
         ];
 
         return [
@@ -1744,7 +1789,7 @@ final class BudgetService
             'accounts' => $accounts,
             'runts_sections' => $runtsSections,
             'charts' => $charts,
-            'history' => $this->statistics(5)['years'],
+            'history' => $historyYears,
         ];
     }
 

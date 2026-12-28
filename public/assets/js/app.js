@@ -19812,6 +19812,319 @@ function initBudgetAnnualCharts() {
     });
   }
 
+  const plannedFlow = data.planned_vs_actual || {};
+  const plannedEl = document.getElementById('chart-budget-annual-planned');
+  if (plannedEl) {
+    const plannedValues = plannedFlow.planned || [];
+    const actualValues = plannedFlow.actual || [];
+    new Chart(plannedEl, {
+      type: 'bar',
+      data: {
+        labels: [
+          i18n.planned_income || 'Planned income',
+          i18n.actual_income || 'Actual income',
+          i18n.planned_expense || 'Planned expense',
+          i18n.actual_expense || 'Actual expense',
+        ],
+        datasets: [{
+          data: [
+            Number(plannedValues[0] ?? 0),
+            Number(actualValues[0] ?? 0),
+            Number(plannedValues[1] ?? 0),
+            Number(actualValues[1] ?? 0),
+          ],
+          // Light = budget, solid = actual, teal = income, accent = expense.
+          backgroundColor: ['rgba(13, 110, 102, 0.38)', brand, 'rgba(184, 74, 27, 0.38)', accent],
+          hoverBackgroundColor: ['rgba(13, 110, 102, 0.55)', '#084B46', 'rgba(184, 74, 27, 0.55)', '#8B3A16'],
+          borderRadius: 6,
+          borderSkipped: false,
+          maxBarThickness: 34,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...moneyTooltip,
+            callbacks: {
+              // The bar label is already the tooltip title: the body carries the amount only.
+              label(ctx) {
+                return formatMoney(ctx.parsed?.y ?? 0, currency);
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { maxRotation: 0, autoSkipPadding: 8 },
+            border: { display: false },
+          },
+          y: {
+            beginAtZero: true,
+            grid: { color: 'rgba(13, 110, 102, 0.08)' },
+            border: { display: false },
+            ticks: {
+              callback(value) {
+                return formatMoney(value, currency, true);
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  const balanceTrend = data.balance_trend || {};
+  const balanceEl = document.getElementById('chart-budget-annual-balance');
+  if (balanceEl) {
+    new Chart(balanceEl, {
+      type: 'line',
+      data: {
+        labels: balanceTrend.labels || [],
+        datasets: [{
+          label: i18n.balance || 'Balance',
+          data: balanceTrend.values || [],
+          borderColor: brand,
+          backgroundColor: 'rgba(13, 110, 102, 0.14)',
+          fill: true,
+          tension: 0.35,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          pointBackgroundColor: brand,
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...moneyTooltip,
+            callbacks: {
+              label(ctx) {
+                const label = ctx.dataset.label || '';
+                return `${label}: ${formatMoney(ctx.parsed?.y ?? 0, currency)}`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { maxRotation: 0, autoSkipPadding: 8 },
+            border: { display: false },
+          },
+          y: {
+            grid: { color: 'rgba(13, 110, 102, 0.08)' },
+            border: { display: false },
+            ticks: {
+              callback(value) {
+                return formatMoney(value, currency, true);
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  const history = data.history || {};
+  const historyEl = document.getElementById('chart-budget-annual-history');
+  if (historyEl) {
+    new Chart(historyEl, {
+      type: 'bar',
+      data: {
+        labels: history.labels || [],
+        datasets: [
+          {
+            label: i18n.income || 'Income',
+            data: history.income || [],
+            backgroundColor: 'rgba(13, 110, 102, 0.82)',
+            hoverBackgroundColor: '#084B46',
+            borderRadius: 6,
+            borderSkipped: false,
+            maxBarThickness: 26,
+          },
+          {
+            label: i18n.expense || 'Expense',
+            data: history.expense || [],
+            backgroundColor: 'rgba(184, 74, 27, 0.78)',
+            hoverBackgroundColor: '#8B3A16',
+            borderRadius: 6,
+            borderSkipped: false,
+            maxBarThickness: 26,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: chartLegendOptions(2, 'top'),
+          tooltip: {
+            ...moneyTooltip,
+            callbacks: {
+              label(ctx) {
+                const label = ctx.dataset.label || '';
+                return `${label}: ${formatMoney(ctx.parsed?.y ?? 0, currency)}`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { maxRotation: 0, autoSkipPadding: 8 },
+            border: { display: false },
+          },
+          y: {
+            beginAtZero: true,
+            grid: { color: 'rgba(13, 110, 102, 0.08)' },
+            border: { display: false },
+            ticks: {
+              callback(value) {
+                return formatMoney(value, currency, true);
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  const runtsChart = data.runts_sections || {};
+  const runtsEl = document.getElementById('chart-budget-annual-runts');
+  if (runtsEl) {
+    const runtsLabels = runtsChart.labels || [];
+    new Chart(runtsEl, {
+      type: 'bar',
+      data: {
+        labels: runtsLabels,
+        datasets: [
+          {
+            label: i18n.expense || 'Expense',
+            data: runtsChart.expense || [],
+            backgroundColor: 'rgba(184, 74, 27, 0.78)',
+            hoverBackgroundColor: '#8B3A16',
+            borderRadius: 6,
+            borderSkipped: false,
+            maxBarThickness: 18,
+          },
+          {
+            label: i18n.income || 'Income',
+            data: runtsChart.income || [],
+            backgroundColor: 'rgba(13, 110, 102, 0.82)',
+            hoverBackgroundColor: '#084B46',
+            borderRadius: 6,
+            borderSkipped: false,
+            maxBarThickness: 18,
+          },
+        ],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: chartLegendOptions(2, 'top'),
+          tooltip: {
+            ...moneyTooltip,
+            callbacks: {
+              label(ctx) {
+                const label = ctx.dataset.label || '';
+                return `${label}: ${formatMoney(ctx.parsed?.x ?? 0, currency)}`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            grid: { color: 'rgba(13, 110, 102, 0.08)' },
+            border: { display: false },
+            ticks: {
+              callback(value) {
+                return formatMoney(value, currency, true);
+              },
+            },
+          },
+          y: {
+            grid: { display: false },
+            border: { display: false },
+            ticks: {
+              autoSkip: false,
+              callback(value) {
+                const label = String(runtsLabels[Number(value)] || '');
+                return label.length > 28 ? `${label.slice(0, 27)}…` : label;
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  const accountsChart = data.accounts || {};
+  const accountsEl = document.getElementById('chart-budget-annual-accounts');
+  if (accountsEl) {
+    const balances = accountsChart.balance || [];
+    new Chart(accountsEl, {
+      type: 'bar',
+      data: {
+        labels: accountsChart.labels || [],
+        datasets: [{
+          data: balances,
+          // Negative positions (overdrawn wallets) stand out in the accent colour.
+          backgroundColor: balances.map((value) => (Number(value) < 0 ? 'rgba(184, 74, 27, 0.78)' : 'rgba(13, 110, 102, 0.82)')),
+          hoverBackgroundColor: balances.map((value) => (Number(value) < 0 ? '#8B3A16' : '#084B46')),
+          borderRadius: 6,
+          borderSkipped: false,
+          maxBarThickness: 34,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...moneyTooltip,
+            callbacks: {
+              // The account name is already the tooltip title: the body carries the balance only.
+              label(ctx) {
+                return formatMoney(ctx.parsed?.y ?? 0, currency);
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { maxRotation: 0, autoSkipPadding: 8 },
+            border: { display: false },
+          },
+          y: {
+            grid: { color: 'rgba(13, 110, 102, 0.08)' },
+            border: { display: false },
+            ticks: {
+              callback(value) {
+                return formatMoney(value, currency, true);
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
   root.dataset.chartsReady = '1';
 }
 
