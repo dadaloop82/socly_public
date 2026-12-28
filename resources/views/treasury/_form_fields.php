@@ -663,6 +663,11 @@ if (array_key_exists('has_document', $values)) {
 $hasWithholding = $selectedDirection === 'expense' && !empty($values['has_withholding']);
 $withholdingBase = (string) ($values['withholding_base'] ?? '') === 'gross' ? 'gross' : 'net';
 $withholdingRate = trim((string) ($values['withholding_rate'] ?? ''));
+if ($withholdingRate === '') {
+    // Never a blank rate: an old movement without one, or the box ticked on a movement that had
+    // none, shows the usual 20% straight away (what gets typed is still what gets saved).
+    $withholdingRate = '20';
+}
 ?>
 <section class="tmf-card" data-treasury-withholding-card data-treasury-expense-fields
     data-msg-withholding-formula="<?= e(__('treasury.withholding_formula', ['net' => ':net', 'tax' => ':tax', 'gross' => ':gross'])) ?>"

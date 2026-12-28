@@ -106,7 +106,9 @@ if ($old !== []) {
         'budget_item_id' => '',
         'budget_prev_year' => '',
         'has_withholding' => '',
-        'withholding_rate' => '',
+        // Ritenuta d’acconto: the field is never left blank — 20% is the rate of the usual
+        // professional withholding (the operator still types whatever applies, e.g. 4%).
+        'withholding_rate' => '20',
         'withholding_base' => 'net',
         'payment_method' => '',
         'account' => '',
