@@ -1715,14 +1715,26 @@ final class TreasuryCsvService
                 } else {
                     $manualRunts = $this->matchRuntsLine($runtsRaw);
                 }
-                // The category cannot tell which Model D line the association uses: during the
-                // import only an explicit CSV/value-map choice, the “Intuisci” guess or the chosen
-                // default is accepted, otherwise the movement stays without a line.
+                // During the import only an explicit CSV/value-map choice, the “Intuisci” guess (the
+                // line of the twin rows, otherwise the line recognised from the words of the row and
+                // the category) or the chosen default is accepted, otherwise the movement stays
+                // without a line.
                 $manualRunts = strtoupper(trim($manualRunts));
                 if ($manualRunts === '' && $guessRunts) {
                     $guessedRunts = strtoupper(trim((string) ($guess['runts_line'] ?? '')));
                     if ($guessedRunts !== '' && RuntsReportService::isKnownLine($guessedRunts, $direction)) {
                         $manualRunts = $guessedRunts;
+                    }
+                    if ($manualRunts === '') {
+                        $suggestedRunts = strtoupper($this->treasury->guessRuntsLine(
+                            $direction,
+                            $categoryKey,
+                            (string) ($values['description'] ?? ''),
+                            (string) ($values['beneficiary'] ?? '')
+                        ));
+                        if ($suggestedRunts !== '' && RuntsReportService::isKnownLine($suggestedRunts, $direction)) {
+                            $manualRunts = $suggestedRunts;
+                        }
                     }
                 }
                 if ($manualRunts === '' && !$guessRunts) {

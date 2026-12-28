@@ -174,22 +174,30 @@ final class RuntsReportService
         'donation' => ['income' => 'A-I4'],
         'five_per_thousand' => ['income' => 'A-I5'],
         'institutional_activities' => ['income' => 'A-I7', 'expense' => 'A-E2'],
-        'sponsorship' => ['income' => 'B-I3'],
-        'commercial_sales' => ['income' => 'B-I3', 'expense' => 'B-E5'],
-        'events' => ['income' => 'C-I1', 'expense' => 'C-E1'],
+        // Sections B (attività diverse) and C (raccolte fondi) are only for a real commercial
+        // activity or a declared fundraising campaign: a sponsorship, a ticket or an event of an
+        // association that works for the public interest is still section A.
+        'sponsorship' => ['income' => 'A-I4'],
+        'commercial_sales' => ['income' => 'A-I7', 'expense' => 'B-E5'],
+        'events' => ['income' => 'A-I7', 'expense' => 'A-E2'],
         'financial_income' => ['income' => 'D-I1'],
         'rent' => ['expense' => 'A-E3'],
         'utilities' => ['expense' => 'A-E2'],
         'supplies' => ['expense' => 'A-E1'],
-        'event_costs' => ['expense' => 'C-E1'],
-        'volunteer_reimbursement' => ['expense' => 'A-E5'],
-        'personnel' => ['expense' => 'A-E4'],
+        'event_costs' => ['expense' => 'A-E2'],
+        'volunteer_reimbursement' => ['expense' => 'A-E5', 'income' => 'A-I10'],
+        // “Compensi, collaborazioni e personale”: fees and collaborations are services, a real
+        // payroll is recognised by its words (busta paga, stipendi, contributi INPS) or chosen.
+        'personnel' => ['expense' => 'A-E2'],
         'services_consulting' => ['expense' => 'A-E2'],
-        'insurance' => ['expense' => 'A-E2'],
+        // A premium refund is “altre entrate”, never a charge of the financial section.
+        'insurance' => ['expense' => 'A-E2', 'income' => 'A-I10'],
         'maintenance' => ['expense' => 'A-E2'],
-        'equipment' => ['expense' => 'INV-E1'],
-        'marketing_promo' => ['expense' => 'E-E2'],
-        'taxes' => ['expense' => 'E-E5'],
+        // Consumption default: durable goods (immobilizzazioni) are recognised by the words of the
+        // movement, see KEYWORD_RULES, or chosen by hand.
+        'equipment' => ['expense' => 'A-E1'],
+        'marketing_promo' => ['expense' => 'A-E2'],
+        'taxes' => ['expense' => 'E-E5', 'income' => 'A-I10'],
         'bank_fees' => ['expense' => 'D-E1'],
         // “Rapporti finanziari con i soci”: the money received and the money given are financings and
         // loans (rows 79–82), their settlements close them, the interest stays among the financial
@@ -208,6 +216,73 @@ final class RuntsReportService
         'security_deposit' => ['expense' => 'INV-E3', 'income' => 'INV-I3'],
         'internal_transfer' => ['expense' => self::INTERNAL_LINE, 'income' => self::INTERNAL_LINE],
         'cash_deposit_withdrawal' => ['expense' => self::INTERNAL_LINE, 'income' => self::INTERNAL_LINE],
+    ];
+
+    /**
+     * Words of the movement (description, counterparty, notes) that identify a Model D item. Each
+     * entry is [pattern, item, strong]: a strong rule overrides the treasury category (a delegated
+     * F24 is a tax, a SIAE invoice is a service, “busta paga” is payroll, a projector is an
+     * investment); a weak rule only helps when the category has no mapping of its own (custom
+     * categories, “Altro”). First matching rule wins, so specific rules come before generic ones.
+     * They feed the automatic item of a movement whose Model D line was left on “automatic”; the
+     * operator can always overwrite the result.
+     *
+     * @var array<string,list<array{0:string,1:string,2?:bool}>> direction ⇒ list of [pattern, item, strong]
+     */
+    private const KEYWORD_RULES = [
+        'expense' => [
+            // Refunds of financings and loans (before the generic “prestito” rules).
+            ['~\b(rimborso|restituzione|estinzione)\b.*\b(prestito|finanziament|anticipo)~', 'INV-E4', true],
+            ['~\b(concessione|erogazione)\b.*\bprestito\b~', 'INV-E3', true],
+            // Payroll of employees (before the generic fees).
+            ['~\b(busta paga|stipend\w*|retribuzion\w*|contributi (inps|previdenziali)|cedolin\w*)~', 'A-E4', true],
+            // Tributes, F24 and taxes.
+            ['~\bf24\b|\b(agenzia (delle )?entrate|erario|ravvedimento|irap|ires)~', 'E-E5', true],
+            // Stamp duty and bank charges.
+            ['~\b(imposta di bollo|bollo (conto|e/c)|commission[ei] (bancar|pos|e spese)|spese bancar\w*|costo bonifico|canone (mensile )?del conto)~', 'D-E1', true],
+            // Rent of the premises.
+            ['~\b(affitt\w*|locazione|fitto|pigione)~', 'A-E3', true],
+            // Projection rights, SIAE, music licences.
+            ['~\b(siae|diritti (di )?(proiezion\w*|film|d.autore)|licenz[ae] musical\w*|mplc)~', 'A-E2', true],
+            // Durable goods: investments (immobilizzazioni).
+            ['~\b(proiettore|proiettori|videoproiettore|impianto|attrezzatur\w*|arredo|notebook|computer|server|stampante|schermo|strumenti musicali|immobilizzazion\w*)~', 'INV-E1', true],
+            // Fees, services and hospitality: collaborators, artists, professionals.
+            ['~\b(compens\w*|prestazion\w*|collaborazion\w*|consulenz\w*|onorari\w*|hotel|albergo|ospitalit\w*)~', 'A-E2', true],
+            // Insurances and policies.
+            ['~\b(assicurazion\w*|polizza)\b~', 'A-E2'],
+            // Utilities, software and subscriptions.
+            ['~\b(enel|edison|seab|wind ?tre|vodafone|iliad|aruba|utenz\w*|energia elettrica|telefon\w*|internet|hosting|dominio|software|abbonament\w*|zoom|google workspace|microsoft 365|facebook|whatsapp|wix|netflix|vimeo|webador|itunes)~', 'A-E2'],
+            // Reimbursement to volunteers.
+            ['~\brimbors[oi] (spese|volontari|soci)~', 'A-E5'],
+            // Promotion and printing.
+            ['~\b(promozion\w*|stampa|poster|locandin\w*|volantin\w*|pubblicit\w*|tipografia)~', 'A-E2'],
+            // Stationery, consumables and refreshments.
+            ['~\b(cancelleri\w*|materiale di consumo|materie prime|sussidiari\w*|alimentari|rinfresco|bibite|bevande|snack)~', 'A-E1'],
+            // Taxes, penalties and collection files of custom categories.
+            ['~\b(tribut\w*|cartella|riscossion\w*|pignorament\w*|sopravvenienz\w*|sanzion\w*)\b~', 'E-E5'],
+        ],
+        'income' => [
+            // 5 per mille.
+            ['~(5 ?x ?1000|cinque per mille|5 per mille)~', 'A-I5', true],
+            // Internal transfers and petty cash.
+            ['~\b(fondo cassa|giroconto|trasferimento (interno|tra conti)|versamento (in banca|contanti))~', 'X1', true],
+            // Repayment of a loan the association gave (before the loans received).
+            ['~\b(rimborso|restituzione)\b.*\b(prestito|finanziament)~', 'INV-I3', true],
+            // Loans and financings received.
+            ['~\b(prestito|mutuo|anticipo fatt\w*|finanziamento (ricevuto|socio|infruttifero)|fido)~', 'INV-I4', true],
+            // Interest and financial income.
+            ['~\b(interessi (attivi|bancari|creditori)|proventi finanziari)~', 'D-I1', true],
+            // Membership fees, cards, enrolments.
+            ['~\b(quota (associativa|sociale|di iscrizione|d.iscrizione)|tesseramento|tessera (socio|associativa)|socio (onorario|sostenitore)|iscrizione (socio|annuale|all.associazione))~', 'A-I1', true],
+            // Public grants: a contribution coming from a public body.
+            ['~\b(contribut\w*|finanziament\w*|sovvenzion\w*|band[oi])\b.*\b(provincia|comune|regione|municipio|ente pubblico|pubblic\w*|stato|europa|comunit\w*|fondazione)~', 'A-I8', true],
+            // Donations and sponsorships of the institutional activity.
+            ['~\b(donazion\w*|erogazion[ei] liberal\w*|sponsorizzazion\w*|offerta libera|beneficenza)~', 'A-I4'],
+            // Refunds, chargebacks and roundings: never a membership fee.
+            ['~\b(rimborso (spese|premio|assicurativ\w*|spese bancarie)|storno|arrotondament\w*|riaccredit\w*)~', 'A-I10'],
+            // Tickets, passes, presales, sales and services to third parties.
+            ['~\b(bigliett\w*|abbonament\w*|ingress[oi]|prevendit\w*|ticket|cassett\w*|incass[oi]|vendita|dvd|spettacol\w*|corso|workshop|laboratori|proiezion\w*)~', 'A-I7'],
+        ],
     ];
 
     public function __construct(private readonly Database $db)
@@ -382,6 +457,80 @@ final class RuntsReportService
         }
         // Custom categories: they end up among the "others" of section A and remain editable.
         return $direction === 'income' ? 'A-I10' : 'A-E5';
+    }
+
+    /**
+     * Model D item recognised from the words of the movement (description and counterparty — the
+     * notes are an internal memo and may quote anything, so they are not read): empty when no rule
+     * matches. With `$strongOnly` only the rules that override the category are tried. The text is
+     * lower-cased and stripped of the accents, so the same rule covers “Assicurazione” and
+     * “ASSICURAZIONE”, “perché” and “perche”.
+     */
+    public static function keywordLine(
+        string $direction,
+        string $description = '',
+        string $beneficiary = '',
+        bool $strongOnly = false
+    ): string {
+        $direction = $direction === 'income' ? 'income' : 'expense';
+        $text = self::ruleText($description . ' ' . $beneficiary);
+        if ($text === '') {
+            return '';
+        }
+        foreach (self::KEYWORD_RULES[$direction] ?? [] as $rule) {
+            if ($strongOnly && empty($rule[2])) {
+                continue;
+            }
+            if (preg_match((string) $rule[0], $text) === 1) {
+                return (string) $rule[1];
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Model D item recognised from what was entered: a strong rule of the text wins, otherwise the
+     * category map, and when the category has no mapping of its own (custom categories, “Altro”)
+     * the remaining rules of the text suggest the item. This is what the “automatic” item of a
+     * movement means: the operator only chooses the item when the suggestion is wrong.
+     */
+    public static function suggestLine(
+        string $direction,
+        string $category,
+        string $description = '',
+        string $beneficiary = ''
+    ): string {
+        $strong = self::keywordLine($direction, $description, $beneficiary, true);
+        if ($strong !== '') {
+            return $strong;
+        }
+        $mapped = self::lineForCategory($category, $direction);
+        if (!self::isFallbackLine($mapped, $direction === 'income' ? 'income' : 'expense')) {
+            return $mapped;
+        }
+        $keyword = self::keywordLine($direction, $description, $beneficiary);
+
+        return $keyword !== '' ? $keyword : $mapped;
+    }
+
+    /**
+     * Text prepared for the keyword rules: lower case, accents folded, blanks collapsed.
+     */
+    private static function ruleText(string $text): string
+    {
+        $text = mb_strtolower(trim($text));
+        if ($text === '') {
+            return '';
+        }
+        $text = strtr($text, [
+            'à' => 'a', 'á' => 'a', 'â' => 'a', 'ä' => 'a',
+            'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e',
+            'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i',
+            'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'ö' => 'o',
+            'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u',
+            'ç' => 'c', 'ñ' => 'n',
+        ]);
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
     }
 
     /**

@@ -2284,6 +2284,81 @@ final class TreasuryService
     }
 
     /**
+     * RUNTS item (Model D) recognised from what was entered, used when the operator leaves the
+     * item on “automatic”:
+     *  1. the words of the movement that identify the item on their own — `RuntsReportService`
+     *     strong rules: F24, SIAE, rent, bank charges, payroll, loan refunds, durable goods;
+     *  2. the category map, when the category has its own explicit mapping;
+     *  3. for a category without mapping (custom categories, “Altro”): the remaining rules of the
+     *     text, otherwise the item the association already uses for the same counterparty (same
+     *     direction, at least two classified movements and a clear majority, so a counterparty
+     *     paid for different things — e.g. the municipality as landlord and as grantor — imposes
+     *     nothing);
+     *  4. the fallback of the category (A-E5 / A-I10).
+     */
+    public function guessRuntsLine(
+        string $direction,
+        string $category,
+        string $description = '',
+        string $beneficiary = ''
+    ): string {
+        $direction = $direction === 'income' ? 'income' : 'expense';
+        $suggested = RuntsReportService::suggestLine($direction, $category, $description, $beneficiary);
+        if (!RuntsReportService::isFallbackLine($suggested, $direction)) {
+            return $suggested;
+        }
+        $history = $this->runtsLineFromHistory($direction, $beneficiary);
+
+        return $history !== '' ? $history : $suggested;
+    }
+
+    /**
+     * Item used by the movements of the same counterparty in the same direction: empty when the
+     * counterparty is unknown, the samples are fewer than two or there is no clear majority.
+     */
+    private function runtsLineFromHistory(string $direction, string $beneficiary): string
+    {
+        $beneficiary = trim($beneficiary);
+        if (mb_strlen($beneficiary) < 3) {
+            return '';
+        }
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT runts_line, COUNT(*) AS samples
+                 FROM treasury_movements
+                 WHERE direction = :dir
+                   AND superseded_at IS NULL
+                   AND runts_line IS NOT NULL AND TRIM(runts_line) <> ''
+                   AND LOWER(TRIM(beneficiary)) = LOWER(:beneficiary)
+                 GROUP BY runts_line
+                 ORDER BY samples DESC, runts_line ASC
+                 LIMIT 2",
+                ['dir' => $direction, 'beneficiary' => $beneficiary]
+            );
+        } catch (\Throwable) {
+            return '';
+        }
+        $top = $rows[0] ?? null;
+        if ($top === null) {
+            return '';
+        }
+        $line = strtoupper(trim((string) ($top['runts_line'] ?? '')));
+        if ($line === '' || $line === RuntsReportService::INTERNAL_LINE
+            || !RuntsReportService::isKnownLine($line, $direction)) {
+            return '';
+        }
+        $samples = (int) ($top['samples'] ?? 0);
+        $second = (int) ($rows[1]['samples'] ?? 0);
+        if ($samples < 2) {
+            return '';
+        }
+        if ($second > 0 && $samples < $second * 2) {
+            return '';
+        }
+        return $line;
+    }
+
+    /**
      * Unique budget line for this category + direction in the movement’s fiscal year.
      * Returns null when none or more than one line matches (never guess).
      */
@@ -2607,10 +2682,12 @@ final class TreasuryService
                 $original = trim((string) ($originals[$field] ?? ''));
                 $sameAsOriginal = $original !== '' && $current === $original;
                 if (!$sameAsOriginal && $field === 'runts_line' && $current !== '') {
-                    // Item automatically derived from the category: still to be classified.
-                    $automatic = strtoupper(RuntsReportService::lineForCategory(
+                    // Item automatically derived from what was entered: still to be classified.
+                    $automatic = strtoupper(RuntsReportService::suggestLine(
+                        (string) ($row['direction'] ?? 'expense'),
                         (string) ($row['category'] ?? ''),
-                        (string) ($row['direction'] ?? 'expense')
+                        (string) ($row['description'] ?? ''),
+                        (string) ($row['beneficiary'] ?? '')
                     ));
                     $sameAsOriginal = $automatic !== '' && strtoupper($current) === $automatic;
                 }
@@ -4639,7 +4716,8 @@ final class TreasuryService
                 continue;
             }
             $row = $this->db->fetch(
-                'SELECT id, direction, category, runts_line, budget_item_id, budget_item_none, movement_date
+                'SELECT id, direction, category, runts_line, budget_item_id, budget_item_none, movement_date,
+                        description, beneficiary
                  FROM treasury_movements WHERE id = :id',
                 ['id' => $id]
             );
@@ -4657,10 +4735,12 @@ final class TreasuryService
             if (isset($payload['runts_line'])) {
                 $current = strtoupper(trim((string) ($row['runts_line'] ?? '')));
                 $original = strtoupper(trim((string) ($originals['runts_line'] ?? '')));
-                // Value automatically derived from the category: it is still "to be classified".
-                $automatic = strtoupper(RuntsReportService::lineForCategory(
+                // Value automatically derived from what was entered: it is still "to be classified".
+                $automatic = strtoupper(RuntsReportService::suggestLine(
+                    (string) ($row['direction'] ?? 'expense'),
                     (string) ($row['category'] ?? ''),
-                    (string) ($row['direction'] ?? 'expense')
+                    (string) ($row['description'] ?? ''),
+                    (string) ($row['beneficiary'] ?? '')
                 ));
                 if ($current === '' || $current === $original || ($automatic !== '' && $current === $automatic)) {
                     $update['runts_line'] = $payload['runts_line'];
@@ -6217,18 +6297,10 @@ final class TreasuryService
             && $memberFinancialDirection !== $direction) {
             return ['ok' => false, 'errors' => ['category' => __('treasury.category_direction_mismatch')]];
         }
-        // RUNTS item (Model D) of the movement: explicit choice, otherwise suggested by the category.
-        // The CSV importer passes “__none__” because it cannot know the association's Model D line.
+        // RUNTS item (Model D) of the movement: the value is decided further down, once the
+        // description, the counterparty and the notes are parsed (the automatic choice reads them).
+        // The CSV importer passes “__none__” to leave the item out.
         $runtsInput = trim((string) ($input['runts_line'] ?? ''));
-        $existingRunts = $existing !== null ? trim((string) ($existing['runts_line'] ?? '')) : null;
-        $runtsLine = $runtsInput === '__none__'
-            || ($runtsInput === '' && $existingRunts === '')
-            ? null
-            : RuntsReportService::normalizeLine(
-                $runtsInput,
-                (string) ($categoryResult['key'] ?? ''),
-                $direction
-            );
         // "Account" (wallet: where the money sits) and "method" (how it moved) are
         // two different things and therefore two different columns.
         $account = self::normalizeAccount((string) ($input['account'] ?? ''));
@@ -6324,6 +6396,29 @@ final class TreasuryService
         // endangers the description that ends up in the reports.
         $notes = trim((string) ($input['notes'] ?? ''));
         $notes = $notes !== '' ? mb_substr($notes, 0, self::NOTES_MAX_LENGTH) : '';
+
+        // RUNTS item (Model D) of the movement: an explicit, valid choice of the operator wins;
+        // otherwise the item is recognised from what was entered (words of the movement, category,
+        // movements of the same counterparty already classified). The CSV importer passes
+        // “__none__” to leave the row without an item.
+        $runtsLine = null;
+        if ($runtsInput === '__none__') {
+            $runtsLine = null;
+        } elseif ($isTransfer) {
+            // A internal transfer stays out of the Model D tables: the internal item, when set.
+            $runtsLine = $runtsInput !== '' || trim((string) ($existing['runts_line'] ?? '')) !== ''
+                ? RuntsReportService::INTERNAL_LINE
+                : null;
+        } elseif (strtoupper($runtsInput) !== '' && RuntsReportService::isKnownLine(strtoupper($runtsInput), $direction)) {
+            $runtsLine = strtoupper($runtsInput);
+        } else {
+            $runtsLine = $this->guessRuntsLine(
+                $direction,
+                (string) ($categoryResult['key'] ?? ''),
+                $description,
+                $beneficiary
+            );
+        }
 
         $budgetItemId = 0;
         $budgetItemPrevYear = 0;
