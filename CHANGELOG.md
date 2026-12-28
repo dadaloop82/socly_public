@@ -123,6 +123,19 @@ every 100 patches bump the series, and each bump is published to this rep come o
   to the movement notes without ever overwriting what is already written. The last step shows
   whether the invoice is already in the movement, applied by the add-on or missing, and proposes
   the purchase invoice from the Revenue Agency invoices add-on when that add-on is active.
+- **Import estratto conto** (add-on 1.6.0): l'import non scrive più un secondo movimento quando in
+  Prima cassa c'è già lo stesso movimento — prima di registrare ogni riga l'**elenco dei movimenti
+  viene riletto**: se una riga corrisponde a un movimento esistente (codice SEPA/POS/disposizione,
+  oppure stesso giorno, stesso importo e stessa causale) la riga viene **collegata** a quel movimento
+  e i campi vuoti completati, e il report e il registro di audit li contano tra i “collegati”. Una
+  riga con lo stesso giorno, verso e importo di un movimento scritto con un'altra parola non crea più
+  un doppione in silenzio: l'operatore viene avvisato di quale movimento è già presente. L'import
+  **dimostra anche che l'estratto conto torna**: i saldi iniziale e finale stampati sui banner *Saldo
+  iniziale/finale* vengono letti (mai importati come movimenti) e conservati sul documento e, se
+  saldo iniziale più righe lette non fa il saldo finale, la schermata di revisione lo dice **prima**
+  dell'import (`balance_mismatch`). Subito dopo l'import il saldo finale dell'estratto conto viene
+  confrontato con il saldo di Prima cassa di quel conto alla data dell'estratto conto: una differenza
+  compare nel report e nel registro di audit (evento `treasury.bank_statement_balance_mismatch`).
 - Bank-statement import (add-on 1.5.11): the decisions already taken by the operator are applied by
   the anomaly analysis too. The re-read of an archived statement now goes through the same learned
   values as the upload — renamed counterparties, learned category/payment method/RUNTS line/cost

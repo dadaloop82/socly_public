@@ -1433,18 +1433,54 @@ final class TreasuryController extends BaseController
         $query = count($names) === 1
             ? ['beneficiary' => $names[0]]
             : ['names' => $names];
+        $this->renderMovementsPopup($query, $label, count($names) > 1);
+    }
+
+    /**
+     * Ledger drill-down behind any figure: every row/link built with `movements_url()` lands here
+     * and gets the same read-only list inside the movements dialog. The filters are the ledger
+     * ones, so the popup and “Apri in Prima cassa” always list the same movements. `label` only
+     * travels for the dialog heading and is dropped before the ledger link is rebuilt.
+     */
+    public function ledgerMovements(Request $request): void
+    {
+        require_component('treasury');
+        $query = [];
+        foreach ($request->all() as $key => $value) {
+            if ((string) $key === 'label') {
+                continue;
+            }
+            $query[(string) $key] = $value;
+        }
+        $label = trim((string) preg_replace('/\s+/u', ' ', (string) $request->input('label', '')));
+        if (mb_strlen($label) > 190) {
+            $label = mb_substr($label, 0, 190);
+        }
+        $this->renderMovementsPopup($query, $label, true);
+    }
+
+    /**
+     * Bare movements list for the dialog (`layouts/embed`): the counterparty popup shows the name
+     * in the page head, the generic drill-down only the count (the dialog head carries the title).
+     *
+     * @param array<string,mixed> $query ledger query string (same parameters as `/treasury`)
+     */
+    private function renderMovementsPopup(array $query, string $label, bool $showCounterparty): void
+    {
         $filters = $this->ledgerFilters(new Request('GET', '/treasury', $query, [], [], []));
         $limit = 100;
         $total = $this->treasury->ledgerTotal('', $filters);
         $ledger = $this->treasury->ledger($limit, '', 'date_desc', $filters, 0);
+        $queryString = $query === [] ? '' : '?' . http_build_query($query);
         $this->render('treasury/supplier_movements', [
-            'title' => __('treasury.supplier_movements_title', ['name' => $label]),
-            'beneficiary' => $label,
-            'beneficiaries' => $names,
+            'title' => $label !== '' ? $label : (string) __('treasury.movements_popup_title'),
+            'popup_title' => $showCounterparty ? $label : '',
+            'show_counterparty' => $showCounterparty,
             'movements' => is_array($ledger['movements'] ?? null) ? $ledger['movements'] : [],
             'total' => $total,
             'currency' => $this->currency,
-            'ledger_url' => url('/treasury?' . http_build_query($query)),
+            'ledger_url' => url('/treasury' . $queryString),
+            'ledger_return' => '/treasury' . $queryString,
         ], 'layouts/embed');
     }
 

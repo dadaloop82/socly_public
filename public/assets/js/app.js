@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initLiveFilters(document);
   initTreasuryCategory(document);
   initTreasuryEmbedSaved();
-  initSupplierMovements();
+  initMovementsDialog();
   initLeaveGuards(document);
   initConfirmForms(document);
   initConfirmLinks(document);
@@ -16104,24 +16104,41 @@ function initTreasuryEmbedSaved() {
 }
 
 /**
- * “Gestione controparti”: “Filtra i movimenti” opens the counterparty's movements in a dialog with
- * the bare ledger list inside an iframe (the same pattern as the add-on movement editor), so the
- * counterparty page stays behind the popup. The movement card opens in the same iframe with
- * `embed=1`; a “back” button in the dialog head returns to the list, and the counterparty figures
- * are refreshed when the popup closes after an edit. Without JS the links open the normal pages.
+ * Movements drill-down: every row or link marked `data-movements-popup` (counterparties, budgets,
+ * reports, statistics) opens the movements behind a figure in a dialog with the bare ledger list
+ * inside an iframe (the same pattern as the add-on movement editor), so the page with the figures
+ * stays behind the popup. The heading comes from the trigger (`data-movements-title`). The
+ * movement card opens in the same iframe with `embed=1`; a “back” button in the dialog head
+ * returns to the list, and the figures behind are refreshed when the popup closes after an edit.
+ * Without JS the triggers keep working as normal links/rows.
  */
-function initSupplierMovements() {
-  const dialog = document.querySelector('[data-supplier-movements-dialog]');
+function initMovementsDialog() {
+  const dialog = document.querySelector('[data-movements-dialog]');
   if (!(dialog instanceof HTMLDialogElement)) return;
-  const frame = dialog.querySelector('[data-supplier-movements-frame]');
-  const title = dialog.querySelector('[data-supplier-movements-title]');
-  const closeButton = dialog.querySelector('[data-supplier-movements-close]');
-  const backButton = dialog.querySelector('[data-supplier-movements-back]');
-  const titleTemplate = dialog.getAttribute('data-msg-title') || '';
+  const frame = dialog.querySelector('[data-movements-frame]');
+  const title = dialog.querySelector('[data-movements-title]');
+  const closeButton = dialog.querySelector('[data-movements-close]');
+  const backButton = dialog.querySelector('[data-movements-back]');
+  const defaultTitle = (title?.textContent || '').trim() || dialog.getAttribute('data-msg-default-title') || '';
+  const defaultFrameTitle = frame instanceof HTMLIFrameElement ? frame.getAttribute('title') || '' : '';
   let listUrl = '';
   let dirty = false;
   const showBack = (visible) => {
     if (backButton instanceof HTMLElement) backButton.hidden = !visible;
+  };
+  const openDialog = (url, label) => {
+    if (!(frame instanceof HTMLIFrameElement) || url === '') return;
+    listUrl = url;
+    dirty = false;
+    showBack(false);
+    if (title instanceof HTMLElement) title.textContent = label !== '' ? label : defaultTitle;
+    frame.title = label !== '' ? label : defaultFrameTitle;
+    frame.src = url;
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute('open', 'open');
+    }
   };
   const closeDialog = () => {
     if (frame instanceof HTMLIFrameElement) frame.src = 'about:blank';
@@ -16131,32 +16148,39 @@ function initSupplierMovements() {
     } else {
       dialog.removeAttribute('open');
     }
-    // A movement was edited inside the popup: the counterparty figures behind it are stale.
+    // A movement was edited inside the popup: the figures behind it are stale.
     if (dirty) {
       dirty = false;
       window.location.reload();
     }
   };
-  document.querySelectorAll('[data-supplier-movements]').forEach((trigger) => {
-    if (!(trigger instanceof HTMLElement)) return;
+  document.querySelectorAll('[data-movements-popup]').forEach((trigger) => {
+    if (!(trigger instanceof HTMLElement) || trigger.dataset.movementsBound === '1') return;
+    trigger.dataset.movementsBound = '1';
+    const url = () => trigger.getAttribute('data-movements-url') || trigger.getAttribute('data-href') || '';
+    const label = () => trigger.getAttribute('data-movements-title') || '';
     trigger.addEventListener('click', (event) => {
-      const url = trigger.getAttribute('data-supplier-movements-url') || '';
-      if (url === '' || !(frame instanceof HTMLIFrameElement)) return;
+      if (!(event instanceof MouseEvent) || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof Element) {
+        // Controls inside the row keep their own behaviour (links, buttons, checkboxes, menus).
+        const control = target.closest('a, button, input, label, select, textarea, form, [data-stop-row-nav]');
+        if (control && control !== trigger) return;
+      }
+      if (url() === '' || !(frame instanceof HTMLIFrameElement)) return;
       event.preventDefault();
-      listUrl = url;
-      dirty = false;
-      showBack(false);
-      const name = trigger.getAttribute('data-supplier-movements-name') || '';
-      if (title instanceof HTMLElement) {
-        title.textContent = titleTemplate !== '' ? titleTemplate.replace(':name', name) : name;
-      }
-      frame.src = url;
-      if (typeof dialog.showModal === 'function') {
-        dialog.showModal();
-      } else {
-        dialog.setAttribute('open', 'open');
-      }
+      openDialog(url(), label());
     });
+    if (trigger.tagName === 'TR') {
+      trigger.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.target !== trigger) return;
+        if (url() === '' || !(frame instanceof HTMLIFrameElement)) return;
+        event.preventDefault();
+        openDialog(url(), label());
+      });
+    }
   });
   backButton?.addEventListener('click', () => {
     if (!(frame instanceof HTMLIFrameElement) || listUrl === '') return;
@@ -16604,6 +16628,8 @@ function bodyMaxUploadBytes() {
 function initDocumentRowLinks(root = document) {
   root.querySelectorAll('tr.doc-row-editable[data-href], tr.clickable-row[data-href]').forEach((row) => {
     if (row.dataset.rowLinkBound === '1') return;
+    // Drill-down rows are handled by initMovementsDialog(): they open the popup, not a new page.
+    if (row.hasAttribute('data-movements-popup')) return;
     row.dataset.rowLinkBound = '1';
     const go = () => {
       const href = row.getAttribute('data-href') || '';

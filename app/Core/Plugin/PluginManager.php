@@ -241,7 +241,7 @@ final class PluginManager
         return $this->failed;
     }
 
-    /** @return list<array{label:string,path:string,permission?:string,group?:string,version?:string}> */
+    /** @return list<array{label:string,path:string,permission?:string,group?:string,icon?:string,version?:string}> */
     public function menuItems(): array
     {
         return $this->menu;

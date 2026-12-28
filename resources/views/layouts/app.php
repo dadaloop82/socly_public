@@ -297,9 +297,7 @@ $showVersionFooter = true;
                 <?php foreach ($pluginSubItems[(string) ($item['key'] ?? '')] ?? [] as $sub): ?>
                     <?php $subLabel = (string) __($sub['label']); ?>
                     <a class="nav-sub nav-addon <?= e($navActive($sub['path'])) ?>" href="<?= e(url($sub['path'])) ?>" title="<?= e($subLabel) ?>">
-                        <svg class="nav-addon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                            <path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
-                        </svg>
+                        <?= nav_icon_svg((string) ($sub['icon'] ?? 'plugin'), 'nav-addon-icon') ?>
                         <span class="nav-text"><?= e($subLabel) ?></span>
                         <?php if (trim((string) ($sub['version'] ?? '')) !== ''): ?>
                             <span class="nav-addon-version">(<?= e((string) $sub['version']) ?>)</span>
@@ -317,9 +315,7 @@ $showVersionFooter = true;
             <?php foreach ($pluginStandalone as $item): ?>
                 <?php $standaloneLabel = (string) __($item['label']); ?>
                 <a class="nav-addon <?= e($navActive($item['path'])) ?>" href="<?= e(url($item['path'])) ?>" title="<?= e($standaloneLabel) ?>">
-                    <svg class="nav-addon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                        <path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
-                    </svg>
+                    <?= nav_icon_svg((string) ($item['icon'] ?? 'plugin'), 'nav-addon-icon') ?>
                     <span class="nav-text"><?= e($standaloneLabel) ?></span>
                     <?php if (trim((string) ($item['version'] ?? '')) !== ''): ?>
                         <span class="nav-addon-version">(<?= e((string) $item['version']) ?>)</span>
@@ -723,6 +719,7 @@ $showVersionFooter = true;
             </div>
         </footer>
         <?= view_partial('partials/leave_guard_dialog') ?>
+        <?= view_partial('partials/movements_dialog') ?>
     </div>
 </div>
 <?php else: ?>

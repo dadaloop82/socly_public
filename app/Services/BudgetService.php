@@ -1567,7 +1567,10 @@ final class BudgetService
     {
         $available = $this->availableReportYears();
         if ($year < 2000) {
-            $year = (int) ($available[0] ?? date('Y'));
+            // An exercise with a forecast explains the planned/actual comparison: it wins over a
+            // later year that only has cash-book movements.
+            $budgetYear = $this->latestBudgetYear();
+            $year = $budgetYear > 0 ? $budgetYear : (int) ($available[0] ?? date('Y'));
         }
         if ($available !== [] && !in_array($year, $available, true)) {
             $year = (int) $available[0];
@@ -1791,6 +1794,15 @@ final class BudgetService
             'charts' => $charts,
             'history' => $historyYears,
         ];
+    }
+
+    /**
+     * Most recent exercise that actually has a forecast (0 when no budget exists).
+     */
+    public function latestBudgetYear(): int
+    {
+        $row = $this->db->fetch('SELECT fiscal_year FROM budgets ORDER BY fiscal_year DESC, id DESC LIMIT 1');
+        return (int) ($row['fiscal_year'] ?? 0);
     }
 
     /**

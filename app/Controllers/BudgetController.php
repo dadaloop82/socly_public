@@ -58,13 +58,19 @@ final class BudgetController extends BaseController
         require_component('treasury');
         $currentYear = (int) date('Y');
         $availableReportYears = $this->budgets->availableReportYears();
+        // The annual balance opens on the latest exercise that has a forecast: a year with only
+        // cash-book movements would show planned figures at zero.
+        $budgetYear = $this->budgets->latestBudgetYear();
+        $fallbackYear = $budgetYear > 0 && in_array($budgetYear, $availableReportYears, true)
+            ? $budgetYear
+            : (int) ($availableReportYears[0] ?? $currentYear);
         $requestedYear = (int) $request->input('year', 0);
-        $year = $requestedYear > 0 ? $requestedYear : (int) ($availableReportYears[0] ?? $currentYear);
+        $year = $requestedYear > 0 ? $requestedYear : $fallbackYear;
         if ($availableReportYears !== [] && !in_array($year, $availableReportYears, true)) {
-            $year = (int) $availableReportYears[0];
+            $year = $fallbackYear;
         }
         if ($year < 2000) {
-            $year = (int) ($availableReportYears[0] ?? $currentYear);
+            $year = $fallbackYear;
         }
         $requestedTab = strtolower(trim((string) $request->input('tab', '')));
         if ($requestedTab === 'statistiche') {

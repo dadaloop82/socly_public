@@ -47,7 +47,7 @@ $query = (string) ($search_query ?? '');
 $sortKey = (string) ($sort ?? 'volume') === 'name' ? 'name' : 'volume';
 $key = $isLoan ? 'loans' : 'deposits';
 $listPath = '/treasury/' . ($isLoan ? 'loans' : 'deposits');
-$ledgerUrl = static function (array $row) use ($category): string {
+$ledgerParams = static function (array $row) use ($category): array {
     // Free-text counterparties drill down to their own movements. Member-linked ones have no
     // beneficiary text: the ledger opens on the whole category (the member name is not a ledger
     // filter), which is still the useful next screen. A row without any counterparty must NOT
@@ -58,8 +58,11 @@ $ledgerUrl = static function (array $row) use ($category): string {
     } elseif ((int) ($row['member_id'] ?? 0) < 1) {
         $params['beneficiary'] = (string) ($row['name'] ?? '');
     }
-    return url('/treasury?' . http_build_query($params));
+    return $params;
 };
+$ledgerUrl = static fn (array $row): string => ledger_url($ledgerParams($row));
+// Same drill-down in the movements dialog (the register page stays behind the popup).
+$movementsUrl = static fn (array $row): string => movements_url($ledgerParams($row));
 $resetUrl = static function () use ($listPath, $query, $sortKey): string {
     $params = array_filter(['q' => $query, 'sort' => $sortKey === 'volume' ? '' : $sortKey]);
     return url($listPath) . ($params === [] ? '' : '?' . http_build_query($params));
@@ -450,7 +453,10 @@ $returnPath = $listPath . ($returnParams === [] ? '' : '?' . http_build_query($r
                             </tbody>
                         </table>
                         <p class="loan-card-foot">
-                            <a class="btn btn-ghost btn-sm" href="<?= e($ledgerUrl($row)) ?>"><?= e(__('treasury.loans_ledger')) ?></a>
+                            <a class="btn btn-ghost btn-sm" href="<?= e($ledgerUrl($row)) ?>"
+                               data-movements-popup
+                               data-movements-url="<?= e($movementsUrl($row)) ?>"
+                               data-movements-title="<?= e((string) ($row['name'] ?? '')) ?>"><?= e(__('treasury.loans_ledger')) ?></a>
                         </p>
                     </div>
                 </details>
@@ -569,14 +575,20 @@ $returnPath = $listPath . ($returnParams === [] ? '' : '?' . http_build_query($r
                     $secondary = $income;
                     ?>
                     <tr>
-                        <td><a class="suppliers-name" href="<?= e($ledgerUrl($row)) ?>"><?= e((string) ($row['name'] ?? '')) ?></a></td>
+                        <td><a class="suppliers-name" href="<?= e($ledgerUrl($row)) ?>"
+                               data-movements-popup
+                               data-movements-url="<?= e($movementsUrl($row)) ?>"
+                               data-movements-title="<?= e((string) ($row['name'] ?? '')) ?>"><?= e((string) ($row['name'] ?? '')) ?></a></td>
                         <td class="is-num"><?= e((string) (int) ($row['movements'] ?? 0)) ?></td>
                         <td class="is-num is-income"><?= $primary > 0 ? e($currency->format($primary)) : '—' ?></td>
                         <td class="is-num is-expense"><?= $secondary > 0 ? e($currency->format($secondary)) : '—' ?></td>
                         <td class="is-num<?= $open < 0 ? ' is-negative' : '' ?>"><?= e($currency->format($open)) ?></td>
                         <td><?= e((string) ($row['last_date_formatted'] ?? '')) ?></td>
                         <td class="suppliers-actions">
-                            <a class="btn btn-ghost btn-sm" href="<?= e($ledgerUrl($row)) ?>"><?= e(__('treasury.suppliers_filter')) ?></a>
+                            <a class="btn btn-ghost btn-sm" href="<?= e($ledgerUrl($row)) ?>"
+                               data-movements-popup
+                               data-movements-url="<?= e($movementsUrl($row)) ?>"
+                               data-movements-title="<?= e((string) ($row['name'] ?? '')) ?>"><?= e(__('treasury.suppliers_filter')) ?></a>
                         </td>
                     </tr>
                 <?php endforeach; ?>

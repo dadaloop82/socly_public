@@ -1,6 +1,6 @@
 {
-    "version": "1.16.31",
-    "released_at": "2026-12-28T11:51:54+00:00",
+    "version": "1.16.33",
+    "released_at": "2026-12-28T17:09:43+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -16,7 +16,7 @@
         "**Riconciliazione ordini Amazon** (add-on 1.1.0): il caricamento legge il **report “Items” completo** di Amazon Business, esportato con tutte le colonne — l'**importo netto dell'articolo** (`Totale netto dell'articolo…",
         "Gestione prestiti: **Registra restituzione** and **Registra rimborso** now ask first whether the settlement is already in the cash book. **“Associa un movimento esistente”** searches the settlements of that side — by …",
         "New add-on **Riconciliazione ordini Amazon** (add-on 1.0.0): a four-step wizard that imports the Amazon Business “Items” CSV report, reconciles it with the Amazon charges already in Prima cassa and checks the invoice …",
-        "Bank-statement import (add-on 1.5.11): the decisions already taken by the operator are applied by the anomaly analysis too. The re-read of an archived statement now goes through the same learned values as the upload —…",
-        "Prima cassa: when a movement imported from a bank statement has **no excerpt**, its card offers **“Genera ritaglio da estratto conto”** (bank-statement add-on 1.5.10). The repair is scoped to the archived statement(s)…"
+        "**Import estratto conto** (add-on 1.6.0): l'import non scrive più un secondo movimento quando in Prima cassa c'è già lo stesso movimento — prima di registrare ogni riga l'**elenco dei movimenti viene riletto**: se una…",
+        "Bank-statement import (add-on 1.5.11): the decisions already taken by the operator are applied by the anomaly analysis too. The re-read of an archived statement now goes through the same learned values as the upload —…"
     ]
 }

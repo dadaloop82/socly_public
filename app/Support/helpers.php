@@ -1900,20 +1900,31 @@ if (!function_exists('treasury_category_label')) {
     }
 }
 
-if (!function_exists('ledger_url')) {
+if (!function_exists('ledger_query_string')) {
     /**
-     * First-note URL filtered on one dimension (cost centre, type, Model D line, year, …).
+     * Normalised query string of a ledger drill-down: empty values dropped, `approval=approved`
+     * added when missing, so the list always matches the figures shown (they are computed on
+     * approved movements only).
      *
-     * The drill-down rows of budgets, reports and statistics open the ledger with exactly the
-     * movements that compose that figure; the default `approval=approved` makes the list match the
-     * numbers shown (they are always computed on approved movements only).
-     *
-     * @param array<string,string|int> $filters
+     * @param array<string,string|int|list<string>> $filters
      */
-    function ledger_url(array $filters = []): string
+    function ledger_query_string(array $filters = []): string
     {
         $params = [];
         foreach ($filters as $key => $value) {
+            if (is_array($value)) {
+                $list = [];
+                foreach ($value as $piece) {
+                    $piece = trim((string) $piece);
+                    if ($piece !== '') {
+                        $list[] = $piece;
+                    }
+                }
+                if ($list !== []) {
+                    $params[(string) $key] = $list;
+                }
+                continue;
+            }
             $value = trim((string) $value);
             if ($value === '') {
                 continue;
@@ -1924,7 +1935,41 @@ if (!function_exists('ledger_url')) {
             $params['approval'] = 'approved';
         }
 
-        return url('/treasury' . ($params === [] ? '' : '?' . http_build_query($params)));
+        return http_build_query($params);
+    }
+}
+
+if (!function_exists('ledger_url')) {
+    /**
+     * First-note URL filtered on one dimension (cost centre, type, Model D line, year, …).
+     *
+     * The drill-down rows of budgets, reports and statistics open the ledger with exactly the
+     * movements that compose that figure; the default `approval=approved` makes the list match the
+     * numbers shown (they are always computed on approved movements only).
+     *
+     * @param array<string,string|int|list<string>> $filters
+     */
+    function ledger_url(array $filters = []): string
+    {
+        $query = ledger_query_string($filters);
+
+        return url('/treasury' . ($query === '' ? '' : '?' . $query));
+    }
+}
+
+if (!function_exists('movements_url')) {
+    /**
+     * Same drill-down as `ledger_url()`, but on the dialog endpoint: the bare list of those
+     * movements opens inside the movements dialog (see `partials/movements_dialog`) instead of
+     * leaving the page. Triggers keep `ledger_url()` as the no-JS fallback.
+     *
+     * @param array<string,string|int|list<string>> $filters
+     */
+    function movements_url(array $filters = []): string
+    {
+        $query = ledger_query_string($filters);
+
+        return url('/treasury/movements' . ($query === '' ? '' : '?' . $query));
     }
 }
 
@@ -2063,6 +2108,14 @@ if (!function_exists('nav_icon_svg')) {
             'logout' => '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
             'chevron-left' => '<path d="m14 6-6 6 6 6"/>',
             'chevron-right' => '<path d="m10 6 6 6-6 6"/>',
+            // Add-on menu entries: each package declares its own key in `registerMenu()`.
+            'plugin' => '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+            'cart' => '<circle cx="9.5" cy="20" r="1.4"/><circle cx="17.5" cy="20" r="1.4"/><path d="M2.5 3.5h2.2l2.6 10.8h11.4"/><path d="M6.4 6.8h14.4l-1.7 6.1H7.9"/>',
+            'bank' => '<path d="M3 9.5 12 4l9 5.5"/><path d="M5.5 9.5v8.5"/><path d="M10 9.5v8.5"/><path d="M14 9.5v8.5"/><path d="M18.5 9.5v8.5"/><path d="M3 20.5h18"/>',
+            'receipt' => '<path d="M6 3h12v18l-2.4-1.6L13.2 21 12 19.6 10.8 21 8.4 19.4 6 21z"/><path d="M9.2 8.4h5.6"/><path d="M9.2 12.2h3.8"/>',
+            'ballot' => '<rect x="3" y="3.5" width="18" height="17" rx="2"/><path d="m8 11.8 2.7 2.7 5.3-5.6"/>',
+            'chat' => '<path d="M20.5 11.5a8 8 0 0 1-8.5 8 9 9 0 0 1-3-.5L4 20.5l1.4-4A8 8 0 1 1 20.5 11.5Z"/><path d="M9 10.5h6"/><path d="M9 14h3.5"/>',
+            'signature' => '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M9.4 14.8c1-2.6 2.1-2.6 2.8 0 .5 2 1.6 2 2.6-.8"/><path d="M12 19h.01"/>',
         ];
         $body = $paths[$key] ?? '<circle cx="12" cy="12" r="3"/>';
 

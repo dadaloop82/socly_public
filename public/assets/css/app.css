@@ -15611,12 +15611,29 @@ a.treasury-overview-year-step:focus-visible {
 .treasury-overview-breakdown {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.2rem 1rem;
-  margin-top: 0.3rem;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
   font-size: 0.82rem;
   color: var(--muted, #667085);
 }
-.treasury-overview-breakdown strong { color: inherit; font-variant-numeric: tabular-nums; }
+/* Two small boxes under the liquidity figure: cash on hand and everything else. */
+.treasury-overview-box {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ink, #16181d) 10%, transparent);
+  background: var(--surface, #fff);
+  font-size: 0.78rem;
+}
+.treasury-overview-box-label {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.66rem;
+  color: var(--muted, #667085);
+}
+.treasury-overview-breakdown strong { color: var(--ink, #16181d); font-variant-numeric: tabular-nums; }
 .treasury-overview-hint { font-size: 0.76rem; color: var(--muted, #667085); }
 .treasury-overview-kpis {
   display: grid;
@@ -15988,16 +16005,6 @@ a.treasury-overview-year-step:focus-visible {
 .budget-kpi-meta { font-size: 0.76rem; color: var(--muted, #667085); }
 .budget-kpi-need { border-color: color-mix(in srgb, var(--brand-primary, #2563eb) 40%, transparent); }
 .budget-kpi-need strong { color: var(--brand-primary, #2563eb); }
-.budget-alerts {
-  margin-bottom: 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, #b42318 35%, transparent);
-  background: color-mix(in srgb, #b42318 8%, #fff);
-}
-.budget-alerts ul { margin: 0.45rem 0 0.35rem 1.1rem; padding: 0; }
-.budget-alerts li { margin-bottom: 0.2rem; font-size: 0.88rem; }
-.budget-alerts-note { margin: 0; font-size: 0.82rem; color: #7a271a; }
 .budget-compare-section { padding: 0.95rem 1.1rem 1.05rem; margin-bottom: 0.85rem; }
 .budget-compare-head {
   display: flex;
@@ -16030,6 +16037,8 @@ a.treasury-overview-year-step:focus-visible {
 .budget-th-amount { text-align: right; }
 .budget-th-progress { width: 22%; min-width: 140px; }
 .budget-compare-table .is-negative { color: #b42318; }
+/* Income collected above the plan: good news, shown in green with a leading plus. */
+.budget-compare-table .is-positive { color: #067647; font-weight: 600; }
 /* Amount + currency symbol never wrap: the item label gives up the space instead. */
 .budget-compare-table th.budget-th-amount,
 .budget-compare-table td.budget-th-amount { white-space: nowrap; }

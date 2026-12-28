@@ -197,9 +197,9 @@ $reasonLabel = static function (string $reason): string {
                         </form>
                     <?php endif; ?>
                     <a class="btn btn-sm btn-ghost" href="<?= e($supplierGroupMovementsUrl($names)) ?>"
-                       data-supplier-movements
-                       data-supplier-movements-url="<?= e($supplierGroupMovementsUrl($names)) ?>"
-                       data-supplier-movements-name="<?= e(implode(' · ', $names)) ?>"><?= e(__('treasury.suppliers_merge_show')) ?></a>
+                       data-movements-popup
+                       data-movements-url="<?= e($supplierGroupMovementsUrl($names)) ?>"
+                       data-movements-title="<?= e(__('treasury.supplier_movements_title', ['name' => implode(' · ', $names)])) ?>"><?= e(__('treasury.suppliers_merge_show')) ?></a>
                 </div>
             </li>
         <?php endforeach; ?>
@@ -244,9 +244,9 @@ $reasonLabel = static function (string $reason): string {
                     <tr>
                         <td>
                             <a class="suppliers-name" href="<?= e($ledgerUrl($name)) ?>"
-                               data-supplier-movements
-                               data-supplier-movements-url="<?= e($supplierMovementsUrl($name)) ?>"
-                               data-supplier-movements-name="<?= e($name) ?>"><?= e($name) ?></a>
+                               data-movements-popup
+                               data-movements-url="<?= e($supplierMovementsUrl($name)) ?>"
+                               data-movements-title="<?= e(__('treasury.supplier_movements_title', ['name' => $name])) ?>"><?= e($name) ?></a>
                             <?php if ($isMember): ?>
                                 <?php $memberHint = (string) __('treasury.suppliers_member_badge_hint'); ?>
                                 <?php if ($memberId > 0): ?>
@@ -263,9 +263,9 @@ $reasonLabel = static function (string $reason): string {
                         <td><?= e((string) ($supplier['last_date_formatted'] ?? '')) ?></td>
                         <td class="suppliers-actions">
                             <a class="btn btn-ghost btn-sm" href="<?= e($ledgerUrl($name)) ?>"
-                               data-supplier-movements
-                               data-supplier-movements-url="<?= e($supplierMovementsUrl($name)) ?>"
-                               data-supplier-movements-name="<?= e($name) ?>"><?= e(__('treasury.suppliers_filter')) ?></a>
+                               data-movements-popup
+                               data-movements-url="<?= e($supplierMovementsUrl($name)) ?>"
+                               data-movements-title="<?= e(__('treasury.supplier_movements_title', ['name' => $name])) ?>"><?= e(__('treasury.suppliers_filter')) ?></a>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -275,19 +275,5 @@ $reasonLabel = static function (string $reason): string {
     <?php endif; ?>
 </div>
 
-<?php /* “Filtra i movimenti” dialog: the bare list runs in the iframe, the counterparty page stays behind. */ ?>
-<dialog class="supplier-movements-dialog" data-supplier-movements-dialog
-    data-msg-title="<?= e(__('treasury.supplier_movements_title', ['name' => ':name'])) ?>">
-    <div class="supplier-movements-shell">
-        <div class="supplier-movements-dialog-head">
-            <div class="supplier-movements-dialog-lead">
-                <button type="button" class="btn btn-ghost btn-sm" data-supplier-movements-back hidden>‹ <?= e(__('treasury.supplier_movements_back')) ?></button>
-                <h2 class="supplier-movements-dialog-title" data-supplier-movements-title><?= e(__('treasury.suppliers_filter')) ?></h2>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" data-supplier-movements-close><?= e(__('common.close')) ?></button>
-        </div>
-        <iframe class="supplier-movements-frame" data-supplier-movements-frame
-            title="<?= e(__('treasury.suppliers_filter')) ?>" loading="lazy"></iframe>
-    </div>
-</dialog>
+<?php /* The “Filtra i movimenti” dialog is the shared drill-down dialog (`partials/movements_dialog`). */ ?>
 

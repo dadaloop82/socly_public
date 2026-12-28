@@ -204,6 +204,8 @@ $router->post('/treasury/suppliers/merge', [TreasuryController::class, 'mergeSup
 $router->post('/treasury/suppliers/link-members', [TreasuryController::class, 'linkSupplierMembers'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 // Movements of one counterparty in the “Gestione controparti” dialog (bare layout, read-only).
 $router->get('/treasury/supplier-movements', [TreasuryController::class, 'supplierMovements'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
+// Ledger drill-down behind any figure (`movements_url()`): same list inside the same dialog.
+$router->get('/treasury/movements', [TreasuryController::class, 'ledgerMovements'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/loans', [TreasuryController::class, 'loans'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/deposits', [TreasuryController::class, 'deposits'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 // “Registra restituzione / rimborso”: search among the settlements already in the cash book, to

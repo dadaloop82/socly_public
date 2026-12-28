@@ -30,7 +30,6 @@ $budget = is_array($comparison['budget'] ?? null) ? $comparison['budget'] : [];
 $budgetId = (int) ($budget['id'] ?? 0);
 $sections = is_array($comparison['sections'] ?? null) ? $comparison['sections'] : [];
 $totals = is_array($comparison['totals'] ?? null) ? $comparison['totals'] : [];
-$alerts = is_array($comparison['alerts'] ?? null) ? $comparison['alerts'] : [];
 $unallocated = is_array($comparison['unallocated'] ?? null) ? $comparison['unallocated'] : [];
 $statusLabels = [
     'ok' => __('budget.status_ok'),
@@ -79,24 +78,6 @@ $categoryText = static function (string $key) use ($categoryLabels): string {
         ]) ?>
     </div>
 </div>
-
-<?php if ($alerts !== []): ?>
-    <div class="budget-alerts" role="alert">
-        <strong><?= e(__('budget.over_title')) ?></strong>
-        <ul>
-            <?php foreach ($alerts as $alert): ?>
-                <li>
-                    <?= e(__('budget.over_line', [
-                        'label' => (string) $alert['label'],
-                        'amount' => $currency->format((float) $alert['over']),
-                        'percent' => $percentLabel((float) $alert['percent']),
-                    ])) ?>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-        <p class="budget-alerts-note"><?= e(__('budget.over_note')) ?></p>
-    </div>
-<?php endif; ?>
 
 <div class="budget-kpis">
     <div class="budget-kpi">
@@ -158,9 +139,26 @@ $categoryText = static function (string $key) use ($categoryLabels): string {
                     $status = (string) $item['status'];
                     $percent = (float) $item['percent'];
                     $barWidth = max(0.0, min(100.0, $percent));
+                    // Income above the plan is good news: show it as a positive figure, never with a minus sign.
+                    $isIncomeItem = (string) ($item['direction'] ?? '') === 'income';
+                    $residualValue = (float) $item['residual'];
+                    $residualOvershoot = $isIncomeItem && $residualValue < 0;
+                    $residualText = $isIncomeItem
+                        ? ($residualOvershoot ? '+' : '') . $currency->format(abs($residualValue))
+                        : $currency->format($residualValue);
+                    $residualClass = $residualOvershoot
+                        ? ' is-positive'
+                        : (!$isIncomeItem && $residualValue < 0 ? ' is-negative' : '');
                     ?>
                     <tr class="budget-compare-row is-<?= e($status) ?> clickable-row"
                         data-href="<?= e(ledger_url(['budget_item_id' => (int) $item['id'], 'year' => $fiscalYear])) ?>"
+                        data-movements-popup
+                        data-movements-url="<?= e(movements_url([
+                            'budget_item_id' => (int) $item['id'],
+                            'year' => $fiscalYear,
+                            'label' => (string) $item['label'],
+                        ])) ?>"
+                        data-movements-title="<?= e((string) $item['label']) ?>"
                         tabindex="0" role="link" title="<?= e($openTitle) ?>">
                         <td>
                             <span class="budget-compare-label"><?= e((string) $item['label']) ?></span>
@@ -170,7 +168,7 @@ $categoryText = static function (string $key) use ($categoryLabels): string {
                         </td>
                         <td class="budget-th-amount"><?= e($currency->format((float) $item['planned'])) ?></td>
                         <td class="budget-th-amount"><?= e($currency->format((float) $item['actual'])) ?></td>
-                        <td class="budget-th-amount<?= (float) $item['residual'] < 0 ? ' is-negative' : '' ?>"><?= e($currency->format((float) $item['residual'])) ?></td>
+                        <td class="budget-th-amount<?= $residualClass ?>"><?= e($residualText) ?></td>
                         <td class="budget-th-progress">
                             <div class="budget-progress" data-status="<?= e($status) ?>" style="--pct: <?= e(number_format($barWidth, 1, '.', '')) ?>">
                                 <span class="budget-progress-track"><span class="budget-progress-bar"></span></span>
@@ -195,9 +193,6 @@ $categoryText = static function (string $key) use ($categoryLabels): string {
             <h2 class="section-title"><?= e(__('budget.unallocated_title', ['year' => (string) ($budget['fiscal_year'] ?? '')])) ?></h2>
             <p class="section-lede"><?= e(__('budget.unallocated_lede')) ?></p>
         </header>
-        <?php if ((int) ($totals['missing_income_lines'] ?? 0) > 0 || (int) ($totals['missing_expense_lines'] ?? 0) > 0): ?>
-            <p class="budget-alerts-note" role="status"><?= e(__('budget.unallocated_missing_line_note')) ?></p>
-        <?php endif; ?>
         <div class="table-wrap embedded">
             <table class="budget-compare-table">
                 <thead>
@@ -224,6 +219,15 @@ $categoryText = static function (string $key) use ($categoryLabels): string {
                             'budget_item_id' => '__none__',
                             'year' => $fiscalYear,
                         ])) ?>"
+                        data-movements-popup
+                        data-movements-url="<?= e(movements_url([
+                            'category' => (string) ($row['category'] ?? '') !== '' ? (string) $row['category'] : '__none__',
+                            'direction' => (string) ($row['direction'] ?? ''),
+                            'budget_item_id' => '__none__',
+                            'year' => $fiscalYear,
+                            'label' => (string) $row['label'],
+                        ])) ?>"
+                        data-movements-title="<?= e((string) $row['label']) ?>"
                         tabindex="0" role="link" title="<?= e($openTitle) ?>">
                         <td><?= e((string) $row['label']) ?></td>
                         <td><?= e((string) $row['direction'] === 'income' ? __('budget.direction_income') : __('budget.direction_expense')) ?></td>

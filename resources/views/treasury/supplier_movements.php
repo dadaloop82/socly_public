@@ -21,33 +21,27 @@
  */
 
 /**
- * Movements of one counterparty, rendered with `layouts/embed` inside the dialog opened from
- * “Gestione controparti”. The list is read-only; the movement card opens in this same popup
- * (`embed=1`) and the dialog head brings the operator back to the list.
+ * Bare movements list, rendered with `layouts/embed` inside the movements dialog. It serves both
+ * the counterparty popup (“Gestione controparti”, name in the page head) and the generic ledger
+ * drill-down opened from budgets/reports (only the count: the dialog head carries the title).
+ * The list is read-only; the movement card opens in this same popup (`embed=1`) and the dialog
+ * head brings the operator back to the list.
  *
- * @var string $beneficiary
- * @var list<string> $beneficiaries
+ * @var string $popup_title        counterparty name ('' in the generic drill-down)
+ * @var bool $show_counterparty    print the counterparty column
  * @var list<array<string,mixed>> $movements
  * @var int $total
  * @var \Socly\Services\CurrencyService $currency
- * @var string $ledger_url
+ * @var string $ledger_url          full ledger URL (“Apri in Prima cassa”)
+ * @var string $ledger_return       ledger path the movement card returns to
  */
-$beneficiary = (string) ($beneficiary ?? '');
-$beneficiaries = array_values(array_filter(array_map('strval', (array) ($beneficiaries ?? []))));
-if ($beneficiaries === [] && $beneficiary !== '') {
-    $beneficiaries = [$beneficiary];
-}
-$showSpelling = count($beneficiaries) > 1;
+$popupTitle = (string) ($popup_title ?? '');
+$showCounterparty = (bool) ($show_counterparty ?? false);
 $movements = is_array($movements ?? null) ? $movements : [];
 $total = (int) ($total ?? 0);
 $ledgerUrl = (string) ($ledger_url ?? url('/treasury'));
+$ledgerReturnPath = (string) ($ledger_return ?? '/treasury');
 $canManage = can('treasury.manage');
-// The movement card opens inside this same popup (`embed=1`, bare layout); its ledger return state
-// keeps the counterparty filter, while the dialog head brings the operator back to this list.
-$ledgerReturnQuery = count($beneficiaries) === 1
-    ? ['beneficiary' => $beneficiaries[0]]
-    : ['names' => $beneficiaries];
-$ledgerReturnPath = '/treasury?' . http_build_query($ledgerReturnQuery);
 $editUrl = static fn (int $id): string => url('/treasury/' . $id . '/edit?' . http_build_query([
     'embed' => '1',
     'ret' => $ledgerReturnPath,
@@ -56,21 +50,23 @@ $editUrl = static fn (int $id): string => url('/treasury/' . $id . '/edit?' . ht
 <div class="supplier-movements-page">
     <header class="supplier-movements-head">
         <div>
-            <h1 class="supplier-movements-name"><?= e($beneficiary) ?></h1>
+            <?php if ($popupTitle !== ''): ?>
+                <h1 class="supplier-movements-name"><?= e($popupTitle) ?></h1>
+            <?php endif; ?>
             <p class="muted"><?= e(__('treasury.supplier_movements_count', ['count' => (string) $total])) ?></p>
         </div>
         <a class="btn btn-sm btn-ghost" href="<?= e($ledgerUrl) ?>" target="_top"><?= e(__('treasury.supplier_movements_open')) ?></a>
     </header>
 
     <?php if ($movements === []): ?>
-        <p class="empty-state"><?= e(__('treasury.supplier_movements_none')) ?></p>
+        <p class="empty-state"><?= e($showCounterparty ? __('treasury.supplier_movements_none') : __('treasury.movements_popup_none')) ?></p>
     <?php else: ?>
         <div class="table-wrap embedded">
             <table class="data-table supplier-movements-table">
                 <thead>
                 <tr>
                     <th><?= e(__('treasury.date')) ?></th>
-                    <?php if ($showSpelling): ?>
+                    <?php if ($showCounterparty): ?>
                         <th><?= e(__('treasury.counterparty_short')) ?></th>
                     <?php endif; ?>
                     <th><?= e(__('treasury.description')) ?></th>
@@ -100,7 +96,7 @@ $editUrl = static fn (int $id): string => url('/treasury/' . $id . '/edit?' . ht
                     ?>
                     <tr>
                         <td class="supplier-movements-date"><?= e(format_date($movement['movement_date'] ?? null) ?: (string) ($movement['movement_date'] ?? '')) ?></td>
-                        <?php if ($showSpelling): ?>
+                        <?php if ($showCounterparty): ?>
                             <td><?= e($rowBeneficiary !== '' ? $rowBeneficiary : (string) __('treasury.none')) ?></td>
                         <?php endif; ?>
                         <td>

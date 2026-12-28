@@ -405,6 +405,13 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                                             'runts_line' => (string) $line,
                                             'year' => $modelDYear,
                                         ])) ?>"
+                                        data-movements-popup
+                                        data-movements-url="<?= e(movements_url([
+                                            'runts_line' => (string) $line,
+                                            'year' => $modelDYear,
+                                            'label' => (string) $label,
+                                        ])) ?>"
+                                        data-movements-title="<?= e((string) $label) ?>"
                                         tabindex="0" role="link" title="<?= e(__('budget.open_movements')) ?>">
                                         <td><?= e((string) $label) ?></td>
                                         <td class="num"><?= e($currency->format($amount)) ?></td>
@@ -461,6 +468,14 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                                         'direction' => (string) ($unclassified['direction'] ?? ''),
                                         'year' => $modelDYear,
                                     ])) ?>"
+                                    data-movements-popup
+                                    data-movements-url="<?= e(movements_url([
+                                        'category' => $category !== '' ? $category : '__none__',
+                                        'direction' => (string) ($unclassified['direction'] ?? ''),
+                                        'year' => $modelDYear,
+                                        'label' => $category !== '' ? $category : (string) __('treasury.category_other'),
+                                    ])) ?>"
+                                    data-movements-title="<?= e($category !== '' ? $category : (string) __('treasury.category_other')) ?>"
                                     tabindex="0" role="link" title="<?= e(__('budget.open_movements')) ?>">
                                     <td><?= e($category !== '' ? $category : __('treasury.category_other')) ?></td>
                                     <td class="budget-th-amount"><?= e($currency->format((float) ($unclassified['amount'] ?? 0))) ?></td>
@@ -541,7 +556,11 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
             <header class="panel-header">
                 <div>
                     <h2 class="section-title"><?= e(__('budget.annual_planned_vs_actual')) ?></h2>
-                    <p class="section-lede"><?= e(($annualBudget['title'] ?? '') !== '' ? (string) $annualBudget['title'] : __('budget.card_title_default')) ?></p>
+                    <?php if ($annualBudget === null): ?>
+                        <p class="section-lede"><?= e(__('treasury.overview_budget_none', ['year' => (string) $annualYear])) ?></p>
+                    <?php else: ?>
+                        <p class="section-lede"><?= e(($annualBudget['title'] ?? '') !== '' ? (string) $annualBudget['title'] : __('budget.card_title_default')) ?></p>
+                    <?php endif; ?>
                 </div>
             </header>
             <div class="table-wrap embedded">
@@ -747,6 +766,14 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                                         'direction' => 'expense',
                                         'year' => $annualYear,
                                     ])) ?>"
+                                    data-movements-popup
+                                    data-movements-url="<?= e(movements_url([
+                                        'category' => $catKey !== '' ? $catKey : '__none__',
+                                        'direction' => 'expense',
+                                        'year' => $annualYear,
+                                        'label' => (string) ($cat['label'] ?? ''),
+                                    ])) ?>"
+                                    data-movements-title="<?= e((string) ($cat['label'] ?? '')) ?>"
                                     tabindex="0" role="link" title="<?= e(__('budget.open_movements')) ?>">
                                     <td><?= e((string) ($cat['label'] ?? '')) ?></td>
                                     <td class="num"><?= e($currency->format((float) ($cat['amount'] ?? 0))) ?></td>
@@ -786,6 +813,14 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                                         'direction' => 'income',
                                         'year' => $annualYear,
                                     ])) ?>"
+                                    data-movements-popup
+                                    data-movements-url="<?= e(movements_url([
+                                        'category' => $catKey !== '' ? $catKey : '__none__',
+                                        'direction' => 'income',
+                                        'year' => $annualYear,
+                                        'label' => (string) ($cat['label'] ?? ''),
+                                    ])) ?>"
+                                    data-movements-title="<?= e((string) ($cat['label'] ?? '')) ?>"
                                     tabindex="0" role="link" title="<?= e(__('budget.open_movements')) ?>">
                                     <td><?= e((string) ($cat['label'] ?? '')) ?></td>
                                     <td class="num"><?= e($currency->format((float) ($cat['amount'] ?? 0))) ?></td>
@@ -900,6 +935,9 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                             <?php $historyYear = (int) ($row['year'] ?? 0); ?>
                             <tr class="clickable-row"
                                 data-href="<?= e(ledger_url(['year' => $historyYear])) ?>"
+                                data-movements-popup
+                                data-movements-url="<?= e(movements_url(['year' => $historyYear, 'label' => (string) $historyYear])) ?>"
+                                data-movements-title="<?= e((string) $historyYear) ?>"
                                 tabindex="0" role="link"
                                 title="<?= e(__('budget.open_year_movements', ['year' => (string) $historyYear])) ?>">
                                 <td><strong><?= e((string) $historyYear) ?></strong></td>

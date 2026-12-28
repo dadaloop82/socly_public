@@ -283,11 +283,16 @@ $freeLiquidity = (float) $ledger['balance'] - $restrictedTotal;
         <div class="treasury-overview-balance">
             <span class="treasury-overview-label"><?= e(__('treasury.overview_liquidity')) ?></span>
             <strong class="treasury-overview-value<?= (float) $ledger['balance'] < 0 ? ' is-negative' : '' ?>" data-treasury-kpi="balance"><?= e($currency->format((float) $ledger['balance'])) ?></strong>
-            <span class="treasury-overview-breakdown">
-                <span><?= e(__('treasury.overview_cash')) ?> <strong><?= e($currency->format($cashLiquidity)) ?></strong></span>
-                <span><?= e(__('treasury.overview_banks')) ?> <strong><?= e($currency->format($bankLiquidity)) ?></strong></span>
-            </span>
-            <span class="treasury-overview-hint"><?= e(__('treasury.overview_liquidity_hint')) ?></span>
+            <div class="treasury-overview-breakdown">
+                <span class="treasury-overview-box">
+                    <span class="treasury-overview-box-label"><?= e(__('treasury.overview_cash')) ?></span>
+                    <strong><?= e($currency->format($cashLiquidity)) ?></strong>
+                </span>
+                <span class="treasury-overview-box">
+                    <span class="treasury-overview-box-label"><?= e(__('treasury.overview_banks')) ?></span>
+                    <strong><?= e($currency->format($bankLiquidity)) ?></strong>
+                </span>
+            </div>
         </div>
         <div class="treasury-overview-period">
             <label class="treasury-overview-period-label" for="treasury-overview-year"><?= e(__('treasury.overview_period_label')) ?></label>
@@ -406,10 +411,6 @@ $freeLiquidity = (float) $ledger['balance'] - $restrictedTotal;
 
     <?php if (!empty($account_balances)): ?>
         <div>
-            <p class="treasury-overview-caption">
-                <strong><?= e(__('treasury.overview_wallets')) ?></strong>
-                <span class="muted"><?= e(__('treasury.overview_wallets_hint', ['year' => (string) $overviewYear])) ?></span>
-            </p>
             <div class="treasury-wallets-grid is-compact" data-treasury-wallets>
                 <?php foreach ($account_balances as $wallet): ?>
                     <?php
