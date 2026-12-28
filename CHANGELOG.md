@@ -42,6 +42,15 @@ every 100 patches bump the series, and each bump is published to this rep come o
   immagine PNG**) e l'**esportazione PDF** del bilancio riporta ora tutti i grafici come immagini
   vettoriali, pronte da stampare. Corretta anche l'etichetta «Saldo nel tempo», che usciva come chiave
   di traduzione non risolta.
+- **Riconciliazione ordini Amazon** (add-on 1.3.2): nuovo pulsante **“Panoramica ordini Amazon”**
+  accanto a “Prima cassa” in cima alle quattro pagine del wizard, che apre
+  `/treasury/amazon-orders/overview`: tutto quello che è stato comprato su Amazon, dal più recente e
+  raggruppato per mese — copertine degli articoli, numero ordine, data, articoli con importo, totale
+  e il **movimento di Prima cassa** che l'ha pagato (si apre nel popup, la panoramica resta sotto).
+  In alto i totali (speso, ordini, articoli, abbinati a Prima cassa, da abbinare con il relativo
+  importo) e il **bilancio per anno** con l'anno cliccabile; filtri per anno, stato (abbinati / da
+  abbinare) e ricerca libera su numero ordine, articolo, ASIN e venditore, con i filtri nell'URL. La
+  pagina mostra i 300 ordini più recenti e lo dichiara quando ce ne sono di più.
 - **Riconciliazione ordini Amazon** (add-on 1.3.0): l'abbinamento ora usa il **numero di addebito**
   del report Amazon (`charge_id`): le righe con lo stesso numero sono ciò che la carta ha pagato in
   un'unica operazione, quindi la loro somma e la data di pagamento vengono confrontate con il
