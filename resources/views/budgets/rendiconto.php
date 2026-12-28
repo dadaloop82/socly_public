@@ -323,6 +323,54 @@ $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null
         </table>
     <?php endif; ?>
 
+    <?php
+    $withholdingRows = is_array($withholding['rows'] ?? null) ? $withholding['rows'] : [];
+    ?>
+    <?php if ($withholdingRows !== []): ?>
+        <h2><?= e(__('treasury.withholding_f24_title')) ?></h2>
+        <p class="doc-meta">
+            <?= e(__('treasury.withholding_f24_tax')) ?>: <?= e($currency->format((float) ($withholding['tax_total'] ?? 0))) ?>
+            · <?= e(__('treasury.withholding_f24_paid')) ?>: <?= e($currency->format((float) ($withholding['f24_paid_total'] ?? 0))) ?>
+            · <?= e(__('treasury.withholding_f24_outstanding')) ?>: <?= e($currency->format((float) ($withholding['outstanding_total'] ?? 0))) ?>
+        </p>
+        <table>
+            <thead>
+            <tr>
+                <th><?= e(__('treasury.date')) ?></th>
+                <th><?= e(__('treasury.description')) ?></th>
+                <th class="num"><?= e(__('treasury.withholding_gross')) ?></th>
+                <th class="num"><?= e(__('treasury.withholding_tax')) ?></th>
+                <th class="num"><?= e(__('treasury.withholding_net')) ?></th>
+                <th><?= e(__('treasury.withholding_f24_due_header')) ?></th>
+                <th><?= e(__('treasury.withholding_f24_linked_header')) ?></th>
+            </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($withholdingRows as $whRow): ?>
+                <?php
+                $whLinked = is_array($whRow['f24'] ?? null) ? $whRow['f24'] : null;
+                $whDueDate = (string) ($whRow['due_date'] ?? '');
+                ?>
+                <tr>
+                    <td><?= e($evidenceDate((string) ($whRow['movement_date'] ?? ''))) ?></td>
+                    <td><?= e((string) ($whRow['description'] ?? '')) ?></td>
+                    <td class="num"><?= e($currency->format((float) ($whRow['gross'] ?? 0))) ?></td>
+                    <td class="num"><?= e($currency->format((float) ($whRow['tax'] ?? 0))) ?></td>
+                    <td class="num"><?= e($currency->format((float) ($whRow['net'] ?? 0))) ?></td>
+                    <td><?= e($whDueDate !== '' ? $evidenceDate($whDueDate) : '—') ?></td>
+                    <td>
+                        <?php if ($whLinked !== null): ?>
+                            <?= e($evidenceDate((string) ($whLinked['date'] ?? ''))) ?> · <?= e($currency->format((float) ($whLinked['amount'] ?? 0))) ?>
+                        <?php else: ?>
+                            <?= e(__('treasury.withholding_f24_outstanding')) ?>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    <?php endif; ?>
+
     <div class="sign">
         <div>
             <?= e(__('budget.sign_place')) ?><?= trim((string) ($assocCity ?? '')) !== '' ? ': ' . e((string) $assocCity) : '' ?>

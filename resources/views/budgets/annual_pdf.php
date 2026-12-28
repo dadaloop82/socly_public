@@ -45,6 +45,9 @@ $actual = is_array($report['actual'] ?? null) ? $report['actual'] : ['expense' =
 $categories = is_array($report['categories'] ?? null) ? $report['categories'] : ['expense' => [], 'income' => []];
 $accounts = is_array($report['accounts'] ?? null) ? $report['accounts'] : [];
 $runtsSections = is_array($report['runts_sections'] ?? null) ? $report['runts_sections'] : [];
+$withholding = is_array($report['withholding'] ?? null) ? $report['withholding'] : [];
+$withholdingRows = is_array($withholding['rows'] ?? null) ? $withholding['rows'] : [];
+$withholdingNext = is_array($withholding['next_due'] ?? null) ? $withholding['next_due'] : null;
 $history = is_array($report['history'] ?? null) ? $report['history'] : [];
 $budget = is_array($report['budget'] ?? null) ? $report['budget'] : null;
 $charts = is_array($report['charts'] ?? null) ? $report['charts'] : [];
@@ -336,7 +339,12 @@ if ($hasValues($accountsBalances)) {
             <div class="kpi">
                 <div class="label"><?= e(__('budget.annual_closing')) ?></div>
                 <div class="value"><?= e($money($closingBalance)) ?></div>
-                <div class="hint"><?= e(__('budget.annual_year_hint', ['year' => (string) $year])) ?></div>
+                <div class="hint"><?= e(__('budget.annual_closing_hint')) ?></div>
+            </div>
+            <div class="kpi">
+                <div class="label"><?= e(__('budget.annual_cash_result')) ?></div>
+                <div class="value"><?= e($money((float) ($report['cash_result'] ?? 0))) ?></div>
+                <div class="hint"><?= e(__('budget.annual_cash_result_hint')) ?></div>
             </div>
             <div class="kpi">
                 <div class="label"><?= e(__('budget.annual_opening')) ?></div>
@@ -484,6 +492,59 @@ if ($hasValues($accountsBalances)) {
                         <td class="num"><?= e($money((float) ($account['transfer_in'] ?? 0))) ?></td>
                         <td class="num"><?= e($money((float) ($account['transfer_out'] ?? 0))) ?></td>
                         <td class="num"><?= e($money((float) ($account['balance'] ?? 0))) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    </section>
+
+    <section class="section">
+        <h2><?= e(__('treasury.withholding_f24_title')) ?></h2>
+        <?php if ($withholdingRows === []): ?>
+            <div class="empty-state"><?= e(__('treasury.withholding_f24_none')) ?></div>
+        <?php else: ?>
+            <p class="hint">
+                <?= e(__('treasury.withholding_f24_tax')) ?>: <?= e($money((float) ($withholding['tax_total'] ?? 0))) ?>
+                · <?= e(__('treasury.withholding_f24_paid')) ?>: <?= e($money((float) ($withholding['f24_paid_total'] ?? 0))) ?>
+                · <?= e(__('treasury.withholding_f24_outstanding')) ?>: <?= e($money((float) ($withholding['outstanding_total'] ?? 0))) ?>
+                <?php if ($withholdingNext !== null): ?>
+                    · <?= e(__('treasury.withholding_f24_next')) ?>: <?= e($money((float) ($withholdingNext['amount'] ?? 0))) ?>
+                    (<?= e(__('treasury.withholding_f24_due_on', ['date' => format_date((string) ($withholdingNext['due_date'] ?? ''))])) ?>)
+                <?php endif; ?>
+            </p>
+            <table>
+                <thead>
+                <tr>
+                    <th><?= e(__('treasury.date')) ?></th>
+                    <th><?= e(__('treasury.description')) ?></th>
+                    <th class="num"><?= e(__('treasury.withholding_gross')) ?></th>
+                    <th class="num"><?= e(__('treasury.withholding_tax')) ?></th>
+                    <th class="num"><?= e(__('treasury.withholding_net')) ?></th>
+                    <th><?= e(__('treasury.withholding_f24_due_header')) ?></th>
+                    <th><?= e(__('treasury.withholding_f24_linked_header')) ?></th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($withholdingRows as $whRow): ?>
+                    <?php
+                    $whLinked = is_array($whRow['f24'] ?? null) ? $whRow['f24'] : null;
+                    $whDueDate = (string) ($whRow['due_date'] ?? '');
+                    ?>
+                    <tr>
+                        <td><?= e(format_date((string) ($whRow['movement_date'] ?? ''))) ?></td>
+                        <td><?= e((string) ($whRow['description'] ?? '')) ?></td>
+                        <td class="num"><?= e($money((float) ($whRow['gross'] ?? 0))) ?></td>
+                        <td class="num"><?= e($money((float) ($whRow['tax'] ?? 0))) ?></td>
+                        <td class="num"><?= e($money((float) ($whRow['net'] ?? 0))) ?></td>
+                        <td><?= e($whDueDate !== '' ? format_date($whDueDate) : '—') ?></td>
+                        <td>
+                            <?php if ($whLinked !== null): ?>
+                                <?= e(format_date((string) ($whLinked['date'] ?? ''))) ?> · <?= e($money((float) ($whLinked['amount'] ?? 0))) ?>
+                            <?php else: ?>
+                                <?= e(__('treasury.withholding_f24_outstanding')) ?>
+                            <?php endif; ?>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

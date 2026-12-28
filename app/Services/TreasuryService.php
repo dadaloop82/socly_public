@@ -86,6 +86,22 @@ final class TreasuryService
     public const DIRECTIONS = ['income', 'expense', 'transfer'];
 
     /**
+     * Amount a movement weighs in the budget and in every report: the gross of the withholding
+     * when there is one, the plain amount otherwise. The cash book, the wallet balances and the
+     * bank reconciliation always use `amount` (the net that really left the account); only the
+     * cost, i.e. what is compared with the preventivo, is gross. Single source of truth for the
+     * two sides of the withholding: keep the expression here.
+     */
+    public const BUDGET_AMOUNT_SQL = 'CASE WHEN withholding = 1 AND gross_amount IS NOT NULL THEN gross_amount ELSE amount END';
+
+    /**
+     * Rows that count as a cost or a revenue of their own. The movement that pays the F24 of a
+     * withholding (`f24_for_movement_id`) is money leaving the wallet (cash book: yes) but not a
+     * second cost: the gross of the movement it settles already carries the tax.
+     */
+    public const BUDGET_ROW_SQL = 'f24_for_movement_id IS NULL';
+
+    /**
      * Movements listed inside the “also apply to similar movements?” proposal: enough to judge the
      * batch without turning the banner into a second ledger (the total stays exact).
      */
@@ -3925,6 +3941,312 @@ final class TreasuryService
     }
 
     /**
+     * Withholding tax (ritenute d’acconto) of an exercise and the F24 forms that pay them.
+     *
+     * A withholding is one movement: the wallet pays the net (`amount`), the tax
+     * (`withholding_amount`) is owed to the Erario and paid later with an F24. The F24 payment is
+     * its own movement, linked with `f24_for_movement_id`: the cash book shows both debits (and the
+     * balance keeps matching the bank), while the budget counts the gross once.
+     *
+     * @return array{
+     *   rows:list<array<string,mixed>>,
+     *   tax_total:float,
+     *   f24_paid_total:float,
+     *   outstanding_total:float,
+     *   next_due:array{due_date:string,amount:float,count:int}|null,
+     *   overdue:bool
+     * }
+     */
+    public function withholdingOverview(int $year): array
+    {
+        [$from, $to] = $this->yearBounds($year);
+        try {
+            $fetched = $this->db->fetchAll(
+                "SELECT m.id, m.movement_date, m.description, m.notes, m.beneficiary, m.member_id,
+                        m.amount, m.gross_amount, m.withholding_rate, m.withholding_amount,
+                        m.account, m.category
+                   FROM treasury_movements m
+                  WHERE m.withholding = 1
+                    AND m.direction = 'expense'
+                    AND m.superseded_at IS NULL
+                    AND m.movement_date >= :year_from AND m.movement_date < :year_to
+                  ORDER BY m.movement_date DESC, m.id DESC",
+                ['year_from' => $from, 'year_to' => $to]
+            );
+        } catch (\Throwable) {
+            // Column missing (migration not applied yet): the panel simply stays empty.
+            $fetched = [];
+        }
+        $links = [];
+        if ($fetched !== []) {
+            $links = $this->f24LinksByParent(array_map(static fn (array $row): int => (int) $row['id'], $fetched));
+        }
+        // F24 paid during the year, whichever exercise the withholding belongs to (the December
+        // withholdings are paid in January).
+        $f24PaidTotal = 0.0;
+        try {
+            $f24PaidTotal = (float) ($this->db->fetch(
+                "SELECT COALESCE(SUM(amount), 0) AS total
+                   FROM treasury_movements
+                  WHERE f24_for_movement_id IS NOT NULL
+                    AND superseded_at IS NULL
+                    AND movement_date >= :year_from AND movement_date < :year_to",
+                ['year_from' => $from, 'year_to' => $to]
+            )['total'] ?? 0);
+        } catch (\Throwable) {
+            $f24PaidTotal = 0.0;
+        }
+        $taxTotal = 0.0;
+        $rows = [];
+        foreach ($fetched as $row) {
+            $tax = round((float) ($row['withholding_amount'] ?? 0), 2);
+            $net = round((float) ($row['amount'] ?? 0), 2);
+            $taxTotal += $tax;
+            $row['tax'] = $tax;
+            $row['net'] = $net;
+            $row['gross'] = round((float) ($row['gross_amount'] ?? ($tax + $net)), 2);
+            $row['due_date'] = self::withholdingDueDate((string) ($row['movement_date'] ?? ''));
+            $row['f24'] = $links[(int) $row['id']] ?? null;
+            // Same-amount outgoing movements around the due day: what the “collega F24” select
+            // proposes before the operator has to go hunting for the movement id.
+            $row['f24_candidates'] = $row['f24'] === null ? $this->withholdingF24Candidates((int) $row['id']) : [];
+            $rows[] = $row;
+        }
+
+        $unpaid = $this->unpaidWithholdingGroups();
+        $nextDue = null;
+        foreach ($unpaid as $dueDate => $group) {
+            $nextDue = [
+                'due_date' => (string) $dueDate,
+                'amount' => round((float) $group['amount'], 2),
+                'count' => (int) $group['count'],
+            ];
+            break;
+        }
+
+        return [
+            'rows' => $rows,
+            'tax_total' => round($taxTotal, 2),
+            'f24_paid_total' => round($f24PaidTotal, 2),
+            'outstanding_total' => round(array_sum(array_column($unpaid, 'amount')), 2),
+            'next_due' => $nextDue,
+            'overdue' => $nextDue !== null && $nextDue['due_date'] < date('Y-m-d'),
+        ];
+    }
+
+    /**
+     * Withholdings still waiting for their F24, grouped by the day the form is due
+     * (the 16th of the month after the payment), oldest first.
+     *
+     * @return array<string,array{amount:float,count:int}>
+     */
+    private function unpaidWithholdingGroups(): array
+    {
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT m.id, m.movement_date, m.withholding_amount
+                   FROM treasury_movements m
+                  WHERE m.withholding = 1
+                    AND m.direction = 'expense'
+                    AND m.superseded_at IS NULL
+                    AND NOT EXISTS (
+                        SELECT 1 FROM treasury_movements f
+                         WHERE f.f24_for_movement_id = m.id AND f.superseded_at IS NULL
+                    )"
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+        $groups = [];
+        foreach ($rows as $row) {
+            $dueDate = self::withholdingDueDate((string) ($row['movement_date'] ?? ''));
+            if (!isset($groups[$dueDate])) {
+                $groups[$dueDate] = ['amount' => 0.0, 'count' => 0];
+            }
+            $groups[$dueDate]['amount'] += (float) ($row['withholding_amount'] ?? 0);
+            $groups[$dueDate]['count']++;
+        }
+        ksort($groups);
+        return $groups;
+    }
+
+    /**
+     * Day an F24 paying the withholding of a movement is due: the 16th of the following month
+     * (month + 1, same convention for every month; December falls on 16 January of the next year).
+     */
+    public static function withholdingDueDate(string $movementDate): string
+    {
+        $date = substr(trim($movementDate), 0, 10);
+        if (preg_match('#^(\d{4})-(\d{2})#', $date, $parts) !== 1) {
+            return '';
+        }
+        $year = (int) $parts[1];
+        $month = (int) $parts[2] + 1;
+        if ($month > 12) {
+            $month = 1;
+            $year++;
+        }
+        return sprintf('%04d-%02d-16', $year, $month);
+    }
+
+    /**
+     * F24 payments already linked to the given withholdings.
+     *
+     * @param list<int> $parentIds
+     * @return array<int,array{id:int,date:string,amount:float,description:string}>
+     */
+    private function f24LinksByParent(array $parentIds): array
+    {
+        if ($parentIds === []) {
+            return [];
+        }
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT f.id, f.f24_for_movement_id, f.movement_date, f.amount, f.description
+                   FROM treasury_movements f
+                  WHERE f.f24_for_movement_id IN (" . implode(', ', array_map('intval', $parentIds)) . ")
+                    AND f.superseded_at IS NULL
+                  ORDER BY f.movement_date DESC, f.id DESC"
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            $parent = (int) ($row['f24_for_movement_id'] ?? 0);
+            if ($parent < 1 || isset($out[$parent])) {
+                continue;
+            }
+            $out[$parent] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'date' => (string) ($row['movement_date'] ?? ''),
+                'amount' => round((float) ($row['amount'] ?? 0), 2),
+                'description' => (string) ($row['description'] ?? ''),
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Candidate F24 payments for a withholding: outgoing movements whose amount is the withheld
+     * tax (to the cent) and whose date falls around the due day.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function withholdingF24Candidates(int $withholdingId, int $limit = 6): array
+    {
+        $parent = $this->db->fetch(
+            "SELECT id, movement_date, account, withholding_amount
+               FROM treasury_movements
+              WHERE id = :id AND withholding = 1 AND superseded_at IS NULL",
+            ['id' => $withholdingId]
+        );
+        if ($parent === null) {
+            return [];
+        }
+        $tax = round((float) ($parent['withholding_amount'] ?? 0), 2);
+        if ($tax <= 0) {
+            return [];
+        }
+        $dueDate = self::withholdingDueDate((string) ($parent['movement_date'] ?? ''));
+        $anchor = $dueDate !== '' ? $dueDate : (string) ($parent['movement_date'] ?? '');
+        try {
+            $from = (new \DateTimeImmutable($anchor))->modify('-20 days')->format('Y-m-d');
+            $to = (new \DateTimeImmutable($anchor))->modify('+60 days')->format('Y-m-d');
+            $rows = $this->db->fetchAll(
+                "SELECT id, movement_date, description, beneficiary, amount, account, category
+                   FROM treasury_movements
+                  WHERE direction = 'expense'
+                    AND superseded_at IS NULL
+                    AND f24_for_movement_id IS NULL
+                    AND withholding = 0
+                    AND id <> :parent
+                    AND ABS(amount - :tax) < 0.01
+                    AND movement_date >= :date_from AND movement_date <= :date_to
+                  ORDER BY movement_date ASC, id ASC
+                  LIMIT " . max(1, min(20, $limit)),
+                [
+                    'parent' => $withholdingId,
+                    'tax' => $tax,
+                    'date_from' => $from,
+                    'date_to' => $to,
+                ]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+        return $rows;
+    }
+
+    /**
+     * Links an outgoing movement to the withholding it pays: from now on the movement is the F24 of
+     * that withholding (cash book: yes; budget: no, the gross already counts the tax).
+     *
+     * @return array{ok:bool,error?:string}
+     */
+    public function linkWithholdingF24(int $withholdingId, int $f24Id, string $ip = ''): array
+    {
+        if ($withholdingId < 1 || $f24Id < 1 || $withholdingId === $f24Id) {
+            return ['ok' => false, 'error' => __('treasury.withholding_f24_invalid')];
+        }
+        $parent = $this->db->fetch(
+            "SELECT id, movement_date, withholding_amount FROM treasury_movements
+              WHERE id = :id AND withholding = 1 AND direction = 'expense' AND superseded_at IS NULL",
+            ['id' => $withholdingId]
+        );
+        if ($parent === null) {
+            return ['ok' => false, 'error' => __('treasury.withholding_f24_invalid')];
+        }
+        $child = $this->db->fetch(
+            "SELECT id, movement_date, amount, withholding FROM treasury_movements
+              WHERE id = :id AND direction = 'expense' AND superseded_at IS NULL",
+            ['id' => $f24Id]
+        );
+        if ($child === null || (int) ($child['withholding'] ?? 0) === 1) {
+            return ['ok' => false, 'error' => __('treasury.withholding_f24_invalid')];
+        }
+        // One payment per withholding: a second link replaces the first one.
+        $this->db->query(
+            'UPDATE treasury_movements SET f24_for_movement_id = NULL
+              WHERE f24_for_movement_id = :parent AND id <> :child',
+            ['parent' => $withholdingId, 'child' => $f24Id]
+        );
+        $this->db->update(
+            'treasury_movements',
+            ['f24_for_movement_id' => $withholdingId],
+            'id = :id',
+            ['id' => $f24Id]
+        );
+        $this->audit->log('treasury.withholding_f24_linked', 'treasury', (string) $withholdingId, null, [
+            'f24_movement_id' => $f24Id,
+            'withholding_amount' => $parent['withholding_amount'] ?? null,
+            'f24_date' => $child['movement_date'] ?? null,
+            'f24_amount' => $child['amount'] ?? null,
+        ], $ip);
+
+        return ['ok' => true];
+    }
+
+    /** Removes the F24 link: the movement goes back to being an ordinary cost. */
+    public function unlinkWithholdingF24(int $f24Id, string $ip = ''): array
+    {
+        $row = $this->db->fetch(
+            'SELECT id, f24_for_movement_id FROM treasury_movements WHERE id = :id',
+            ['id' => $f24Id]
+        );
+        if ($row === null || $row['f24_for_movement_id'] === null) {
+            return ['ok' => false, 'error' => __('treasury.withholding_f24_invalid')];
+        }
+        $parent = (int) $row['f24_for_movement_id'];
+        $this->db->query('UPDATE treasury_movements SET f24_for_movement_id = NULL WHERE id = :id', ['id' => $f24Id]);
+        $this->audit->log('treasury.withholding_f24_unlinked', 'treasury', (string) $parent, [
+            'f24_movement_id' => $f24Id,
+        ], null, $ip);
+
+        return ['ok' => true];
+    }
+
+    /**
      * Counterparty a movement belongs to: the member when the movement is linked to one, otherwise
      * the free-text counterparty. The managed categories group their rows on this identity.
      *
@@ -6616,6 +6938,19 @@ final class TreasuryService
     }
 
     /**
+     * Every free-text column of a movement, in the same order as the FULLTEXT index
+     * `ft_treasury_search` (migration 075): a word typed in the search box is searched in all of
+     * them, not only in the description.
+     *
+     * @var list<string>
+     */
+    private const SEARCH_TEXT_COLUMNS = [
+        'description', 'notes', 'category', 'payment_method', 'account', 'transfer_account',
+        'beneficiary', 'invoice_title', 'invoice_number', 'document_type', 'justification_code',
+        'runts_line', 'superseded_note', 'superseded_account',
+    ];
+
+    /**
      * @param array<string,mixed> $params
      */
     private function buildSearchWhere(string $query, array &$params): string
@@ -6630,6 +6965,11 @@ final class TreasuryService
         $params['like_invoice_number'] = $like;
         $params['like_notes'] = $like;
         $params['like_member'] = $like;
+        $params['like_transfer_account'] = $like;
+        $params['like_document_type'] = $like;
+        $params['like_justification_code'] = $like;
+        $params['like_runts_line'] = $like;
+        $params['like_superseded'] = $like;
         $parts = [
             'm.description LIKE :like_desc',
             'm.notes LIKE :like_notes',
@@ -6639,6 +6979,14 @@ final class TreasuryService
             'm.invoice_title LIKE :like_invoice_title',
             'm.beneficiary LIKE :like_beneficiary',
             'm.invoice_number LIKE :like_invoice_number',
+            // The remaining text of the row: destination wallet, document type, VAT
+            // justification code, RUNTS line and the note left when a movement was superseded.
+            'm.transfer_account LIKE :like_transfer_account',
+            'm.document_type LIKE :like_document_type',
+            'm.justification_code LIKE :like_justification_code',
+            'm.runts_line LIKE :like_runts_line',
+            'm.superseded_note LIKE :like_superseded',
+            'm.superseded_account LIKE :like_superseded',
             // A linked member is the counterparty: searching the person's name must keep finding
             // the movements after the free text is replaced by the member card.
             "EXISTS (SELECT 1 FROM member_field_values mfv
@@ -6647,6 +6995,18 @@ final class TreasuryService
                        AND mfd.`key` IN ('first_name', 'last_name')
                        AND mfv.value LIKE :like_member)",
         ];
+
+        // Full-text side: MySQL matches the words (prefix match) on the whole row through the
+        // FULLTEXT index, so “mentasti” or “f24” find the movement even when the word sits in the
+        // notes or in the beneficiary and not in the description. The LIKE branches above stay:
+        // they are what keeps short tokens (below the 3-char InnoDB minimum) and mid-word fragments
+        // findable, and they work on installations where the index is missing.
+        $boolean = $this->toBooleanFulltext($query);
+        if ($boolean !== '') {
+            $params['ft'] = $boolean;
+            $matchColumns = array_map(static fn (string $column): string => 'm.' . $column, self::SEARCH_TEXT_COLUMNS);
+            $parts[] = 'MATCH(' . implode(', ', $matchColumns) . ') AGAINST (:ft IN BOOLEAN MODE)';
+        }
 
         $needle = mb_strtolower($query);
         $catKeys = [];
@@ -6729,9 +7089,12 @@ final class TreasuryService
         foreach ($tokens as $token) {
             $token = trim($token);
             $token = preg_replace('/[^\p{L}\p{N}_-]+/u', '', $token) ?? '';
-            if ($token === '' || mb_strlen($token) < 2) {
+            // innodb_ft_min_token_size is 3: a shorter word is not in the index and a boolean
+            // search for it would silently return nothing. Those tokens stay on the LIKE side.
+            if ($token === '' || mb_strlen($token) < 3) {
                 continue;
             }
+            // Prefix match helps Italian/German terms; + requires every word to be present.
             $out[] = '+' . $token . '*';
         }
         return implode(' ', $out);

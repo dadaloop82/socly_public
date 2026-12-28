@@ -366,9 +366,11 @@ final class BudgetController extends BaseController
                 $legalLabel = (string) __($forms[$legalCode]);
             }
         }
+        $fiscalYear = (int) ($comparison['budget']['fiscal_year'] ?? 0);
         $this->render('budgets/rendiconto', [
             'comparison' => $comparison,
             'evidence' => $this->budgets->evidence((int) $id),
+            'withholding' => $fiscalYear > 0 ? $this->treasury->withholdingOverview($fiscalYear) : [],
             'currency' => $this->currency,
             'assocName' => assoc_capitalize_name((string) ($branding['name'] ?? 'SOCLY')),
             'assocLegalCode' => $legalCode,
@@ -379,6 +381,56 @@ final class BudgetController extends BaseController
             'brandAccent' => (string) ($branding['accent'] ?? ''),
             'generatedAt' => date('d/m/Y H:i'),
         ], null);
+    }
+
+    /**
+     * “Collega F24”: the chosen outgoing movement becomes the F24 payment of the withholding (cash
+     * book: yes; budget: no, the gross already carries the tax). Used by the annual balance tab.
+     */
+    public function linkWithholdingF24(Request $request): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $result = $this->treasury->linkWithholdingF24(
+            (int) $request->input('withholding_id', 0),
+            (int) $request->input('f24_id', 0),
+            $request->ip()
+        );
+        if (!empty($result['ok'])) {
+            $this->flash('success', __('treasury.withholding_f24_linked'));
+        } else {
+            $this->flash('errors', ['withholding_f24' => (string) ($result['error'] ?? __('treasury.withholding_f24_invalid'))]);
+        }
+        redirect($this->annualReportReturnPath($request));
+    }
+
+    /** Removes the F24 link: the movement goes back to being an ordinary cost. */
+    public function unlinkWithholdingF24(Request $request): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $result = $this->treasury->unlinkWithholdingF24((int) $request->input('f24_id', 0), $request->ip());
+        if (!empty($result['ok'])) {
+            $this->flash('success', __('treasury.withholding_f24_unlinked'));
+        } else {
+            $this->flash('errors', ['withholding_f24' => (string) ($result['error'] ?? __('treasury.withholding_f24_invalid'))]);
+        }
+        redirect($this->annualReportReturnPath($request));
+    }
+
+    /** Back to the “Bilancio” tab of the requested exercise. */
+    private function annualReportReturnPath(Request $request): string
+    {
+        $year = (int) $request->input('year', 0);
+        return '/budgets?tab=bilancio' . ($year > 0 ? '&year=' . $year : '');
     }
 
     public function annualPdf(Request $request, string $year): void

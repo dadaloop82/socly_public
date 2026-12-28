@@ -422,9 +422,10 @@ final class MinutesService
             if ($itemIds !== []) {
                 $in = implode(', ', array_map('intval', $itemIds));
                 foreach ($this->db->fetchAll(
-                    "SELECT budget_item_id, direction, COALESCE(SUM(amount), 0) AS total
+                    "SELECT budget_item_id, direction, COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
                      FROM treasury_movements
                      WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+                       AND " . TreasuryService::BUDGET_ROW_SQL . "
                        AND budget_item_id IN (" . $in . ")
                        AND YEAR(movement_date) = :y
                        AND direction IN ('income', 'expense')

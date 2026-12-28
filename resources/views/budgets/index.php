@@ -55,6 +55,10 @@ $annualCharts = is_array($annualReport['charts'] ?? null) ? $annualReport['chart
 $annualHistory = is_array($annualReport['history'] ?? null) ? $annualReport['history'] : [];
 $annualRuntsSections = is_array($annualReport['runts_sections'] ?? null) ? $annualReport['runts_sections'] : [];
 $annualAccounts = is_array($annualReport['accounts'] ?? null) ? $annualReport['accounts'] : [];
+$annualCash = is_array($annualReport['cash'] ?? null) ? $annualReport['cash'] : ['income' => 0.0, 'expense' => 0.0];
+$annualWithholding = is_array($annualReport['withholding'] ?? null) ? $annualReport['withholding'] : [];
+$annualWithholdingRows = is_array($annualWithholding['rows'] ?? null) ? $annualWithholding['rows'] : [];
+$annualWithholdingNext = is_array($annualWithholding['next_due'] ?? null) ? $annualWithholding['next_due'] : null;
 $annualChartLayout = is_array($annual_chart_layout ?? null) ? $annual_chart_layout : [];
 $modelDYears = is_array($model_d_years ?? null) ? $model_d_years : [];
 $modelDYear = (int) ($model_d_year ?? 0);
@@ -531,6 +535,11 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                 <div class="stat-hint"><?= e(__('budget.annual_year_hint', ['year' => (string) $annualYear])) ?></div>
             </div>
             <div class="stat">
+                <div class="label"><?= e(__('budget.annual_cash_result')) ?></div>
+                <div class="value"><?= e($currency->format((float) ($annualReport['cash_result'] ?? 0))) ?></div>
+                <div class="stat-hint"><?= e(__('budget.annual_cash_result_hint')) ?></div>
+            </div>
+            <div class="stat">
                 <div class="label"><?= e(__('budget.annual_coverage')) ?></div>
                 <div class="value"><?= e(number_format((float) ($annualReport['coverage'] ?? 0), 1, ',', '.')) ?>%</div>
                 <div class="stat-hint"><?= e(__('budget.annual_year_hint', ['year' => (string) $annualYear])) ?></div>
@@ -548,7 +557,7 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
             <div class="stat">
                 <div class="label"><?= e(__('budget.annual_closing')) ?></div>
                 <div class="value"><?= e($currency->format((float) ($annualReport['closing_balance'] ?? 0))) ?></div>
-                <div class="stat-hint"><?= e(__('budget.annual_year_hint', ['year' => (string) $annualYear])) ?></div>
+                <div class="stat-hint"><?= e(__('budget.annual_closing_hint')) ?></div>
             </div>
         </div>
 
@@ -589,6 +598,132 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                     </tbody>
                 </table>
             </div>
+        </div>
+
+        <div class="panel" id="annual-withholding">
+            <header class="panel-header">
+                <div>
+                    <h2 class="section-title"><?= e(__('treasury.withholding_f24_title')) ?></h2>
+                    <p class="section-lede"><?= e(__('treasury.withholding_f24_lede')) ?></p>
+                </div>
+            </header>
+            <div class="stats">
+                <div class="stat">
+                    <div class="label"><?= e(__('treasury.withholding_f24_tax')) ?></div>
+                    <div class="value"><?= e($currency->format((float) ($annualWithholding['tax_total'] ?? 0))) ?></div>
+                    <div class="stat-hint"><?= e(__('budget.annual_year_hint', ['year' => (string) $annualYear])) ?></div>
+                </div>
+                <div class="stat">
+                    <div class="label"><?= e(__('treasury.withholding_f24_paid')) ?></div>
+                    <div class="value"><?= e($currency->format((float) ($annualWithholding['f24_paid_total'] ?? 0))) ?></div>
+                    <div class="stat-hint"><?= e(__('treasury.withholding_f24_paid_hint')) ?></div>
+                </div>
+                <div class="stat">
+                    <div class="label"><?= e(__('treasury.withholding_f24_outstanding')) ?></div>
+                    <div class="value"><?= e($currency->format((float) ($annualWithholding['outstanding_total'] ?? 0))) ?></div>
+                    <div class="stat-hint"><?= e(__('treasury.withholding_f24_outstanding_hint')) ?></div>
+                </div>
+                <div class="stat">
+                    <div class="label"><?= e(__('treasury.withholding_f24_next')) ?></div>
+                    <?php if ($annualWithholdingNext === null): ?>
+                        <div class="value"><?= e(__('treasury.withholding_f24_none_due')) ?></div>
+                    <?php else: ?>
+                        <div class="value"><?= e($currency->format((float) ($annualWithholdingNext['amount'] ?? 0))) ?></div>
+                        <div class="stat-hint">
+                            <?= e(__('treasury.withholding_f24_due_on', ['date' => format_date((string) ($annualWithholdingNext['due_date'] ?? ''))])) ?>
+                            <?php if (!empty($annualWithholding['overdue'])): ?>
+                                <span class="badge badge-warn"><?= e(__('treasury.withholding_f24_overdue')) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php if ($annualWithholdingRows === []): ?>
+                <div class="empty-state compact"><?= e(__('treasury.withholding_f24_none')) ?></div>
+            <?php else: ?>
+                <div class="table-wrap embedded">
+                    <table class="data-table statistics-table">
+                        <thead>
+                        <tr>
+                            <th><?= e(__('treasury.date')) ?></th>
+                            <th><?= e(__('treasury.description')) ?></th>
+                            <th class="num"><?= e(__('treasury.withholding_gross')) ?></th>
+                            <th class="num"><?= e(__('treasury.withholding_tax')) ?></th>
+                            <th class="num"><?= e(__('treasury.withholding_net')) ?></th>
+                            <th><?= e(__('treasury.withholding_f24_due_header')) ?></th>
+                            <th><?= e(__('treasury.withholding_f24_linked_header')) ?></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($annualWithholdingRows as $whRow): ?>
+                            <?php
+                            $whId = (int) ($whRow['id'] ?? 0);
+                            $whLinked = is_array($whRow['f24'] ?? null) ? $whRow['f24'] : null;
+                            $whDueDate = (string) ($whRow['due_date'] ?? '');
+                            $whCandidates = is_array($whRow['f24_candidates'] ?? null) ? $whRow['f24_candidates'] : [];
+                            $whOptions = [];
+                            foreach ($whCandidates as $candidate) {
+                                $whOptions[] = [
+                                    'value' => (string) (int) ($candidate['id'] ?? 0),
+                                    'label' => (string) __('treasury.withholding_f24_option', [
+                                        'date' => format_date((string) ($candidate['movement_date'] ?? '')),
+                                        'amount' => $currency->format((float) ($candidate['amount'] ?? 0)),
+                                        'description' => (string) ($candidate['description'] ?? $candidate['beneficiary'] ?? ''),
+                                    ]),
+                                ];
+                            }
+                            ?>
+                            <tr>
+                                <td><?= e(format_date((string) ($whRow['movement_date'] ?? ''))) ?></td>
+                                <td><?= e((string) ($whRow['description'] ?? '')) ?><?php if (trim((string) ($whRow['beneficiary'] ?? '')) !== ''): ?> <span class="muted">· <?= e((string) $whRow['beneficiary']) ?></span><?php endif; ?></td>
+                                <td class="num"><?= e($currency->format((float) ($whRow['gross'] ?? 0))) ?></td>
+                                <td class="num"><?= e($currency->format((float) ($whRow['tax'] ?? 0))) ?></td>
+                                <td class="num"><?= e($currency->format((float) ($whRow['net'] ?? 0))) ?></td>
+                                <td>
+                                    <?= e($whDueDate !== '' ? format_date($whDueDate) : '—') ?>
+                                    <?php if ($whDueDate !== '' && $whDueDate < date('Y-m-d') && $whLinked === null): ?>
+                                        <span class="badge badge-warn"><?= e(__('treasury.withholding_f24_overdue')) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if ($whLinked !== null): ?>
+                                        <span class="badge badge-ok"><?= e(format_date((string) ($whLinked['date'] ?? ''))) ?></span>
+                                        <span class="muted"><?= e($currency->format((float) ($whLinked['amount'] ?? 0))) ?></span>
+                                        <?php if ($canManage): ?>
+                                            <form class="inline-form" method="post" action="<?= e(url('/budgets/withholding-f24/unlink')) ?>">
+                                                <?= csrf_field() ?>
+                                                <?= field('hidden', ['name' => 'f24_id', 'value' => (string) (int) ($whLinked['id'] ?? 0)]) ?>
+                                                <?= field('hidden', ['name' => 'year', 'value' => (string) $annualYear]) ?>
+                                                <button type="submit" class="btn btn-ghost btn-sm"><?= e(__('treasury.withholding_f24_unlink')) ?></button>
+                                            </form>
+                                        <?php endif; ?>
+                                    <?php elseif (!$canManage): ?>
+                                        <span class="muted">—</span>
+                                    <?php elseif ($whOptions === []): ?>
+                                        <span class="muted"><?= e(__('treasury.withholding_f24_no_candidates')) ?></span>
+                                    <?php else: ?>
+                                        <form class="inline-form" method="post" action="<?= e(url('/budgets/withholding-f24/link')) ?>">
+                                            <?= csrf_field() ?>
+                                            <?= field('hidden', ['name' => 'withholding_id', 'value' => (string) $whId]) ?>
+                                            <?= field('hidden', ['name' => 'year', 'value' => (string) $annualYear]) ?>
+                                            <?= field('select', [
+                                                'name' => 'f24_id',
+                                                'id' => 'withholding-f24-' . $whId,
+                                                'label' => (string) __('treasury.withholding_f24_pick'),
+                                                'include_empty' => true,
+                                                'empty_label' => (string) __('treasury.withholding_f24_pick_empty'),
+                                                'options' => $whOptions,
+                                            ]) ?>
+                                            <button type="submit" class="btn btn-sm"><?= e(__('treasury.withholding_f24_link')) ?></button>
+                                        </form>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
         </div>
 
         <?php

@@ -334,9 +334,10 @@ final class BudgetService
     private function seedFromPreviousActuals(int $budgetId, int $year, float $coefficient): void
     {
         $rows = $this->db->fetchAll(
-            "SELECT direction, category, COALESCE(SUM(amount), 0) AS total
+            "SELECT direction, category, COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
              FROM treasury_movements
              WHERE YEAR(movement_date) = :y AND approved_at IS NOT NULL AND superseded_at IS NULL AND direction IN ('income', 'expense')
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
              GROUP BY direction, category
              ORDER BY direction ASC, total DESC",
             ['y' => $year - 1]
@@ -742,13 +743,14 @@ final class BudgetService
         if ($itemIds !== [] && $fiscalYear >= 2000) {
             $in = implode(', ', array_map('intval', $itemIds));
             // Withholding tax: the gross is the cost that counts in the budget, the cash book keeps
-            // the net paid. A movement flagged as “riferito all’anno precedente” belongs to the
+            // the net paid; the F24 that pays the withheld tax is a second cash outflow but not a
+            // second cost. A movement flagged as “riferito all’anno precedente” belongs to the
             // chapter it is imputed to even when its date falls in the following exercise.
-            $budgetAmount = 'CASE WHEN withholding = 1 AND gross_amount IS NOT NULL THEN gross_amount ELSE amount END';
             foreach ($this->db->fetchAll(
-                "SELECT budget_item_id, direction, COALESCE(SUM(" . $budgetAmount . "), 0) AS total
+                "SELECT budget_item_id, direction, COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
                  FROM treasury_movements
                  WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+                   AND " . TreasuryService::BUDGET_ROW_SQL . "
                    AND budget_item_id IN (" . $in . ")
                    AND (YEAR(movement_date) = :y OR budget_item_prev_year = 1)
                    AND direction IN ('income', 'expense')
@@ -764,11 +766,12 @@ final class BudgetService
         // unallocated by mistake: it must stay outside every chapter.
         if ($uniqueMap !== [] && $fiscalYear >= 2000) {
             foreach ($this->db->fetchAll(
-                "SELECT direction, category, COALESCE(SUM(amount), 0) AS total
+                "SELECT direction, category, COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
                  FROM treasury_movements
                  WHERE budget_item_id IS NULL
                    AND budget_item_none = 0
                    AND approved_at IS NOT NULL AND superseded_at IS NULL
+                   AND " . TreasuryService::BUDGET_ROW_SQL . "
                    AND YEAR(movement_date) = :y
                    AND direction IN ('income', 'expense')
                    AND category IS NOT NULL AND TRIM(category) <> ''
@@ -850,11 +853,12 @@ final class BudgetService
         $missingIncomeLines = 0;
         $missingExpenseLines = 0;
         foreach ($this->db->fetchAll(
-            "SELECT direction, category, COUNT(*) AS movements, COALESCE(SUM(amount), 0) AS total
+            "SELECT direction, category, COUNT(*) AS movements, COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
              FROM treasury_movements
              WHERE budget_item_id IS NULL
                AND budget_item_none = 0
                AND approved_at IS NOT NULL AND superseded_at IS NULL
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
                AND YEAR(movement_date) = :y
                AND direction IN ('income', 'expense')
              GROUP BY direction, category
@@ -1232,6 +1236,7 @@ final class BudgetService
                     m.justification_code, m.beneficiary, m.member_id
              FROM treasury_movements m
              WHERE m.approved_at IS NOT NULL AND m.superseded_at IS NULL AND m.budget_item_id IN (" . $in . ")
+               AND m.f24_for_movement_id IS NULL
                AND (
                    (m.invoice_number IS NOT NULL AND TRIM(m.invoice_number) <> '')
                    OR (m.document_type IS NOT NULL AND TRIM(m.document_type) <> '')
@@ -1472,9 +1477,10 @@ final class BudgetService
 
         $actual = [];
         foreach ($this->db->fetchAll(
-            "SELECT YEAR(movement_date) AS y, direction, COALESCE(SUM(amount), 0) AS total
+            "SELECT YEAR(movement_date) AS y, direction, COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
              FROM treasury_movements
              WHERE approved_at IS NOT NULL AND superseded_at IS NULL AND direction IN ('income', 'expense')
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
              GROUP BY y, direction"
         ) as $row) {
             $actual[(int) $row['y']][(string) $row['direction']] = (float) $row['total'];
@@ -1514,9 +1520,10 @@ final class BudgetService
         }
         $byCategory = ['expense' => [], 'income' => []];
         foreach ($this->db->fetchAll(
-            "SELECT category, direction, COALESCE(SUM(amount), 0) AS total
+            "SELECT category, direction, COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
              FROM treasury_movements
              WHERE approved_at IS NOT NULL AND superseded_at IS NULL AND direction IN ('income', 'expense')
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
                AND YEAR(movement_date) = :y
              GROUP BY category, direction
              ORDER BY total DESC",
@@ -1544,9 +1551,10 @@ final class BudgetService
         }
 
         $fees = (float) ($this->db->fetch(
-            "SELECT COALESCE(SUM(amount), 0) AS total
+            "SELECT COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
              FROM treasury_movements
              WHERE approved_at IS NOT NULL AND superseded_at IS NULL AND direction = 'income' AND category = 'membership_fee'
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
                AND YEAR(movement_date) = :y",
             ['y' => $latest]
         )['total'] ?? 0);
@@ -1596,13 +1604,17 @@ final class BudgetService
             ];
         }
 
+        // Two readings of the same exercise, both needed: the budget one (gross of the withholding
+        // tax, F24 payments excluded) is what is compared with the preventivo; the cash one (net,
+        // F24 payments included) is what really moved on the wallets and matches the statements.
         $actualRow = $this->db->fetch(
             "SELECT
-                COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0) AS income,
-                COALESCE(SUM(CASE WHEN direction = 'expense' THEN amount ELSE 0 END), 0) AS expense,
+                COALESCE(SUM(CASE WHEN direction = 'income' THEN (" . TreasuryService::BUDGET_AMOUNT_SQL . ") ELSE 0 END), 0) AS income,
+                COALESCE(SUM(CASE WHEN direction = 'expense' THEN (" . TreasuryService::BUDGET_AMOUNT_SQL . ") ELSE 0 END), 0) AS expense,
                 COUNT(*) AS movements
              FROM treasury_movements
              WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
                AND direction IN ('income', 'expense') AND YEAR(movement_date) = :y",
             ['y' => $year]
         );
@@ -1618,9 +1630,10 @@ final class BudgetService
 
         $categories = ['expense' => [], 'income' => []];
         foreach ($this->db->fetchAll(
-            "SELECT category, direction, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS cnt
+            "SELECT category, direction, COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total, COUNT(*) AS cnt
              FROM treasury_movements
              WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
                AND direction IN ('income', 'expense') AND YEAR(movement_date) = :y
              GROUP BY category, direction
              ORDER BY total DESC",
@@ -1648,15 +1661,32 @@ final class BudgetService
         }
 
         $fees = (float) ($this->db->fetch(
-            "SELECT COALESCE(SUM(amount), 0) AS total
+            "SELECT COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
              FROM treasury_movements
              WHERE approved_at IS NOT NULL AND superseded_at IS NULL AND direction = 'income'
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
                AND category = 'membership_fee' AND YEAR(movement_date) = :y",
             ['y' => $year]
         )['total'] ?? 0);
 
         $monthly = ['labels' => [], 'income' => [], 'expense' => []];
         $byMonth = [];
+        foreach ($this->db->fetchAll(
+            "SELECT MONTH(movement_date) AS m,
+                    COALESCE(SUM(CASE WHEN direction = 'income' THEN (" . TreasuryService::BUDGET_AMOUNT_SQL . ") ELSE 0 END), 0) AS inc,
+                    COALESCE(SUM(CASE WHEN direction = 'expense' THEN (" . TreasuryService::BUDGET_AMOUNT_SQL . ") ELSE 0 END), 0) AS exp
+             FROM treasury_movements
+             WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
+               AND direction IN ('income', 'expense') AND YEAR(movement_date) = :y
+             GROUP BY m",
+            ['y' => $year]
+        ) as $row) {
+            $byMonth[(int) ($row['m'] ?? 0)] = [(float) ($row['inc'] ?? 0), (float) ($row['exp'] ?? 0)];
+        }
+        // Same months on the cash basis: the running balance below has to land on the money the
+        // wallets really hold at 31/12, F24 payments included.
+        $byMonthCash = [];
         foreach ($this->db->fetchAll(
             "SELECT MONTH(movement_date) AS m,
                     COALESCE(SUM(CASE WHEN direction = 'income' THEN amount ELSE 0 END), 0) AS inc,
@@ -1667,13 +1697,21 @@ final class BudgetService
              GROUP BY m",
             ['y' => $year]
         ) as $row) {
-            $byMonth[(int) ($row['m'] ?? 0)] = [(float) ($row['inc'] ?? 0), (float) ($row['exp'] ?? 0)];
+            $byMonthCash[(int) ($row['m'] ?? 0)] = [(float) ($row['inc'] ?? 0), (float) ($row['exp'] ?? 0)];
         }
+        $cash = ['income' => 0.0, 'expense' => 0.0];
+        $monthlyCash = ['income' => [], 'expense' => []];
         for ($month = 1; $month <= 12; $month++) {
             $monthly['labels'][] = (string) __('common.month_' . $month);
             $monthly['income'][] = round($byMonth[$month][0] ?? 0.0, 2);
             $monthly['expense'][] = round($byMonth[$month][1] ?? 0.0, 2);
+            $monthlyCash['income'][] = round($byMonthCash[$month][0] ?? 0.0, 2);
+            $monthlyCash['expense'][] = round($byMonthCash[$month][1] ?? 0.0, 2);
+            $cash['income'] += $byMonthCash[$month][0] ?? 0.0;
+            $cash['expense'] += $byMonthCash[$month][1] ?? 0.0;
         }
+        $cash['income'] = round($cash['income'], 2);
+        $cash['expense'] = round($cash['expense'], 2);
 
         $opening = (float) ($this->db->fetch(
             "SELECT COALESCE(SUM(CASE WHEN direction = 'income' THEN amount WHEN direction = 'expense' THEN -amount ELSE 0 END), 0) AS net
@@ -1689,14 +1727,16 @@ final class BudgetService
         } catch (\Throwable) {
             // Keep the ledger-only opening: the report must still render.
         }
-        $closing = round($opening + $actual['income'] - $actual['expense'], 2);
+        // Closing cash position: opening + money really moved (cash basis), so it matches the
+        // balances shown in the treasury views and on the bank statements.
+        $closing = round($opening + $cash['income'] - $cash['expense'], 2);
 
         // Running cash position at each month end: the year's balance trend from the opening
-        // position to the closing one, on the same monthly split as the monthly chart.
+        // position to the closing one (cash basis, same months as the monthly chart).
         $monthlyBalance = [];
         $runningBalance = $opening;
-        foreach ($monthly['income'] as $index => $monthIncome) {
-            $runningBalance += (float) $monthIncome - (float) ($monthly['expense'][$index] ?? 0.0);
+        foreach ($monthlyCash['income'] as $index => $monthIncome) {
+            $runningBalance += (float) $monthIncome - (float) ($monthlyCash['expense'][$index] ?? 0.0);
             $monthlyBalance[] = round($runningBalance, 2);
         }
 
@@ -1784,6 +1824,9 @@ final class BudgetService
             'budget' => $budget,
             'planned' => $planned,
             'actual' => $actual,
+            'cash' => $cash,
+            'cash_result' => round($cash['income'] - $cash['expense'], 2),
+            'withholding' => $this->treasury->withholdingOverview($year),
             'result' => $result,
             'coverage' => $coverage,
             'need' => round($actual['expense'] - $actual['income'], 2),

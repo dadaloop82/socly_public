@@ -268,6 +268,8 @@ $router->post('/budgets/{id}/reopen', [BudgetController::class, 'reopen'], 'trea
 $router->post('/budgets/{id}/delete', [BudgetController::class, 'destroy'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->get('/budgets/{id}/compare', [BudgetController::class, 'compare'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/budgets/{id}/rendiconto', [BudgetController::class, 'rendiconto'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
+$router->post('/budgets/withholding-f24/link', [BudgetController::class, 'linkWithholdingF24'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/budgets/withholding-f24/unlink', [BudgetController::class, 'unlinkWithholdingF24'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 
 // Final balance sheet - RUNTS Model D (cash statement).
 $router->get('/rendiconto', [RendicontoController::class, 'index'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
