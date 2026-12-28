@@ -2873,6 +2873,7 @@ return [
         'budget_item_hint' => 'Collega il movimento al capitolo del bilancio preventivo: il consuntivo si aggiorna da solo.',
         'budget_item_prev_year' => 'Riferito all’anno precedente',
         'budget_item_prev_year_hint' => 'Spunta per scegliere tra i centri di costo / progetti del preventivo :year: il movimento concorre al bilancio di quell’anno.',
+        'budget_item_prev_year_none' => 'Nessun preventivo per il :year: crealo in «Preventivi e bilanci» per attribuirgli dei movimenti.',
         'budget_item_prev_label' => 'Centro di costo / Progetto (:year)',
         'budget_item_prev_label_hint' => 'Capitoli del preventivo :year: il movimento concorre al bilancio di quell’anno anche se la data cade nell’anno successivo.',
         'category_new_label' => 'Nome nuova categoria',

@@ -3501,6 +3501,7 @@ return [
         'budget_item_hint' => 'Verknüpft die Bewegung mit dem Budgetposten: Der Ist-Stand aktualisiert sich automatisch.',
         'budget_item_prev_year' => 'Bezieht sich auf das Vorjahr',
         'budget_item_prev_year_hint' => 'Anhaken, um Kostenstelle oder Projekt aus dem Budget :year zu wählen: die Bewegung zählt zum Budget jenes Jahres.',
+        'budget_item_prev_year_none' => 'Kein Budget für :year vorhanden: lege es unter «Budgets und Bilanzen» an, um Bewegungen darauf zu verbuchen.',
         'budget_item_prev_label' => 'Kostenstelle / Projekt (:year)',
         'budget_item_prev_label_hint' => 'Budgetposten :year: die Bewegung zählt zum Budget jenes Jahres, auch wenn das Datum im Folgejahr liegt.',
         'category_new_label' => 'Name der neuen Kategorie',

@@ -554,24 +554,28 @@ if (array_key_exists('has_document', $values)) {
         $budgetPrevItemOptions = $buildBudgetItemOptions($budget_items_prev ?? []);
         $budgetMovementYear = (int) substr((string) ($values['movement_date'] ?? date('Y-m-d')), 0, 4);
         $budgetPrevYear = $budgetMovementYear > 1 ? $budgetMovementYear - 1 : 0;
-        $budgetPrevYearSelected = !empty($values['budget_prev_year']) && $budgetPrevItemOptions !== [];
+        $budgetPrevYearSelected = !empty($values['budget_prev_year'])
+            && $budgetPrevItemOptions !== []
+            && in_array((string) ($values['budget_item_id'] ?? ''), array_column($budgetPrevItemOptions, 'value'), true);
         ?>
         <?php if ($budgetItemOptions !== [] || $budgetPrevItemOptions !== []): ?>
+            <?php $budgetPrevAvailable = $budgetPrevItemOptions !== []; ?>
             <div class="budget-impute-field" data-treasury-budget-field>
-                <?php if ($budgetPrevItemOptions !== []): ?>
-                    <div class="budget-prev-year-flag">
-                        <?= field('hidden', ['name' => 'budget_prev_year', 'value' => '0']) ?>
-                        <?= field('checkbox', [
-                            'name' => 'budget_prev_year',
-                            'label' => (string) __('treasury.budget_item_prev_year'),
-                            'hint' => (string) __('treasury.budget_item_prev_year_hint', ['year' => (string) $budgetPrevYear]),
-                            'value' => $budgetPrevYearSelected ? '1' : '',
-                            'check_value' => '1',
-                            'label_class' => 'checkbox-row-lg',
-                            'attrs' => ['data-treasury-budget-prev-toggle' => true],
-                        ]) ?>
-                    </div>
-                <?php endif; ?>
+                <div class="budget-prev-year-flag">
+                    <?= field('hidden', ['name' => 'budget_prev_year', 'value' => '0']) ?>
+                    <?= field('checkbox', [
+                        'name' => 'budget_prev_year',
+                        'label' => (string) __('treasury.budget_item_prev_year'),
+                        'hint' => $budgetPrevAvailable
+                            ? (string) __('treasury.budget_item_prev_year_hint', ['year' => (string) $budgetPrevYear])
+                            : (string) __('treasury.budget_item_prev_year_none', ['year' => (string) $budgetPrevYear]),
+                        'value' => $budgetPrevYearSelected ? '1' : '',
+                        'check_value' => '1',
+                        'disabled' => !$budgetPrevAvailable,
+                        'label_class' => 'checkbox-row-lg',
+                        'attrs' => ['data-treasury-budget-prev-toggle' => true],
+                    ]) ?>
+                </div>
                 <div data-treasury-budget-current <?= $budgetPrevYearSelected ? 'hidden' : '' ?>>
                     <?= field('select', [
                         'name' => 'budget_item_id',

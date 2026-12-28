@@ -3501,6 +3501,7 @@ return [
         'budget_item_hint' => 'Links the movement to the budget line: the actuals update automatically.',
         'budget_item_prev_year' => 'Refers to the previous year',
         'budget_item_prev_year_hint' => 'Tick to choose among the cost centres / projects of the :year budget: the movement counts in that year’s budget.',
+        'budget_item_prev_year_none' => 'No budget for :year: create one under “Budgets and balance sheets” to assign movements to it.',
         'budget_item_prev_label' => 'Cost centre / Project (:year)',
         'budget_item_prev_label_hint' => ':year budget lines: the movement counts in that year’s budget even when its date falls in the following year.',
         'category_new_label' => 'New category name',
