@@ -304,6 +304,26 @@ foreach ($members as $member) {
             'required' => true,
         ]) ?>
     </div>
+    <?php if ($selectedDirection === 'expense'): ?>
+        <?php // Withholding on: what leaves the wallet (movement amount, grey) beside what counts in the budget (gross). ?>
+        <div class="treasury-amount-preview" data-treasury-amount-preview hidden>
+            <div class="treasury-amount-preview-side">
+                <span class="treasury-amount-preview-label">
+                    <?= e(__('treasury.amount_preview_movement')) ?>
+                    <span class="treasury-amount-preview-note"><?= e(__('treasury.amount_preview_movement_note')) ?></span>
+                </span>
+                <span class="treasury-amount-preview-figure" data-treasury-preview-net>—</span>
+            </div>
+            <span class="treasury-amount-preview-arrow" aria-hidden="true">→</span>
+            <div class="treasury-amount-preview-side is-budget">
+                <span class="treasury-amount-preview-label">
+                    <?= e(__('treasury.amount_preview_budget')) ?>
+                    <span class="treasury-amount-preview-note"><?= e(__('treasury.amount_preview_budget_note')) ?></span>
+                </span>
+                <strong class="treasury-amount-preview-figure" data-treasury-preview-gross>—</strong>
+            </div>
+        </div>
+    <?php endif; ?>
 </section>
 <section class="tmf-card">
     <header class="tmf-card-head">
@@ -645,7 +665,6 @@ $withholdingBase = (string) ($values['withholding_base'] ?? '') === 'gross' ? 'g
 $withholdingRate = trim((string) ($values['withholding_rate'] ?? ''));
 ?>
 <section class="tmf-card" data-treasury-withholding-card data-treasury-expense-fields
-    data-msg-withholding-budget="<?= e(__('treasury.withholding_budget_line', ['amount' => ':amount'])) ?>"
     data-msg-withholding-formula="<?= e(__('treasury.withholding_formula', ['net' => ':net', 'tax' => ':tax', 'gross' => ':gross'])) ?>"
     data-msg-withholding-tax-label="<?= e(__('treasury.withholding_tax_rate', ['rate' => ':rate'])) ?>"
     <?= $selectedDirection === 'expense' ? '' : 'hidden' ?>>
@@ -708,7 +727,11 @@ $withholdingRate = trim((string) ($values['withholding_rate'] ?? ''));
                 <strong data-treasury-withholding-gross>—</strong>
             </div>
             <p class="muted treasury-withholding-formula" data-treasury-withholding-formula></p>
-            <p class="muted treasury-withholding-formula" data-treasury-withholding-budget></p>
+        </div>
+        <div class="treasury-withholding-budget" data-treasury-withholding-budget-block hidden>
+            <span class="treasury-withholding-budget-label"><?= e(__('treasury.withholding_budget_label')) ?></span>
+            <strong class="treasury-withholding-budget-amount" data-treasury-withholding-budget>—</strong>
+            <span class="treasury-withholding-budget-note"><?= e(__('treasury.withholding_budget_note')) ?></span>
         </div>
     </div>
 </section>

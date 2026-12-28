@@ -20472,7 +20472,17 @@ function initTreasuryWithholding(scope = document) {
   const grossEl = card.querySelector('[data-treasury-withholding-gross]');
   const taxLabel = card.querySelector('[data-treasury-withholding-tax-label]');
   const formulaEl = card.querySelector('[data-treasury-withholding-formula]');
+  // Big “counts in the budget” figure inside the withholding card…
+  const budgetBlock = card.querySelector('[data-treasury-withholding-budget-block]');
   const budgetEl = card.querySelector('[data-treasury-withholding-budget]');
+  // …and the same comparison right under “Importo e data”: movement amount (grey) → budget figure.
+  const previewBlock = form.querySelector('[data-treasury-amount-preview]');
+  const previewNetEl = form.querySelector('[data-treasury-preview-net]');
+  const previewGrossEl = form.querySelector('[data-treasury-preview-gross]');
+  const directionRadios = [...form.querySelectorAll('[data-treasury-direction]')];
+  const isExpenseSelected = () => (directionRadios.length > 0
+    ? directionRadios.some((radio) => radio instanceof HTMLInputElement && radio.checked && radio.value === 'expense')
+    : !card.hidden);
   const symbol = form.dataset.currencySymbol || '';
   const locale = (document.documentElement.lang || 'it').slice(0, 2);
   // Same formatting as the server (CurrencyService::format): €1,000.00. We don't use Intl: in some
@@ -20502,10 +20512,14 @@ function initTreasuryWithholding(scope = document) {
       if (element) element.textContent = '—';
     });
     if (formulaEl) formulaEl.textContent = '';
-    if (budgetEl) budgetEl.textContent = '';
+    if (budgetEl) budgetEl.textContent = '—';
+    if (budgetBlock instanceof HTMLElement) budgetBlock.hidden = true;
+    if (previewBlock instanceof HTMLElement) previewBlock.hidden = true;
+    if (previewNetEl) previewNetEl.textContent = '—';
+    if (previewGrossEl) previewGrossEl.textContent = '—';
   };
   const recalc = () => {
-    if (!(toggle instanceof HTMLInputElement) || !toggle.checked) {
+    if (!(toggle instanceof HTMLInputElement) || !toggle.checked || !isExpenseSelected()) {
       clearSummary();
       return;
     }
@@ -20540,9 +20554,11 @@ function initTreasuryWithholding(scope = document) {
         .replace(':tax', formatMoney(tax))
         .replace(':gross', formatMoney(gross));
     }
-    if (budgetEl) {
-      budgetEl.textContent = (card.dataset.msgWithholdingBudget || '').replace(':amount', formatMoney(gross));
-    }
+    if (budgetEl) budgetEl.textContent = formatMoney(gross);
+    if (budgetBlock instanceof HTMLElement) budgetBlock.hidden = false;
+    if (previewBlock instanceof HTMLElement) previewBlock.hidden = false;
+    if (previewNetEl) previewNetEl.textContent = formatMoney(net);
+    if (previewGrossEl) previewGrossEl.textContent = formatMoney(gross);
   };
   toggle?.addEventListener('change', () => {
     if (fields instanceof HTMLElement) fields.hidden = !(toggle instanceof HTMLInputElement && toggle.checked);
@@ -20553,6 +20569,7 @@ function initTreasuryWithholding(scope = document) {
   rateInput?.addEventListener('input', recalc);
   rateInput?.addEventListener('change', recalc);
   baseRadios.forEach((radio) => radio.addEventListener('change', recalc));
+  directionRadios.forEach((radio) => radio.addEventListener('change', recalc));
   recalc();
 }
 

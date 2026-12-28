@@ -18,6 +18,9 @@ every 100 patches bump the series, and each bump is published to this rep come o
   lista movimenti e nel popup dei movimenti la riga porta il lordo e la ritenuta accanto all’importo
   pagato; il confronto preventivo/consuntivo delle voci usa il lordo. La scheda mostra l’importo nel
   formato in cui è stato inserito, così un secondo salvataggio non applica la ritenuta due volte.
+  L’importo che **concorre a bilancio** è il numero importante: nel riquadro della ritenuta compare in
+  grande, e sotto «Importo e data» una riga affianca l’**importo del movimento** (in grigio, quello che
+  esce dal conto) e, a destra, il **lordo che concorre a bilancio**, aggiornati mentre si scrive.
 - **«Riferito all’anno precedente» nei centri di costo / progetti**: nella scheda del movimento la
   casella accanto al menù dei centri di costo / progetti fa comparire il preventivo dell’anno
   precedente, così una spesa di gennaio può essere attribuita a un capitolo dell’anno prima; il

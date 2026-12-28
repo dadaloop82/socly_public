@@ -16097,6 +16097,84 @@ a.treasury-overview-year-step:focus-visible {
 .treasury-withholding-line strong { font-variant-numeric: tabular-nums; }
 .treasury-withholding-formula { margin: 0; font-size: 0.78rem; }
 .treasury-withholding-base-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; }
+/* “Concorre a bilancio”: the gross that goes into the budget is the figure that matters, make it loud. */
+.treasury-withholding-budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.55rem;
+  margin-top: 0.45rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--brand-primary) 34%, transparent);
+  background: color-mix(in srgb, var(--brand-primary) 12%, #fff);
+}
+.treasury-withholding-budget[hidden] { display: none; }
+.treasury-withholding-budget-label {
+  flex-basis: 100%;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand-primary-deep);
+}
+.treasury-withholding-budget-amount {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-primary-deep);
+}
+.treasury-withholding-budget-note { font-size: 0.8rem; color: var(--muted); }
+/* Same comparison inside “Importo e data”: movement amount in grey → budget figure on the right. */
+.treasury-amount-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--brand-primary) 30%, transparent);
+  background: color-mix(in srgb, var(--brand-primary) 4%, #fff);
+}
+.treasury-amount-preview[hidden] { display: none; }
+.treasury-amount-preview-side { display: grid; gap: 0.1rem; min-width: 0; }
+.treasury-amount-preview-side.is-budget { margin-left: auto; text-align: right; }
+.treasury-amount-preview-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.treasury-amount-preview-side.is-budget .treasury-amount-preview-label { justify-content: flex-end; color: var(--brand-primary-deep); }
+.treasury-amount-preview-note {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  font-style: italic;
+}
+.treasury-amount-preview-figure {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.treasury-amount-preview-side.is-budget .treasury-amount-preview-figure {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--brand-primary-deep);
+}
+.treasury-amount-preview-arrow { flex: none; font-size: 1.1rem; color: var(--muted); }
 /* Ledger row: the paid figure is the net, the small note says so. */
 .treasury-row-withholding-note { display: block; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; }
 @media (max-width: 760px) {
@@ -16104,6 +16182,11 @@ a.treasury-overview-year-step:focus-visible {
   .budget-th-progress { width: auto; min-width: 110px; }
   .budget-progress-label { display: none; }
   .budget-summary { position: static; }
+  /* Narrow screens: the amount comparison stacks, budget figure first. */
+  .treasury-amount-preview { flex-wrap: wrap; }
+  .treasury-amount-preview-arrow { display: none; }
+  .treasury-amount-preview-side.is-budget { margin-left: 0; text-align: left; }
+  .treasury-amount-preview-side.is-budget .treasury-amount-preview-label { justify-content: flex-start; }
 }
 
 /* Member CSV import wizard */
