@@ -1010,7 +1010,13 @@ final class TreasuryService
             $where[] = 'MONTH(m.movement_date) = :filter_month';
             $params['filter_month'] = $month;
         } elseif ($validYear) {
-            $where[] = 'm.movement_date >= :filter_year_from AND m.movement_date < :filter_year_to';
+            // Drill-down of a budget chapter: a movement flagged “riferito all’anno precedente” counts
+            // in the chapter even when its date falls in the following exercise (the budget filter is
+            // AND-ed on top, so only the lines of that chapter are picked up).
+            $chapterPrev = (int) ($filters['budget_item_id'] ?? 0) > 0
+                ? ' OR m.budget_item_prev_year = 1'
+                : '';
+            $where[] = '(m.movement_date >= :filter_year_from AND m.movement_date < :filter_year_to' . $chapterPrev . ')';
             $params['filter_year_from'] = sprintf('%04d-01-01', $year);
             $params['filter_year_to'] = sprintf('%04d-01-01', $year + 1);
         }
@@ -2313,10 +2319,38 @@ final class TreasuryService
     }
 
     /**
-     * When the movement year already has a preventivo, never keep a cost centre from another year:
-     * remap by category (unique) or by the same label, otherwise clear.
+     * Fiscal year of a preventivo line (0 when the id does not exist).
      */
-    public function coerceBudgetItemForDate(int $budgetItemId, string $movementDate, string $category, string $direction): int
+    public function budgetItemYear(int $budgetItemId): int
+    {
+        if ($budgetItemId < 1) {
+            return 0;
+        }
+        $row = $this->db->fetch(
+            'SELECT b.fiscal_year FROM budget_items i INNER JOIN budgets b ON b.id = i.budget_id WHERE i.id = :id',
+            ['id' => $budgetItemId]
+        );
+
+        return (int) ($row['fiscal_year'] ?? 0);
+    }
+
+    /**
+     * True when the line belongs to the previous year’s preventivo of the movement date
+     * (“Riferito all’anno precedente”).
+     */
+    public function isPrevYearBudgetItem(int $budgetItemId, string $movementDate): bool
+    {
+        $year = (int) substr($movementDate, 0, 4);
+
+        return $year > 1 && $budgetItemId > 0 && $this->budgetItemYear($budgetItemId) === $year - 1;
+    }
+
+    /**
+     * When the movement year already has a preventivo, never keep a cost centre from another year:
+     * remap by category (unique) or by the same label, otherwise clear. With `$prevYear` the line of
+     * the previous year’s preventivo is kept: it was chosen on purpose (“Riferito all’anno precedente”).
+     */
+    public function coerceBudgetItemForDate(int $budgetItemId, string $movementDate, string $category, string $direction, bool $prevYear = false): int
     {
         if (preg_match('/^\d{4}-\d{2}-\d{2}/', $movementDate) !== 1) {
             return max(0, $budgetItemId);
@@ -2324,6 +2358,9 @@ final class TreasuryService
         $year = (int) substr($movementDate, 0, 4);
         if ($year < 1) {
             return max(0, $budgetItemId);
+        }
+        if ($prevYear && $budgetItemId > 0 && $this->budgetItemYear($budgetItemId) === $year - 1) {
+            return $budgetItemId;
         }
         $hasYearBudget = $this->db->fetch('SELECT id FROM budgets WHERE fiscal_year = :y', ['y' => $year]) !== null;
         if (!$hasYearBudget) {
@@ -4634,12 +4671,17 @@ final class TreasuryService
                 $original = (int) ($originals['budget_item_id'] ?? 0);
                 if ($current === 0 || $current === $original) {
                     $nextCategory = trim((string) ($update['category'] ?? ($row['category'] ?? '')));
+                    $candidate = (int) $payload['budget_item_id'];
+                    $movementDate = (string) ($row['movement_date'] ?? '');
+                    $prevYearItem = $this->isPrevYearBudgetItem($candidate, $movementDate);
                     $update['budget_item_id'] = $this->coerceBudgetItemForDate(
-                        (int) $payload['budget_item_id'],
-                        (string) ($row['movement_date'] ?? ''),
+                        $candidate,
+                        $movementDate,
                         $nextCategory,
-                        (string) ($row['direction'] ?? 'expense')
+                        (string) ($row['direction'] ?? 'expense'),
+                        $prevYearItem
                     ) ?: null;
+                    $update['budget_item_prev_year'] = $prevYearItem ? 1 : 0;
                     $update['budget_item_none'] = 0;
                 }
             }
@@ -4660,14 +4702,21 @@ final class TreasuryService
                 }
             } elseif ($nextBudget > 0 && (string) ($row['direction'] ?? '') !== 'transfer') {
                 $nextCategory = trim((string) ($update['category'] ?? ($row['category'] ?? '')));
+                $movementDate = (string) ($row['movement_date'] ?? '');
+                $prevYearItem = $this->isPrevYearBudgetItem($nextBudget, $movementDate);
                 $aligned = $this->coerceBudgetItemForDate(
                     $nextBudget,
-                    (string) ($row['movement_date'] ?? ''),
+                    $movementDate,
                     $nextCategory,
-                    (string) ($row['direction'] ?? 'expense')
+                    (string) ($row['direction'] ?? 'expense'),
+                    (int) ($row['budget_item_prev_year'] ?? 0) === 1 || $prevYearItem
                 );
                 if ($aligned !== $nextBudget) {
                     $update['budget_item_id'] = $aligned > 0 ? $aligned : null;
+                }
+                if ((int) ($row['budget_item_prev_year'] ?? 0) === 1 && !$prevYearItem) {
+                    // The line no longer belongs to last year’s preventivo: the flag goes with it.
+                    $update['budget_item_prev_year'] = 0;
                 }
             }
             if ($update !== []) {
@@ -5849,14 +5898,19 @@ final class TreasuryService
                     if ((int) ($update['budget_item_none'] ?? 0) === 1) {
                         // Explicit “Nessun centro di costo”: never remap it onto a line by category.
                         $update['budget_item_id'] = null;
+                        $update['budget_item_prev_year'] = 0;
                     } else {
+                        $candidate = (int) ($update['budget_item_id'] ?? 0);
+                        $prevYearItem = $this->isPrevYearBudgetItem($candidate, $movementDate);
                         $aligned = $this->coerceBudgetItemForDate(
-                            (int) ($update['budget_item_id'] ?? 0),
+                            $candidate,
                             $movementDate,
                             $nextCategory,
-                            (string) ($row['direction'] ?? 'expense')
+                            (string) ($row['direction'] ?? 'expense'),
+                            $prevYearItem
                         );
                         $update['budget_item_id'] = $aligned > 0 ? $aligned : null;
+                        $update['budget_item_prev_year'] = $prevYearItem ? 1 : 0;
                     }
                 } else {
                     $nextBudget = (int) ($row['budget_item_id'] ?? 0);
@@ -5873,14 +5927,19 @@ final class TreasuryService
                             }
                         }
                     } else {
+                        $prevYearItem = $this->isPrevYearBudgetItem($nextBudget, $movementDate);
                         $aligned = $this->coerceBudgetItemForDate(
                             $nextBudget,
                             $movementDate,
                             $nextCategory,
-                            (string) ($row['direction'] ?? 'expense')
+                            (string) ($row['direction'] ?? 'expense'),
+                            (int) ($row['budget_item_prev_year'] ?? 0) === 1 || $prevYearItem
                         );
                         if ($aligned !== $nextBudget) {
                             $update['budget_item_id'] = $aligned > 0 ? $aligned : null;
+                        }
+                        if ((int) ($row['budget_item_prev_year'] ?? 0) === 1 && !$prevYearItem) {
+                            $update['budget_item_prev_year'] = 0;
                         }
                     }
                 }
@@ -6112,6 +6171,34 @@ final class TreasuryService
                 'max' => (string) self::maxMovementYear(),
             ])]];
         }
+        // Withholding tax (ritenuta d’acconto) — outgoing movements only. `amount` stays what
+        // actually leaves the wallet (the net paid); the gross and the withheld tax are stored
+        // next to it, and the gross is the cost that counts in the budget.
+        $withholding = !$isTransfer && $direction === 'expense' && !empty($input['has_withholding']);
+        $withholdingRate = null;
+        $withholdingBase = null;
+        $withholdingAmount = null;
+        $grossAmount = null;
+        if ($withholding) {
+            $rateRaw = str_replace(',', '.', trim((string) ($input['withholding_rate'] ?? '')));
+            $withholdingRate = is_numeric($rateRaw) ? round((float) $rateRaw, 2) : 0.0;
+            if ($withholdingRate <= 0 || $withholdingRate >= 100) {
+                return ['ok' => false, 'errors' => ['withholding_rate' => __('treasury.withholding_rate_invalid')]];
+            }
+            $withholdingBase = (string) ($input['withholding_base'] ?? '') === 'gross' ? 'gross' : 'net';
+            if ($withholdingBase === 'gross') {
+                // The operator typed the gross: the wallet pays the net, the tax stays withheld.
+                $grossAmount = round($amount, 2);
+                $withholdingAmount = round($grossAmount * $withholdingRate / 100, 2);
+                $amount = round($grossAmount - $withholdingAmount, 2);
+                if ($amount <= 0) {
+                    return ['ok' => false, 'errors' => ['withholding_rate' => __('treasury.withholding_error_net')]];
+                }
+            } else {
+                $withholdingAmount = round($amount * $withholdingRate / (100 - $withholdingRate), 2);
+                $grossAmount = round($amount + $withholdingAmount, 2);
+            }
+        }
         if ($isTransfer) {
             // A internal transfer has no category of its own: it always moves liquidity internally.
             $categoryResult = ['ok' => true, 'key' => 'internal_transfer'];
@@ -6239,6 +6326,9 @@ final class TreasuryService
         $notes = $notes !== '' ? mb_substr($notes, 0, self::NOTES_MAX_LENGTH) : '';
 
         $budgetItemId = 0;
+        $budgetItemPrevYear = 0;
+        // “Riferito all’anno precedente”: the checkbox switches the select to last year’s preventivo.
+        $wantsPrevYear = !$isTransfer && !empty($input['budget_prev_year']);
         $budgetItemRaw = trim((string) ($input['budget_item_id'] ?? ''));
         // “Nessun progetto specifico — gestione ordinaria” is an explicit choice: an empty select
         // posts the same value as a missing field, so the form marks the choice and the bulk sheet
@@ -6254,13 +6344,19 @@ final class TreasuryService
             if ($exists === null) {
                 return ['ok' => false, 'errors' => ['budget_item_id' => __('validation.in')]];
             }
-            // Never keep a preventivo line from another year when this year already has a budget.
-            $budgetItemId = $this->coerceBudgetItemForDate(
-                $budgetItemId,
-                $date,
-                (string) $categoryResult['key'],
-                $direction
-            );
+            if ($wantsPrevYear && $this->isPrevYearBudgetItem($budgetItemId, $date)) {
+                // A January invoice closing the year before: the line belongs to last year’s
+                // preventivo on purpose, keep it instead of remapping it onto the movement year.
+                $budgetItemPrevYear = 1;
+            } else {
+                // Never keep a preventivo line from another year when this year already has a budget.
+                $budgetItemId = $this->coerceBudgetItemForDate(
+                    $budgetItemId,
+                    $date,
+                    (string) $categoryResult['key'],
+                    $direction
+                );
+            }
         }
         // Category alone should drive the consuntivo when it uniquely identifies a budget line
         // for that year (the form JS does the same; the server must not rely on it).
@@ -6279,9 +6375,15 @@ final class TreasuryService
                 'runts_line' => $runtsLine,
                 'budget_item_id' => $budgetItemId > 0 ? $budgetItemId : null,
                 'budget_item_none' => !$isTransfer && $budgetItemNone ? 1 : 0,
+                'budget_item_prev_year' => $budgetItemPrevYear,
                 'amount' => $amount,
                 'amount_entered' => $amountEntered,
                 'amount_currency' => $amountCurrency,
+                'withholding' => $withholding ? 1 : 0,
+                'withholding_rate' => $withholding ? $withholdingRate : null,
+                'withholding_base' => $withholding ? $withholdingBase : null,
+                'withholding_amount' => $withholding ? $withholdingAmount : null,
+                'gross_amount' => $withholding ? $grossAmount : null,
                 'description' => $description,
                 'notes' => $notes !== '' ? $notes : null,
                 'payment_method' => $method,

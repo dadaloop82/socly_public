@@ -15608,32 +15608,9 @@ a.treasury-overview-year-step:focus-visible {
  * “Prima cassa” top band: today's liquidity on the left, the selected fiscal year on its own cards.
  * The balance is money you have now; the cards say how the year is going and what is already spent.
  */
-.treasury-overview-breakdown {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.45rem;
-  font-size: 0.82rem;
-  color: var(--muted, #667085);
-}
-/* Two small boxes under the liquidity figure: cash on hand and everything else. */
-.treasury-overview-box {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  padding: 0.2rem 0.55rem;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--ink, #16181d) 10%, transparent);
-  background: var(--surface, #fff);
-  font-size: 0.78rem;
-}
-.treasury-overview-box-label {
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-size: 0.66rem;
-  color: var(--muted, #667085);
-}
-.treasury-overview-breakdown strong { color: var(--ink, #16181d); font-variant-numeric: tabular-nums; }
+.treasury-overview-balance { display: grid; gap: 0.55rem; flex: 1 1 320px; min-width: 16rem; }
+/* The wallets sit under the liquidity figure as a compact grid (same cards as the account filter). */
+.treasury-overview-balance .treasury-wallets-grid.is-compact { margin-top: 0.1rem; }
 .treasury-overview-hint { font-size: 0.76rem; color: var(--muted, #667085); }
 .treasury-overview-kpis {
   display: grid;
@@ -16103,6 +16080,25 @@ a.treasury-overview-year-step:focus-visible {
 .budget-unallocated { border-style: dashed; }
 .budget-compare-footer { margin: 0.35rem 0 1rem; font-size: 0.82rem; }
 .budget-impute-field { margin-top: 0.75rem; }
+/* “Riferito all’anno precedente”: the checkbox swaps the cost-centre select for last year’s one. */
+.budget-prev-year-flag { margin-bottom: 0.6rem; }
+.budget-prev-year-flag .sf-field { margin-bottom: 0; }
+/* Withholding tax summary: the three figures and the maths, one row each. */
+.treasury-withholding-summary {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--brand-primary, #0D6E66) 28%, transparent);
+  background: var(--surface, #fff);
+  font-size: 0.86rem;
+}
+.treasury-withholding-line { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; }
+.treasury-withholding-line strong { font-variant-numeric: tabular-nums; }
+.treasury-withholding-formula { margin: 0; font-size: 0.78rem; }
+.treasury-withholding-base-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; }
+/* Ledger row: the paid figure is the net, the small note says so. */
+.treasury-row-withholding-note { display: block; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; }
 @media (max-width: 760px) {
   .budget-create-row { grid-template-columns: 1fr; }
   .budget-th-progress { width: auto; min-width: 110px; }

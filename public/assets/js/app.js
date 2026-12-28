@@ -194,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initRepairExcerpts();
   initTreasuryCharts();
   initTreasuryBudgetImpute(document);
+  initTreasuryWithholding(document);
   initAuthLoginI18nLive();
   syncBrandReadableColors();
   initBrokenImageGuards();
@@ -20290,15 +20291,25 @@ function initTreasuryBudgetImpute(scope = document) {
   if (!form || form.dataset.budgetImputeBound === '1') return;
   form.dataset.budgetImputeBound = '1';
   const select = form.querySelector('[data-treasury-budget-item]');
+  const prevSelect = form.querySelector('[data-treasury-budget-item-prev]');
+  const prevToggle = form.querySelector('[data-treasury-budget-prev-toggle]');
+  const currentWrap = form.querySelector('[data-treasury-budget-current]');
+  const prevWrap = form.querySelector('[data-treasury-budget-prev-wrap]');
   const category = form.querySelector('[data-treasury-category]');
   const dateInput = form.querySelector('[name="movement_date"]');
   const directionRadios = [...form.querySelectorAll('[data-treasury-direction]')];
   const explicitInput = form.querySelector('[data-treasury-budget-explicit]');
   if (!select || !category) return;
-  const emptyLabel = (() => {
-    const first = select.options[0];
+  // “Riferito all’anno precedente”: the checkbox swaps the select to last year’s preventivo. Both
+  // selects post the same name, so the inactive one is disabled (a disabled select is not sent).
+  const prevActive = () => prevToggle instanceof HTMLInputElement
+    && prevToggle.checked
+    && prevSelect instanceof HTMLSelectElement;
+  const active = () => (prevActive() ? prevSelect : select);
+  const emptyLabelOf = (element) => {
+    const first = element.options[0];
     return first && first.value === '' ? String(first.textContent || '').trim() : '';
-  })();
+  };
   let loadedYear = '';
   // The empty option means “Nessun progetto specifico — gestione ordinaria”: when the operator picks
   // it, the category must not re-propose a line and the server must be told it was a deliberate choice.
@@ -20311,10 +20322,11 @@ function initTreasuryBudgetImpute(scope = document) {
   // The option label carries “section · line”, which can be wider than the control: keep the full
   // text reachable as a tooltip instead of losing it to the clipping.
   const syncTitle = () => {
-    const option = select.options[select.selectedIndex];
+    const target = active();
+    const option = target.options[target.selectedIndex];
     const label = option ? String(option.textContent || '').trim() : '';
-    if (label === '') select.removeAttribute('title');
-    else select.setAttribute('title', label);
+    if (label === '') target.removeAttribute('title');
+    else target.setAttribute('title', label);
   };
   const yearOf = (raw) => {
     const match = String(raw || '').trim().match(/^(\d{4})-/);
@@ -20325,35 +20337,38 @@ function initTreasuryBudgetImpute(scope = document) {
     return checked instanceof HTMLInputElement ? checked.value : '';
   };
   const proposeFromCategory = () => {
+    const target = active();
     if (manualNone) {
       // The operator chose “Nessun progetto”: keep it, whatever the category suggests.
       syncTitle();
       return;
     }
-    const current = select.options[select.selectedIndex];
+    const current = target.options[target.selectedIndex];
     const currentCat = current ? String(current.dataset.category || '') : '';
     // Keep a manual cost centre only when it already matches this category; otherwise propose again.
-    if (select.value && currentCat && currentCat === category.value) {
+    if (target.value && currentCat && currentCat === category.value) {
       syncTitle();
       return;
     }
-    const matches = Array.from(select.options).filter(
+    const matches = Array.from(target.options).filter(
       (option) => option.dataset.category && option.dataset.category === category.value
     );
     if (matches.length === 1) {
-      select.value = matches[0].value;
-    } else if (!select.value || (currentCat && currentCat !== category.value)) {
-      select.value = '';
+      target.value = matches[0].value;
+    } else if (!target.value || (currentCat && currentCat !== category.value)) {
+      target.value = '';
     }
     syncTitle();
   };
   const rebuildOptions = (options, selected) => {
-    const keep = selected || select.value || '';
-    select.innerHTML = '';
+    const target = active();
+    const emptyLabel = emptyLabelOf(target);
+    const keep = selected || target.value || '';
+    target.innerHTML = '';
     const blank = document.createElement('option');
     blank.value = '';
     blank.textContent = emptyLabel;
-    select.appendChild(blank);
+    target.appendChild(blank);
     (Array.isArray(options) ? options : []).forEach((row) => {
       const option = document.createElement('option');
       option.value = String(row.value || '');
@@ -20361,28 +20376,32 @@ function initTreasuryBudgetImpute(scope = document) {
       if (row.category) option.dataset.category = String(row.category);
       if (row.direction) option.dataset.direction = String(row.direction);
       if (row.year) option.dataset.year = String(row.year);
-      select.appendChild(option);
+      target.appendChild(option);
     });
-    if (keep && Array.from(select.options).some((option) => option.value === keep)) {
-      select.value = keep;
+    if (keep && Array.from(target.options).some((option) => option.value === keep)) {
+      target.value = keep;
     } else if (!manualNone) {
-      select.value = '';
+      target.value = '';
       proposeFromCategory();
       return;
     }
     syncTitle();
   };
-  const refreshForDate = async () => {
+  const refreshForDate = async (force = false) => {
     const endpoint = form.getAttribute('data-budget-items-url') || '';
     if (endpoint === '' || !(dateInput instanceof HTMLInputElement)) return;
     const year = yearOf(dateInput.value);
-    if (year === '' || year === loadedYear) return;
-    loadedYear = year;
+    if (year === '') return;
+    const usePrev = prevActive();
+    const key = `${year}|${usePrev ? '1' : '0'}`;
+    if (!force && key === loadedYear) return;
+    loadedYear = key;
     const params = new URLSearchParams({
       date: dateInput.value,
-      assigned: select.value || '0',
+      assigned: active().value || '0',
       category: category.value || '',
       direction: currentDirection(),
+      prev: usePrev ? '1' : '0',
     });
     try {
       const response = await fetch(`${endpoint}?${params.toString()}`, { credentials: 'same-origin' });
@@ -20393,14 +20412,35 @@ function initTreasuryBudgetImpute(scope = document) {
       // Keep the options already rendered with the page.
     }
   };
-  select.addEventListener('change', () => {
+  // The checkbox swaps the two selects: only the active one is enabled, so only its value is posted.
+  const syncPrevToggle = () => {
+    const usePrev = prevActive();
+    if (currentWrap instanceof HTMLElement) currentWrap.hidden = usePrev;
+    if (prevWrap instanceof HTMLElement) prevWrap.hidden = !usePrev;
+    select.disabled = usePrev;
+    if (prevSelect instanceof HTMLSelectElement) prevSelect.disabled = !usePrev;
+    manualNone = false;
+    loadedYear = '';
+    syncTitle();
+  };
+  const onSelectChange = (event) => {
     // Any manual pick — line or “Nessun progetto” — is the operator's decision: the server keeps it.
-    manualNone = String(select.value || '') === '';
+    const target = event?.currentTarget instanceof HTMLSelectElement ? event.currentTarget : active();
+    manualNone = String(target.value || '') === '';
     markExplicit();
     syncTitle();
+  };
+  select.addEventListener('change', onSelectChange);
+  prevSelect?.addEventListener('change', onSelectChange);
+  prevToggle?.addEventListener('change', () => {
+    syncPrevToggle();
+    refreshForDate(true);
   });
   syncTitle();
-  loadedYear = dateInput instanceof HTMLInputElement ? yearOf(dateInput.value) : '';
+  if (prevToggle instanceof HTMLInputElement) syncPrevToggle();
+  loadedYear = dateInput instanceof HTMLInputElement
+    ? `${yearOf(dateInput.value)}|${prevActive() ? '1' : '0'}`
+    : '';
   category.addEventListener('change', proposeFromCategory);
   dateInput?.addEventListener('change', () => {
     refreshForDate();
@@ -20408,6 +20448,112 @@ function initTreasuryBudgetImpute(scope = document) {
   dateInput?.addEventListener('blur', () => {
     refreshForDate();
   });
+}
+
+/*
+ * ── Withholding tax (ritenuta d’acconto): live net / tax / gross on outgoing movements ──
+ * The server does the same maths on save (TreasuryService::parseInput); this only shows the
+ * figures while the operator types. The labels come from the card's data attributes, translated
+ * server-side, so no UI string lives here.
+ */
+function initTreasuryWithholding(scope = document) {
+  const form = scope.querySelector('[data-treasury-form]');
+  if (!form) return;
+  const card = form.querySelector('[data-treasury-withholding-card]');
+  if (!(card instanceof HTMLElement) || card.dataset.withholdingBound === '1') return;
+  card.dataset.withholdingBound = '1';
+  const toggle = card.querySelector('[data-treasury-withholding-toggle]');
+  const fields = card.querySelector('[data-treasury-withholding-fields]');
+  const amountInput = form.querySelector('[data-treasury-amount]');
+  const rateInput = card.querySelector('[data-treasury-withholding-rate]');
+  const baseRadios = [...card.querySelectorAll('[data-treasury-withholding-base]')];
+  const netEl = card.querySelector('[data-treasury-withholding-net]');
+  const taxEl = card.querySelector('[data-treasury-withholding-tax]');
+  const grossEl = card.querySelector('[data-treasury-withholding-gross]');
+  const taxLabel = card.querySelector('[data-treasury-withholding-tax-label]');
+  const formulaEl = card.querySelector('[data-treasury-withholding-formula]');
+  const budgetEl = card.querySelector('[data-treasury-withholding-budget]');
+  const symbol = form.dataset.currencySymbol || '';
+  const locale = (document.documentElement.lang || 'it').slice(0, 2);
+  // Same formatting as the server (CurrencyService::format): €1,000.00. We don't use Intl: in some
+  // environments ICU doesn't group thousands.
+  const separators = locale === 'en' ? { group: ',', decimal: '.' } : { group: '.', decimal: ',' };
+  const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
+  const formatMoney = (value) => {
+    const rounded = round2(value);
+    const [whole, decimals] = Math.abs(rounded).toFixed(2).split('.');
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, separators.group);
+    const text = `${rounded < 0 ? '-' : ''}${grouped}${separators.decimal}${decimals}`;
+    return symbol ? `${text}\u00A0${symbol}` : text;
+  };
+  const parseAmount = (raw) => {
+    let value = String(raw || '').replace(/[^\d.,-]/g, '').trim();
+    if (value === '') return 0;
+    if (value.includes(',')) value = value.replace(/\./g, '').replace(',', '.');
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const baseValue = () => {
+    const checked = baseRadios.find((radio) => radio instanceof HTMLInputElement && radio.checked);
+    return checked instanceof HTMLInputElement && checked.value === 'gross' ? 'gross' : 'net';
+  };
+  const clearSummary = () => {
+    [netEl, taxEl, grossEl].forEach((element) => {
+      if (element) element.textContent = '—';
+    });
+    if (formulaEl) formulaEl.textContent = '';
+    if (budgetEl) budgetEl.textContent = '';
+  };
+  const recalc = () => {
+    if (!(toggle instanceof HTMLInputElement) || !toggle.checked) {
+      clearSummary();
+      return;
+    }
+    const amount = parseAmount(amountInput instanceof HTMLInputElement ? amountInput.value : '');
+    const rate = parseAmount(rateInput instanceof HTMLInputElement ? rateInput.value : '');
+    if (!(amount > 0) || !(rate > 0) || rate >= 100) {
+      clearSummary();
+      return;
+    }
+    let net = 0;
+    let tax = 0;
+    let gross = 0;
+    if (baseValue() === 'gross') {
+      gross = round2(amount);
+      tax = round2(gross * rate / 100);
+      net = round2(gross - tax);
+    } else {
+      net = round2(amount);
+      tax = round2(net * rate / (100 - rate));
+      gross = round2(net + tax);
+    }
+    if (netEl) netEl.textContent = formatMoney(net);
+    if (taxEl) taxEl.textContent = formatMoney(tax);
+    if (grossEl) grossEl.textContent = formatMoney(gross);
+    const rateText = String(rate).replace('.', separators.decimal);
+    if (taxLabel) {
+      taxLabel.textContent = (card.dataset.msgWithholdingTaxLabel || '').replace(':rate', rateText);
+    }
+    if (formulaEl) {
+      formulaEl.textContent = (card.dataset.msgWithholdingFormula || '')
+        .replace(':net', formatMoney(net))
+        .replace(':tax', formatMoney(tax))
+        .replace(':gross', formatMoney(gross));
+    }
+    if (budgetEl) {
+      budgetEl.textContent = (card.dataset.msgWithholdingBudget || '').replace(':amount', formatMoney(gross));
+    }
+  };
+  toggle?.addEventListener('change', () => {
+    if (fields instanceof HTMLElement) fields.hidden = !(toggle instanceof HTMLInputElement && toggle.checked);
+    recalc();
+  });
+  amountInput?.addEventListener('input', recalc);
+  amountInput?.addEventListener('change', recalc);
+  rateInput?.addEventListener('input', recalc);
+  rateInput?.addEventListener('change', recalc);
+  baseRadios.forEach((radio) => radio.addEventListener('change', recalc));
+  recalc();
 }
 
 /* ── Financial statements: block/section grid with live totals ── */

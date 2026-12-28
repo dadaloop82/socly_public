@@ -523,42 +523,84 @@ if (array_key_exists('has_document', $values)) {
         // then the line, so the chosen value keeps its context even when the field is collapsed
         // (“2027 · Spese di gestione e funzionamento · Affitto della Sede”). Sections stay contiguous,
         // and each option keeps the category/direction used by the automatic imputation.
-        $budgetItemOptions = [];
-        foreach (($budget_items ?? []) as $budgetGroup) {
-            $budgetSection = trim((string) ($budgetGroup['label'] ?? ''));
-            foreach (($budgetGroup['options'] ?? []) as $budgetOption) {
-                $budgetItemLabel = trim((string) ($budgetOption['label'] ?? ''));
-                $budgetLabel = $budgetSection !== '' && $budgetItemLabel !== ''
-                    ? $budgetSection . ' · ' . $budgetItemLabel
-                    : ($budgetItemLabel !== '' ? $budgetItemLabel : $budgetSection);
-                if ($budgetLabel === '') {
-                    continue;
+        $buildBudgetItemOptions = static function ($groups): array {
+            $items = [];
+            foreach ((array) $groups as $budgetGroup) {
+                $budgetSection = trim((string) ($budgetGroup['label'] ?? ''));
+                foreach (($budgetGroup['options'] ?? []) as $budgetOption) {
+                    $budgetItemLabel = trim((string) ($budgetOption['label'] ?? ''));
+                    $budgetLabel = $budgetSection !== '' && $budgetItemLabel !== ''
+                        ? $budgetSection . ' · ' . $budgetItemLabel
+                        : ($budgetItemLabel !== '' ? $budgetItemLabel : $budgetSection);
+                    if ($budgetLabel === '') {
+                        continue;
+                    }
+                    $items[] = [
+                        'value' => (string) ($budgetOption['value'] ?? ''),
+                        'label' => $budgetLabel,
+                        'attrs' => [
+                            'data-category' => (string) ($budgetOption['category'] ?? ''),
+                            'data-direction' => (string) ($budgetOption['direction'] ?? ''),
+                            'data-section' => $budgetSection,
+                            'data-year' => (string) ($budgetOption['year'] ?? ''),
+                        ],
+                    ];
                 }
-                $budgetItemOptions[] = [
-                    'value' => (string) ($budgetOption['value'] ?? ''),
-                    'label' => $budgetLabel,
-                    'attrs' => [
-                        'data-category' => (string) ($budgetOption['category'] ?? ''),
-                        'data-direction' => (string) ($budgetOption['direction'] ?? ''),
-                        'data-section' => $budgetSection,
-                        'data-year' => (string) ($budgetOption['year'] ?? ''),
-                    ],
-                ];
             }
-        }
+            return $items;
+        };
+        $budgetItemOptions = $buildBudgetItemOptions($budget_items ?? []);
+        // Previous year’s preventivo: the “Riferito all’anno precedente” checkbox swaps the select.
+        $budgetPrevItemOptions = $buildBudgetItemOptions($budget_items_prev ?? []);
+        $budgetMovementYear = (int) substr((string) ($values['movement_date'] ?? date('Y-m-d')), 0, 4);
+        $budgetPrevYear = $budgetMovementYear > 1 ? $budgetMovementYear - 1 : 0;
+        $budgetPrevYearSelected = !empty($values['budget_prev_year']) && $budgetPrevItemOptions !== [];
         ?>
-        <?php if ($budgetItemOptions !== []): ?>
+        <?php if ($budgetItemOptions !== [] || $budgetPrevItemOptions !== []): ?>
             <div class="budget-impute-field" data-treasury-budget-field>
-                <?= field('select', [
-                    'name' => 'budget_item_id',
-                    'label' => (string) __('treasury.budget_item'),
-                    'label_extra' => $patternSlot('budget_item_id') . $anomalyMark('budget_item_id'),
-                    'value' => (string) ($values['budget_item_id'] ?? ''),
-                    'empty_label' => (string) __('treasury.budget_item_none'),
-                    'options' => $budgetItemOptions,
-                    'hint' => (string) __('treasury.budget_item_hint'),
-                    'attrs' => ['data-treasury-budget-item' => true],
-                ]) ?>
+                <?php if ($budgetPrevItemOptions !== []): ?>
+                    <div class="budget-prev-year-flag">
+                        <?= field('hidden', ['name' => 'budget_prev_year', 'value' => '0']) ?>
+                        <?= field('checkbox', [
+                            'name' => 'budget_prev_year',
+                            'label' => (string) __('treasury.budget_item_prev_year'),
+                            'hint' => (string) __('treasury.budget_item_prev_year_hint', ['year' => (string) $budgetPrevYear]),
+                            'value' => $budgetPrevYearSelected ? '1' : '',
+                            'check_value' => '1',
+                            'label_class' => 'checkbox-row-lg',
+                            'attrs' => ['data-treasury-budget-prev-toggle' => true],
+                        ]) ?>
+                    </div>
+                <?php endif; ?>
+                <div data-treasury-budget-current <?= $budgetPrevYearSelected ? 'hidden' : '' ?>>
+                    <?= field('select', [
+                        'name' => 'budget_item_id',
+                        'id' => 'budget-item-current',
+                        'label' => (string) __('treasury.budget_item'),
+                        'label_extra' => $patternSlot('budget_item_id') . $anomalyMark('budget_item_id'),
+                        'value' => $budgetPrevYearSelected ? '' : (string) ($values['budget_item_id'] ?? ''),
+                        'empty_label' => (string) __('treasury.budget_item_none'),
+                        'options' => $budgetItemOptions,
+                        'hint' => (string) __('treasury.budget_item_hint'),
+                        'disabled' => $budgetPrevYearSelected,
+                        'attrs' => ['data-treasury-budget-item' => true],
+                    ]) ?>
+                </div>
+                <?php if ($budgetPrevItemOptions !== []): ?>
+                    <div data-treasury-budget-prev-wrap <?= $budgetPrevYearSelected ? '' : 'hidden' ?>>
+                        <?= field('select', [
+                            'name' => 'budget_item_id',
+                            'id' => 'budget-item-prev',
+                            'label' => (string) __('treasury.budget_item_prev_label', ['year' => (string) $budgetPrevYear]),
+                            'value' => $budgetPrevYearSelected ? (string) ($values['budget_item_id'] ?? '') : '',
+                            'empty_label' => (string) __('treasury.budget_item_none'),
+                            'options' => $budgetPrevItemOptions,
+                            'hint' => (string) __('treasury.budget_item_prev_label_hint', ['year' => (string) $budgetPrevYear]),
+                            'disabled' => !$budgetPrevYearSelected,
+                            'attrs' => ['data-treasury-budget-item-prev' => true],
+                        ]) ?>
+                    </div>
+                <?php endif; ?>
                 <?php // “Nessun progetto” and “nothing chosen” both post an empty value: the marker tells the server that the empty select is a deliberate choice (the JS sets it on change). ?>
                 <?php // Survives a validation-error retry: the select keeps showing “Nessun progetto”. ?>
                 <?= field('hidden', [
@@ -588,6 +630,82 @@ if (array_key_exists('has_document', $values)) {
             'rows' => 4,
         ]) ?>
     </div>
+    </div>
+</section>
+<?php
+// Withholding tax (ritenuta d’acconto): outgoing movements only. The checkbox opens the block with
+// the rate, whether the typed figure is the net or the gross, and the maths (net + tax = gross):
+// the net is what leaves the wallet, the gross is the cost that counts in the budget.
+$hasWithholding = $selectedDirection === 'expense' && !empty($values['has_withholding']);
+$withholdingBase = (string) ($values['withholding_base'] ?? '') === 'gross' ? 'gross' : 'net';
+$withholdingRate = trim((string) ($values['withholding_rate'] ?? ''));
+?>
+<section class="tmf-card" data-treasury-withholding-card data-treasury-expense-fields
+    data-msg-withholding-budget="<?= e(__('treasury.withholding_budget_line', ['amount' => ':amount'])) ?>"
+    data-msg-withholding-formula="<?= e(__('treasury.withholding_formula', ['net' => ':net', 'tax' => ':tax', 'gross' => ':gross'])) ?>"
+    data-msg-withholding-tax-label="<?= e(__('treasury.withholding_tax_rate', ['rate' => ':rate'])) ?>"
+    <?= $selectedDirection === 'expense' ? '' : 'hidden' ?>>
+    <header class="tmf-card-head">
+        <h2 class="tmf-card-title"><?= e(__('treasury.form_section_withholding')) ?></h2>
+    </header>
+    <div class="treasury-document-flag">
+        <?= field('hidden', ['name' => 'has_withholding', 'value' => '0']) ?>
+        <?= field('checkbox', [
+            'name' => 'has_withholding',
+            'label' => (string) __('treasury.has_withholding'),
+            'hint' => (string) __('treasury.has_withholding_hint'),
+            'value' => $hasWithholding ? '1' : '',
+            'check_value' => '1',
+            'label_class' => 'checkbox-row-lg',
+            'attrs' => ['data-treasury-withholding-toggle' => true],
+        ]) ?>
+    </div>
+    <div class="treasury-invoice-block" data-treasury-withholding-fields <?= $hasWithholding ? '' : 'hidden' ?>>
+        <div class="tmf-grid tmf-grid--2 tmf-grid--top">
+            <?= field('radio_cards', [
+                'name' => 'withholding_base',
+                'label' => (string) __('treasury.withholding_base'),
+                'value' => $withholdingBase,
+                'cards_class' => 'treasury-withholding-base-cards',
+                'options' => [
+                    [
+                        'value' => 'net',
+                        'label' => (string) __('treasury.withholding_base_net'),
+                        'description' => (string) __('treasury.withholding_base_net_hint'),
+                    ],
+                    [
+                        'value' => 'gross',
+                        'label' => (string) __('treasury.withholding_base_gross'),
+                        'description' => (string) __('treasury.withholding_base_gross_hint'),
+                    ],
+                ],
+                'attrs' => ['data-treasury-withholding-base' => true],
+            ]) ?>
+            <?= field('text', [
+                'name' => 'withholding_rate',
+                'label' => (string) __('treasury.withholding_rate'),
+                'value' => $withholdingRate,
+                'hint' => (string) __('treasury.withholding_rate_hint'),
+                'placeholder' => '20',
+                'attrs' => ['data-treasury-withholding-rate' => true, 'inputmode' => 'decimal'],
+            ]) ?>
+        </div>
+        <div class="treasury-withholding-summary" data-treasury-withholding-summary aria-live="polite">
+            <div class="treasury-withholding-line">
+                <span><?= e(__('treasury.withholding_net')) ?></span>
+                <strong data-treasury-withholding-net>—</strong>
+            </div>
+            <div class="treasury-withholding-line">
+                <span data-treasury-withholding-tax-label><?= e(__('treasury.withholding_tax')) ?></span>
+                <strong data-treasury-withholding-tax>—</strong>
+            </div>
+            <div class="treasury-withholding-line">
+                <span><?= e(__('treasury.withholding_gross')) ?></span>
+                <strong data-treasury-withholding-gross>—</strong>
+            </div>
+            <p class="muted treasury-withholding-formula" data-treasury-withholding-formula></p>
+            <p class="muted treasury-withholding-formula" data-treasury-withholding-budget></p>
+        </div>
     </div>
 </section>
 <section class="tmf-card">

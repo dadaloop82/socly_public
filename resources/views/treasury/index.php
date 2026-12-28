@@ -271,8 +271,6 @@ $budgetSummary = is_array($overviewData['budget'] ?? null) ? $overviewData['budg
 $budgetExpensePercent = (float) ($overviewData['budget_expense_percent'] ?? 0);
 $budgetIncomePercent = (float) ($overviewData['budget_income_percent'] ?? 0);
 $walletYearFlows = is_array($overviewData['wallets_year'] ?? null) ? $overviewData['wallets_year'] : [];
-$cashLiquidity = (float) ($overviewData['cash_liquidity'] ?? 0);
-$bankLiquidity = (float) ($overviewData['bank_liquidity'] ?? 0);
 // Same helpers of the budget comparison page: one bar per ceiling, traffic-light status.
 $percentLabel = static fn (float $value): string => number_format($value, 0, ',', '.') . '%';
 $barWidth = static fn (float $value): string => number_format(max(0.0, min(100.0, $value)), 1, '.', '');
@@ -283,16 +281,41 @@ $freeLiquidity = (float) $ledger['balance'] - $restrictedTotal;
         <div class="treasury-overview-balance">
             <span class="treasury-overview-label"><?= e(__('treasury.overview_liquidity')) ?></span>
             <strong class="treasury-overview-value<?= (float) $ledger['balance'] < 0 ? ' is-negative' : '' ?>" data-treasury-kpi="balance"><?= e($currency->format((float) $ledger['balance'])) ?></strong>
-            <div class="treasury-overview-breakdown">
-                <span class="treasury-overview-box">
-                    <span class="treasury-overview-box-label"><?= e(__('treasury.overview_cash')) ?></span>
-                    <strong><?= e($currency->format($cashLiquidity)) ?></strong>
-                </span>
-                <span class="treasury-overview-box">
-                    <span class="treasury-overview-box-label"><?= e(__('treasury.overview_banks')) ?></span>
-                    <strong><?= e($currency->format($bankLiquidity)) ?></strong>
-                </span>
-            </div>
+            <?php if (!empty($account_balances)): ?>
+                <?php // Every wallet under the liquidity figure: the small cards are the same drill-down as the filter. ?>
+                <div class="treasury-wallets-grid is-compact" data-treasury-wallets>
+                    <?php foreach ($account_balances as $wallet): ?>
+                        <?php
+                        $walletKey = (string) ($wallet['key'] ?? '');
+                        $walletBalance = (float) ($wallet['balance'] ?? 0);
+                        $walletActive = !empty($wallet['active']);
+                        $walletSelected = $walletKey !== '' && $filterAccount === $walletKey;
+                        $walletFlow = $walletYearFlows[$walletKey] ?? [];
+                        $walletIncome = (float) ($walletFlow['income'] ?? 0);
+                        $walletExpense = (float) ($walletFlow['expense'] ?? 0);
+                        $walletTransfer = (float) ($walletFlow['transfer_in'] ?? 0) - (float) ($walletFlow['transfer_out'] ?? 0);
+                        ?>
+                        <a class="treasury-wallet<?= $walletSelected ? ' is-active' : '' ?><?= $walletActive ? '' : ' is-inactive' ?>"
+                           href="<?= e($accountFilterUrl($walletSelected ? '' : $walletKey)) ?>"
+                           title="<?= e($walletSelected ? __('treasury.filter_reset') : __('treasury.accounts_filter_hint')) ?>">
+                            <span class="treasury-wallet-label">
+                                <?= e((string) ($wallet['label'] ?? '')) ?>
+                                <?php if (!$walletActive): ?>
+                                    <span class="treasury-wallet-flag"><?= e(__('treasury.account_inactive_suffix')) ?></span>
+                                <?php endif; ?>
+                            </span>
+                            <strong class="treasury-wallet-balance<?= $walletBalance < 0 ? ' is-negative' : '' ?>"><?= e($currency->format($walletBalance)) ?></strong>
+                            <span class="treasury-wallet-meta">
+                                <span class="is-income">+ <?= e($currency->format($walletIncome)) ?></span>
+                                <span class="is-expense">− <?= e($currency->format($walletExpense)) ?></span>
+                                <?php if ($walletTransfer !== 0.0): ?>
+                                    <span class="is-transfer">↔ <?= e($currency->format($walletTransfer)) ?></span>
+                                <?php endif; ?>
+                            </span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
         <div class="treasury-overview-period">
             <label class="treasury-overview-period-label" for="treasury-overview-year"><?= e(__('treasury.overview_period_label')) ?></label>
@@ -408,43 +431,6 @@ $freeLiquidity = (float) $ledger['balance'] - $restrictedTotal;
             </div>
         </article>
     </div>
-
-    <?php if (!empty($account_balances)): ?>
-        <div>
-            <div class="treasury-wallets-grid is-compact" data-treasury-wallets>
-                <?php foreach ($account_balances as $wallet): ?>
-                    <?php
-                    $walletKey = (string) ($wallet['key'] ?? '');
-                    $walletBalance = (float) ($wallet['balance'] ?? 0);
-                    $walletActive = !empty($wallet['active']);
-                    $walletSelected = $walletKey !== '' && $filterAccount === $walletKey;
-                    $walletFlow = $walletYearFlows[$walletKey] ?? [];
-                    $walletIncome = (float) ($walletFlow['income'] ?? 0);
-                    $walletExpense = (float) ($walletFlow['expense'] ?? 0);
-                    $walletTransfer = (float) ($walletFlow['transfer_in'] ?? 0) - (float) ($walletFlow['transfer_out'] ?? 0);
-                    ?>
-                    <a class="treasury-wallet<?= $walletSelected ? ' is-active' : '' ?><?= $walletActive ? '' : ' is-inactive' ?>"
-                       href="<?= e($accountFilterUrl($walletSelected ? '' : $walletKey)) ?>"
-                       title="<?= e($walletSelected ? __('treasury.filter_reset') : __('treasury.accounts_filter_hint')) ?>">
-                        <span class="treasury-wallet-label">
-                            <?= e((string) ($wallet['label'] ?? '')) ?>
-                            <?php if (!$walletActive): ?>
-                                <span class="treasury-wallet-flag"><?= e(__('treasury.account_inactive_suffix')) ?></span>
-                            <?php endif; ?>
-                        </span>
-                        <strong class="treasury-wallet-balance<?= $walletBalance < 0 ? ' is-negative' : '' ?>"><?= e($currency->format($walletBalance)) ?></strong>
-                        <span class="treasury-wallet-meta">
-                            <span class="is-income">+ <?= e($currency->format($walletIncome)) ?></span>
-                            <span class="is-expense">− <?= e($currency->format($walletExpense)) ?></span>
-                            <?php if ($walletTransfer !== 0.0): ?>
-                                <span class="is-transfer">↔ <?= e($currency->format($walletTransfer)) ?></span>
-                            <?php endif; ?>
-                        </span>
-                    </a>
-                <?php endforeach; ?>
-            </div>
-        </div>
-    <?php endif; ?>
 </section>
 
 <?php if (!empty($hasAnyMovements)): ?>
@@ -1452,11 +1438,23 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
                                         <?php if (!empty($row['invoice_date'])): ?><div><?= e(__('treasury.doc_date')) ?>: <?= e(format_date($row['invoice_date']) ?: (string) $row['invoice_date']) ?></div><?php endif; ?>
                                         <?php if (!empty($row['invoice_due_date'])): ?><div><?= e(__('treasury.invoice_due_date')) ?>: <?= e(format_date($row['invoice_due_date']) ?: (string) $row['invoice_due_date']) ?></div><?php endif; ?>
                                         <?php if (!empty($row['amount_entered']) && !empty($row['amount_currency'])): ?><div><?= e(__('treasury.amount_original')) ?>: <?= e(number_format((float) $row['amount_entered'], 2, ',', '.')) ?> <?= e((string) $row['amount_currency']) ?></div><?php endif; ?>
+                                        <?php if (!empty($row['withholding'])): ?>
+                                            <?php
+                                            // Withholding tax: the wallet paid the net, the gross is the cost that counts in the budget.
+                                            $withholdingRateLabel = rtrim(rtrim(number_format((float) ($row['withholding_rate'] ?? 0), 2, ',', ''), '0'), ',');
+                                            ?>
+                                            <div><?= e(__('treasury.withholding_gross')) ?>: <?= e($currency->format((float) ($row['gross_amount'] ?? 0))) ?> · <?= e(__('treasury.withholding_tax_rate', ['rate' => $withholdingRateLabel])) ?>: <?= e($currency->format((float) ($row['withholding_amount'] ?? 0))) ?></div>
+                                        <?php endif; ?>
                                         <?php if (!empty($row['attachment_path'])): ?><div><a href="<?= e(url('/treasury/' . $rowId . '/attachment')) ?>" target="_blank" rel="noopener"><?= e(__('treasury.upload_document')) ?></a></div><?php endif; ?>
                                         <?php if (empty($row['member_id']) && empty($row['beneficiary']) && empty($row['invoice_number']) && empty($row['invoice_title']) && $rowBudgetLabel === '' && $rowCategoryLabel === '' && $rowRuntsLabel === '' && empty($row['invoice_date']) && empty($row['attachment_path']) && $documentTypeLabel === ''): ?><?= e(__('treasury.none')) ?><?php endif; ?>
                                     </td>
                                     <td class="<?= $isTransfer ? 'amount-transfer' : 'amount-income' ?>"><?= $isIncome || $isTransfer ? ($isTransfer ? '↔ ' : '') . e($currency->format($amount)) : '—' ?></td>
-                                    <td class="amount-expense"><?= $isIncome || $isTransfer ? '—' : e($currency->format($amount)) ?></td>
+                                    <td class="amount-expense">
+                                        <?= $isIncome || $isTransfer ? '—' : e($currency->format($amount)) ?>
+                                        <?php if (!$isIncome && !$isTransfer && !empty($row['withholding'])): ?>
+                                            <span class="treasury-row-withholding-note muted"><?= e(__('treasury.withholding_net')) ?></span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="doc-row-actions" data-stop-row-nav>
                                         <?= row_actions([
                                             [

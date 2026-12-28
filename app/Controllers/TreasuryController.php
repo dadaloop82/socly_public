@@ -300,6 +300,7 @@ final class TreasuryController extends BaseController
             'beneficiaries' => $this->treasury->beneficiaries(),
             'currency' => $this->currency,
             'budget_items' => $budgetItems,
+            'budget_items_prev' => $this->budgetItemsPreviousYear($budgetSource),
             'repository_documents' => $this->files->listForPicker('treasury', '', null, 80),
             'embed' => $embed,
             'embed_saved' => $embedSaved,
@@ -316,7 +317,12 @@ final class TreasuryController extends BaseController
         if ($date === '') {
             $date = date('Y-m-d');
         }
+        // `prev=1`: the “Riferito all’anno precedente” select asks for last year’s preventivo.
+        $prevYear = (string) $request->input('prev', '') === '1';
         $year = (int) substr($date, 0, 4);
+        if ($prevYear) {
+            $year = max(1, $year - 1);
+        }
         $assigned = max(0, (int) $request->input('assigned', 0));
         $category = trim((string) $request->input('category', ''));
         $direction = (string) $request->input('direction', '');
@@ -433,6 +439,7 @@ final class TreasuryController extends BaseController
             'beneficiaries' => $this->treasury->beneficiaries(),
             'currency' => $this->currency,
             'budget_items' => $this->budgetItemsAlignedToMovement($movement),
+            'budget_items_prev' => $this->budgetItemsPreviousYear($movement),
             'pattern_profile' => $this->treasury->classificationProfile($movement, (int) $movement['id'], 24),
             'embed' => $embed,
             'embed_saved' => $embedSaved,
@@ -508,6 +515,7 @@ final class TreasuryController extends BaseController
             'beneficiaries' => $this->treasury->beneficiaries(),
             'currency' => $this->currency,
             'budget_items' => $this->budgetItemsAlignedToMovement($copy),
+            'budget_items_prev' => $this->budgetItemsPreviousYear($copy),
         ]);
     }
 
@@ -2099,7 +2107,8 @@ final class TreasuryController extends BaseController
 
     /**
      * Cost centres for the movement year (preventivo of that year when it exists). Aligns any
-     * already stored line onto that year before the select is rendered.
+     * already stored line onto that year before the select is rendered — except a line saved as
+     * “Riferito all’anno precedente”, which belongs to last year’s preventivo on purpose.
      *
      * @param array<string,mixed> $movement
      * @return list<array{label:string,options:list<array{value:string,label:string,direction:string,category:string,year?:string}>}>
@@ -2109,6 +2118,12 @@ final class TreasuryController extends BaseController
         $date = (string) ($movement['movement_date'] ?? date('Y-m-d'));
         $year = (int) substr($date !== '' ? $date : date('Y-m-d'), 0, 4);
         $assigned = (int) ($movement['budget_item_id'] ?? 0);
+        // “Riferito all’anno precedente”: keep the line of last year’s preventivo as it is.
+        if (!empty($movement['budget_item_prev_year'])
+            && $assigned > 0
+            && $this->budgets->itemYear($assigned) === $year - 1) {
+            return $this->budgets->itemOptionsForMovement($year, 0);
+        }
         $aligned = $this->budgets->alignItemToYear(
             $assigned,
             $year,
@@ -2120,6 +2135,23 @@ final class TreasuryController extends BaseController
         }
 
         return $this->budgets->itemOptionsForMovement($year, $aligned);
+    }
+
+    /**
+     * Cost centres of the previous year’s preventivo: the “Riferito all’anno precedente” select.
+     *
+     * @param array<string,mixed> $movement
+     * @return list<array{label:string,options:list<array{value:string,label:string,direction:string,category:string,year?:string}>}>
+     */
+    private function budgetItemsPreviousYear(array $movement): array
+    {
+        $date = (string) ($movement['movement_date'] ?? date('Y-m-d'));
+        $year = (int) substr($date !== '' ? $date : date('Y-m-d'), 0, 4);
+        if ($year < 2) {
+            return [];
+        }
+
+        return $this->budgets->itemOptionsForMovement($year - 1);
     }
 
     /**

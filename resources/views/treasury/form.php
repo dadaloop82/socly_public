@@ -34,6 +34,7 @@
  * @var array{auto_from_payments?:bool} $config
  * @var list<string> $beneficiaries
  * @var list<array{label:string,options:list<array{value:string,label:string,direction:string,category:string}>}>|null $budget_items
+ * @var list<array{label:string,options:list<array{value:string,label:string,direction:string,category:string}>}>|null $budget_items_prev
  * @var array<string,mixed>|null $pattern_profile
  * @var \Socly\Services\CurrencyService $currency
  */
@@ -57,7 +58,11 @@ if ($old !== []) {
 } elseif ($movement !== null) {
     $values = [
         'direction' => (string) ($movement['direction'] ?? 'income'),
-        'amount' => (string) ($movement['amount'] ?? ''),
+        // Withholding tax: the form shows the figure the operator typed — net or gross, as saved —
+        // so saving again from this card never applies the tax twice.
+        'amount' => (string) ((!empty($movement['withholding']) && (string) ($movement['withholding_base'] ?? '') === 'gross'
+            ? ($movement['gross_amount'] ?? $movement['amount'] ?? '')
+            : ($movement['amount'] ?? ''))),
         'amount_entered' => (string) ($movement['amount_entered'] ?? ''),
         'amount_currency' => (string) ($movement['amount_currency'] ?? ''),
         'movement_date' => (string) ($movement['movement_date'] ?? date('Y-m-d')),
@@ -67,6 +72,12 @@ if ($old !== []) {
         // A movement saved as “Nessun progetto specifico — gestione ordinaria” stays that way when
         // the operator simply edits something else and saves again.
         'budget_item_explicit' => empty($movement['budget_item_id']) && !empty($movement['budget_item_none']) ? '1' : '0',
+        'budget_prev_year' => !empty($movement['budget_item_prev_year']) ? '1' : '',
+        'has_withholding' => !empty($movement['withholding']) ? '1' : '',
+        'withholding_rate' => ($movement['withholding_rate'] ?? null) !== null && $movement['withholding_rate'] !== ''
+            ? (string) (float) $movement['withholding_rate']
+            : '',
+        'withholding_base' => (string) ($movement['withholding_base'] ?? '') === 'gross' ? 'gross' : 'net',
         'payment_method' => (string) ($movement['payment_method'] ?? ''),
         'account' => (string) ($movement['account'] ?? ''),
         'transfer_account' => (string) ($movement['transfer_account'] ?? ''),
@@ -93,6 +104,10 @@ if ($old !== []) {
         'movement_date' => date('Y-m-d'),
         'category' => (string) ($default_category ?? 'membership_fee'),
         'budget_item_id' => '',
+        'budget_prev_year' => '',
+        'has_withholding' => '',
+        'withholding_rate' => '',
+        'withholding_base' => 'net',
         'payment_method' => '',
         'account' => '',
         'transfer_account' => '',
@@ -252,6 +267,7 @@ if ($probe !== null && $movementId > 0) {
       data-treasury-form data-leave-guard
       <?php if (!$isEdit && !$embed): ?>data-confirm-template="<?= e(__('treasury.confirm_summary')) ?>"<?php endif; ?>
       data-base-currency="<?= e($currency->code()) ?>"
+      data-currency-symbol="<?= e($currency->display()) ?>"
       data-account-balances-url="<?= e(url('/treasury/accounts/balances')) ?>"
       data-budget-items-url="<?= e(url('/treasury/budget-items')) ?>"
       data-msg-account-option="<?= e(__('treasury.account_option_balance')) ?>"

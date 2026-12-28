@@ -10,6 +10,23 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Ritenuta d’acconto sui movimenti in uscita**: la scheda del movimento ha un nuovo riquadro
+  «Ritenuta d’acconto» (sopra «Documento») con la casella *«Per questo movimento è stata fatta una
+  ritenuta d’acconto»*. Attivandola si indica l’aliquota e se l’importo inserito è **netto** o
+  **lordo**; il riquadro mostra il calcolo dal vivo (**netto + ritenuta = lordo**) e che cosa
+  **concorre a bilancio** (il lordo), mentre in Prima cassa esce dal conto il netto pagato. Nella
+  lista movimenti e nel popup dei movimenti la riga porta il lordo e la ritenuta accanto all’importo
+  pagato; il confronto preventivo/consuntivo delle voci usa il lordo. La scheda mostra l’importo nel
+  formato in cui è stato inserito, così un secondo salvataggio non applica la ritenuta due volte.
+- **«Riferito all’anno precedente» nei centri di costo / progetti**: nella scheda del movimento la
+  casella accanto al menù dei centri di costo / progetti fa comparire il preventivo dell’anno
+  precedente, così una spesa di gennaio può essere attribuita a un capitolo dell’anno prima; il
+  movimento resta datato nell’anno corrente ma concorre al bilancio di quell’anno (l’imputazione non
+  viene più riportata all’anno della data). L’applicazione di una classificazione suggerita rispetta
+  la scelta: la voce dell’anno precedente resta dov’è.
+- **Prima cassa**: sotto «Liquidità disponibile oggi» ci sono ora le **card compatte di tutti i
+  conti** (saldo e movimenti dell’anno, clic per filtrare), al posto dei due riquadri «Cassa
+  contanti» e «Banche e altri conti».
 - **Bilancio annuale grafico**: ogni scheda anno di «Preventivi e bilanci» ha un pulsante **“Bilancio”**
   che apre la scheda *Bilancio annuale* di quell'anno (`/budgets?tab=bilancio&year=YYYY#bil-bilancio`).
   La scheda ha ora cinque grafici in più, tutti dai dati già calcolati del consuntivo: **preventivo vs

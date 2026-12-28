@@ -104,6 +104,13 @@ $editUrl = static fn (int $id): string => url('/treasury/' . $id . '/edit?' . ht
                             <?php if ($accountLabel !== ''): ?>
                                 <span class="muted supplier-movements-meta"><?= e($accountLabel) ?></span>
                             <?php endif; ?>
+                            <?php if (!empty($movement['withholding'])): ?>
+                                <span class="muted supplier-movements-meta"><?= e(__('treasury.withholding_formula', [
+                                    'net' => $currency->format($amount),
+                                    'tax' => $currency->format((float) ($movement['withholding_amount'] ?? 0)),
+                                    'gross' => $currency->format((float) ($movement['gross_amount'] ?? 0)),
+                                ])) ?></span>
+                            <?php endif; ?>
                         </td>
                         <td><?= e($categoryLabel !== '' ? $categoryLabel : (string) __('treasury.none')) ?></td>
                         <td class="is-num <?= $direction === 'income' ? 'is-income' : ($direction === 'transfer' ? '' : 'is-expense') ?>">

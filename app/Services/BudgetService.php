@@ -741,12 +741,16 @@ final class BudgetService
         $actuals = [];
         if ($itemIds !== [] && $fiscalYear >= 2000) {
             $in = implode(', ', array_map('intval', $itemIds));
+            // Withholding tax: the gross is the cost that counts in the budget, the cash book keeps
+            // the net paid. A movement flagged as “riferito all’anno precedente” belongs to the
+            // chapter it is imputed to even when its date falls in the following exercise.
+            $budgetAmount = 'CASE WHEN withholding = 1 AND gross_amount IS NOT NULL THEN gross_amount ELSE amount END';
             foreach ($this->db->fetchAll(
-                "SELECT budget_item_id, direction, COALESCE(SUM(amount), 0) AS total
+                "SELECT budget_item_id, direction, COALESCE(SUM(" . $budgetAmount . "), 0) AS total
                  FROM treasury_movements
                  WHERE approved_at IS NOT NULL AND superseded_at IS NULL
                    AND budget_item_id IN (" . $in . ")
-                   AND YEAR(movement_date) = :y
+                   AND (YEAR(movement_date) = :y OR budget_item_prev_year = 1)
                    AND direction IN ('income', 'expense')
                  GROUP BY budget_item_id, direction",
                 ['y' => $fiscalYear]
