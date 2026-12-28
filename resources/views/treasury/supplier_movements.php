@@ -84,6 +84,11 @@ $editUrl = static fn (int $id): string => url('/treasury/' . $id . '/edit?' . ht
                     $direction = (string) ($movement['direction'] ?? 'expense');
                     $amount = (float) ($movement['amount'] ?? 0);
                     $rowBeneficiary = trim((string) ($movement['beneficiary'] ?? ''));
+                    // A movement is linked to a member OR carries a free-text supplier (the form
+                    // never stores both): the register prints the member name, so the dialog does
+                    // the same instead of showing “Nessuno” on every member-linked row.
+                    $memberLabel = trim((string) (($movement['last_name'] ?? '') . ' ' . ($movement['first_name'] ?? '')));
+                    $rowCounterparty = $memberLabel !== '' ? $memberLabel : $rowBeneficiary;
                     $description = trim((string) ($movement['description'] ?? ''));
                     if ($description === '') {
                         $description = trim((string) ($movement['invoice_title'] ?? ''));
@@ -97,7 +102,7 @@ $editUrl = static fn (int $id): string => url('/treasury/' . $id . '/edit?' . ht
                     <tr>
                         <td class="supplier-movements-date"><?= e(format_date($movement['movement_date'] ?? null) ?: (string) ($movement['movement_date'] ?? '')) ?></td>
                         <?php if ($showCounterparty): ?>
-                            <td><?= e($rowBeneficiary !== '' ? $rowBeneficiary : (string) __('treasury.none')) ?></td>
+                            <td><?= e($rowCounterparty !== '' ? $rowCounterparty : (string) __('treasury.none')) ?></td>
                         <?php endif; ?>
                         <td>
                             <span class="supplier-movements-description"><?= e($description !== '' ? $description : (string) __('treasury.none')) ?></span>
