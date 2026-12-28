@@ -199,6 +199,10 @@ $router->post('/members/{id}/autofix', [MemberController::class, 'autoFix'], 'me
 $router->get('/treasury', [TreasuryController::class, 'index'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/create', [TreasuryController::class, 'create'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/treasury/suppliers', [TreasuryController::class, 'suppliers'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
+// “F24 e ritenute”: withholdings to pay and F24 already paid, opened by the button in the cash book.
+$router->get('/treasury/f24', [TreasuryController::class, 'f24'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
+$router->post('/treasury/f24/link', [TreasuryController::class, 'linkF24'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/treasury/f24/unlink', [TreasuryController::class, 'unlinkF24'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/treasury/suppliers/merge', [TreasuryController::class, 'mergeSuppliers'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 // Link the counterparties that are members to their profile (name in any order).
 $router->post('/treasury/suppliers/link-members', [TreasuryController::class, 'linkSupplierMembers'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);

@@ -1306,6 +1306,83 @@ final class TreasuryController extends BaseController
     }
 
     /**
+     * “F24 e ritenute”: the page the button at the top of the cash book opens. Withholdings still
+     * waiting for their F24 (grouped by the due day, with the payments that may settle them) and
+     * the F24 already paid in the exercise, each with the withholding it pays.
+     */
+    public function f24(Request $request): void
+    {
+        require_component('treasury');
+        $year = (int) $request->input('year', 0);
+        if ($year < 2000 || $year > 2100) {
+            $year = (int) date('Y');
+        }
+        $section = $this->treasury->f24Section($year);
+        // Year selector of the “paid” list: every exercise of the cash book, plus the one asked
+        // for (it may have no movement yet).
+        $yearOptions = [];
+        foreach ($this->treasury->movementYears() as $movementYear) {
+            $yearOptions[(string) (int) $movementYear] = (string) (int) $movementYear;
+        }
+        $yearOptions[(string) $year] = (string) $year;
+        krsort($yearOptions, SORT_NUMERIC);
+        $this->render('treasury/f24', [
+            'title' => __('treasury.f24_title'),
+            'year' => $year,
+            'year_options' => $yearOptions,
+            'section' => $section,
+            'currency' => $this->currency,
+        ]);
+    }
+
+    /** “Collega F24” from the F24 page: same link the balance tab stores. */
+    public function linkF24(Request $request): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $result = $this->treasury->linkWithholdingF24(
+            (int) $request->input('withholding_id', 0),
+            (int) $request->input('f24_id', 0),
+            $request->ip()
+        );
+        if (!empty($result['ok'])) {
+            $this->flash('success', __('treasury.withholding_f24_linked'));
+        } else {
+            $this->flash('errors', ['withholding_f24' => (string) ($result['error'] ?? __('treasury.withholding_f24_invalid'))]);
+        }
+        redirect($this->f24ReturnPath($request));
+    }
+
+    /** “Sgancia” from the F24 page: the movement goes back to being an ordinary cost. */
+    public function unlinkF24(Request $request): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $result = $this->treasury->unlinkWithholdingF24((int) $request->input('f24_id', 0), $request->ip());
+        if (!empty($result['ok'])) {
+            $this->flash('success', __('treasury.withholding_f24_unlinked'));
+        } else {
+            $this->flash('errors', ['withholding_f24' => (string) ($result['error'] ?? __('treasury.withholding_f24_invalid'))]);
+        }
+        redirect($this->f24ReturnPath($request));
+    }
+
+    /** Back to the F24 page of the exercise the operator was reading. */
+    private function f24ReturnPath(Request $request): string
+    {
+        $year = (int) $request->input('year', 0);
+        return '/treasury/f24' . ($year >= 2000 && $year <= 2100 ? '?year=' . $year : '');
+    }
+
+    /**
      * “Gestione controparti”: every counterparty of the register with its income/expense shares,
      * a member badge (and member filter) and a link to the ledger filtered on that counterparty.
      */

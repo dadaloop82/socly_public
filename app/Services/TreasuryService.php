@@ -4035,6 +4035,124 @@ final class TreasuryService
     }
 
     /**
+     * “F24 e ritenute”: the section opened by the button at the top of the cash book. It answers
+     * two questions: which F24 are still to be paid — every withholding without a payment, grouped
+     * by the day the form is due, oldest first, with the movements that may pay it — and which F24
+     * have already been paid in the exercise, each with the withholding it settles.
+     *
+     * @param int $year exercise the paid F24 are read for (the payable list is always complete)
+     * @return array{
+     *   year:int,
+     *   overview:array<string,mixed>,
+     *   payable:list<array{due_date:string,amount:float,count:int,overdue:bool,rows:list<array<string,mixed>>}>,
+     *   payable_total:float,
+     *   paid:list<array<string,mixed>>,
+     *   paid_total:float
+     * }
+     */
+    public function f24Section(int $year): array
+    {
+        $overview = $this->withholdingOverview($year);
+        [$from, $to] = $this->yearBounds($year);
+        try {
+            $unpaid = $this->db->fetchAll(
+                "SELECT m.id, m.movement_date, m.description, m.beneficiary, m.notes, m.member_id,
+                        m.amount, m.gross_amount, m.withholding_rate, m.withholding_amount,
+                        m.account, m.category
+                   FROM treasury_movements m
+                  WHERE m.withholding = 1
+                    AND m.direction = 'expense'
+                    AND m.superseded_at IS NULL
+                    AND NOT EXISTS (
+                        SELECT 1 FROM treasury_movements f
+                         WHERE f.f24_for_movement_id = m.id AND f.superseded_at IS NULL
+                    )
+                  ORDER BY m.movement_date ASC, m.id ASC"
+            );
+        } catch (\Throwable) {
+            // Column missing (migration not applied yet): the list simply stays empty.
+            $unpaid = [];
+        }
+        $today = date('Y-m-d');
+        $groups = [];
+        foreach ($unpaid as $row) {
+            $tax = round((float) ($row['withholding_amount'] ?? 0), 2);
+            $net = round((float) ($row['amount'] ?? 0), 2);
+            $dueDate = self::withholdingDueDate((string) ($row['movement_date'] ?? ''));
+            $groupKey = $dueDate !== '' ? $dueDate : '9999-12-31';
+            if (!isset($groups[$groupKey])) {
+                $groups[$groupKey] = [
+                    'due_date' => $dueDate,
+                    'amount' => 0.0,
+                    'count' => 0,
+                    'overdue' => $dueDate !== '' && $dueDate < $today,
+                    'rows' => [],
+                ];
+            }
+            $groups[$groupKey]['amount'] += $tax;
+            $groups[$groupKey]['count']++;
+            $row['tax'] = $tax;
+            $row['net'] = $net;
+            $row['gross'] = round((float) ($row['gross_amount'] ?? ($tax + $net)), 2);
+            $row['due_date'] = $dueDate;
+            $row['overdue'] = $dueDate !== '' && $dueDate < $today;
+            // Same-amount outgoing movements around the due day: what the “Collega F24” select
+            // proposes before the operator has to go hunting for the movement id.
+            $row['f24_candidates'] = $this->withholdingF24Candidates((int) $row['id']);
+            $groups[$groupKey]['rows'][] = $row;
+        }
+        ksort($groups, SORT_STRING);
+        $payable = [];
+        foreach ($groups as $group) {
+            $group['amount'] = round((float) $group['amount'], 2);
+            $payable[] = $group;
+        }
+        // F24 paid during the exercise, whichever exercise the withholding belongs to (the December
+        // withholdings are paid in January).
+        try {
+            $paidRows = $this->db->fetchAll(
+                "SELECT f.id, f.movement_date, f.amount, f.description, f.account, f.beneficiary,
+                        p.id AS parent_id, p.movement_date AS parent_date,
+                        p.description AS parent_description, p.beneficiary AS parent_beneficiary,
+                        p.amount AS parent_net, p.withholding_amount AS parent_tax,
+                        p.withholding_rate AS parent_rate
+                   FROM treasury_movements f
+                   LEFT JOIN treasury_movements p ON p.id = f.f24_for_movement_id
+                  WHERE f.f24_for_movement_id IS NOT NULL
+                    AND f.superseded_at IS NULL
+                    AND f.movement_date >= :year_from AND f.movement_date < :year_to
+                  ORDER BY f.movement_date DESC, f.id DESC",
+                ['year_from' => $from, 'year_to' => $to]
+            );
+        } catch (\Throwable) {
+            $paidRows = [];
+        }
+        $paid = [];
+        $paidTotal = 0.0;
+        foreach ($paidRows as $row) {
+            $amount = round((float) ($row['amount'] ?? 0), 2);
+            $tax = round((float) ($row['parent_tax'] ?? 0), 2);
+            $row['amount'] = $amount;
+            $row['parent_tax'] = $tax;
+            $row['account_label'] = $this->accountLabel((string) ($row['account'] ?? ''));
+            // The form should pay exactly the withheld tax: flag the rows that do not, the link is
+            // still kept (partial payments and roundings happen).
+            $row['amount_mismatch'] = $tax > 0 && abs($amount - $tax) > 0.005;
+            $paidTotal += $amount;
+            $paid[] = $row;
+        }
+
+        return [
+            'year' => $year,
+            'overview' => $overview,
+            'payable' => $payable,
+            'payable_total' => round(array_sum(array_column($payable, 'amount')), 2),
+            'paid' => $paid,
+            'paid_total' => round($paidTotal, 2),
+        ];
+    }
+
+    /**
      * Withholdings still waiting for their F24, grouped by the day the form is due
      * (the 16th of the month after the payment), oldest first.
      *

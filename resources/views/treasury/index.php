@@ -224,6 +224,7 @@ $noCounterpartyResetUrl = url('/treasury') . ($noCounterpartyResetParams !== [] 
         <p class="page-lede"><?= e(__('treasury.lede')) ?></p>
     </div>
     <div class="actions">
+        <a class="btn btn-ghost" href="<?= e(url('/treasury/f24')) ?>"><?= e(__('treasury.f24_title')) ?></a>
         <a class="btn btn-ghost" href="<?= e(url('/treasury/loans')) ?>"><?= e(__('treasury.loans_manage')) ?></a>
         <a class="btn btn-ghost" href="<?= e(url('/treasury/deposits')) ?>"><?= e(__('treasury.deposits_manage')) ?></a>
         <a class="btn btn-ghost" href="<?= e(url('/treasury/suppliers')) ?>"><?= e(__('treasury.suppliers_manage')) ?></a>
