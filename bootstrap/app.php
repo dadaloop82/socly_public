@@ -631,7 +631,8 @@ $app->bind(BudgetController::class, fn (App $a) => new BudgetController(
     $a->get(CurrencyService::class),
     $a->get(SettingsService::class),
     $a->get(RuntsReportService::class),
-    $a->get(VersionService::class)
+    $a->get(VersionService::class),
+    $a->get(WidgetLayoutService::class)
 ));
 $app->bind(RuntsReportService::class, fn (App $a) => new RuntsReportService($a->get(Database::class)));
 $app->bind(RuntsXlsxService::class, fn (App $a) => new RuntsXlsxService(

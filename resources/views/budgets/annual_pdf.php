@@ -47,11 +47,190 @@ $accounts = is_array($report['accounts'] ?? null) ? $report['accounts'] : [];
 $runtsSections = is_array($report['runts_sections'] ?? null) ? $report['runts_sections'] : [];
 $history = is_array($report['history'] ?? null) ? $report['history'] : [];
 $budget = is_array($report['budget'] ?? null) ? $report['budget'] : null;
+$charts = is_array($report['charts'] ?? null) ? $report['charts'] : [];
 $result = (float) ($report['result'] ?? 0);
 $coverage = (float) ($report['coverage'] ?? 0);
 $fees = (float) ($report['fees'] ?? 0);
 $openingBalance = (float) ($report['opening_balance'] ?? 0);
 $closingBalance = (float) ($report['closing_balance'] ?? 0);
+
+// Charts are inline SVG (see Socly\Support\SvgChart): the sheet is printed by the browser and the
+// CSP blocks inline scripts, so the printable charts must not depend on JavaScript.
+$symbol = $currency->display();
+$tick = static function (float $value) use ($symbol): string {
+    $absolute = abs($value);
+    $sign = $value < 0 ? '-' : '';
+    if ($absolute >= 1000) {
+        return $sign . $symbol . number_format($absolute / 1000, $absolute >= 10000 ? 0 : 1, ',', '.') . 'k';
+    }
+    return $sign . $symbol . number_format($absolute, 0, ',', '.');
+};
+$hasValues = static function (mixed $values): bool {
+    if (!is_array($values) || $values === []) {
+        return false;
+    }
+    foreach ($values as $value) {
+        if (abs((float) $value) > 0.004) {
+            return true;
+        }
+    }
+    return false;
+};
+$chartOf = static function (array $source, string $key): array {
+    return is_array($source[$key] ?? null) ? $source[$key] : [];
+};
+$listOf = static function (mixed $values): array {
+    return is_array($values) ? array_values($values) : [];
+};
+$palette = ['#0D6E66', '#B84A1B', '#2A8F85', '#C56A3A', '#4A6B66', '#8B3A16', '#6FA8A1', '#E08A5C'];
+$svgCards = [];
+$addCard = static function (string $title, string $svg) use (&$svgCards): void {
+    if ($svg !== '') {
+        $svgCards[] = ['title' => $title, 'svg' => $svg];
+    }
+};
+$numbers = static function (mixed $values): array {
+    return array_map(static fn (mixed $value): float => (float) $value, is_array($values) ? array_values($values) : []);
+};
+
+// Flusso annuale (entrate / uscite).
+$flow = $chartOf($charts, 'flow');
+$flowValues = $numbers($flow['values'] ?? []);
+if ($hasValues($flowValues)) {
+    $addCard(__('budget.annual_flow'), \Socly\Support\SvgChart::donut(
+        $listOf($flow['labels'] ?? []),
+        $flowValues,
+        ['#0D6E66', '#B84A1B'],
+        __('budget.annual_flow'),
+        $money
+    ));
+}
+
+// Categorie di spesa e di entrata (prime otto, come nel grafico a schermo).
+foreach ([
+    ['key' => 'expense_by_category', 'title' => __('budget.annual_categories'), 'shift' => 0],
+    ['key' => 'income_by_category', 'title' => __('budget.annual_categories_income'), 'shift' => 2],
+] as $categoryChart) {
+    $chart = $chartOf($charts, $categoryChart['key']);
+    $values = $numbers($chart['values'] ?? []);
+    if (!$hasValues($values)) {
+        continue;
+    }
+    $colors = [];
+    foreach (array_keys($values) as $index) {
+        $colors[] = $palette[($index + $categoryChart['shift']) % count($palette)];
+    }
+    $addCard($categoryChart['title'], \Socly\Support\SvgChart::donut(
+        $listOf($chart['labels'] ?? []),
+        $values,
+        $colors,
+        $categoryChart['title'],
+        $money
+    ));
+}
+
+// Entrate e uscite mese per mese.
+$monthly = $chartOf($charts, 'monthly');
+$monthlyIncome = $numbers($monthly['income'] ?? []);
+$monthlyExpense = $numbers($monthly['expense'] ?? []);
+if ($hasValues($monthlyIncome) || $hasValues($monthlyExpense)) {
+    $addCard(__('budget.annual_monthly'), \Socly\Support\SvgChart::bars(
+        $listOf($monthly['labels'] ?? []),
+        [
+            ['label' => __('budget.annual_income'), 'values' => $monthlyIncome, 'color' => '#0D6E66'],
+            ['label' => __('budget.annual_expense'), 'values' => $monthlyExpense, 'color' => '#B84A1B'],
+        ],
+        __('budget.annual_monthly'),
+        $tick
+    ));
+}
+
+// Preventivo vs consuntivo: barre chiare per il preventivo, piene per il consuntivo.
+$plannedChart = $chartOf($charts, 'planned_vs_actual');
+$plannedValues = $numbers($plannedChart['planned'] ?? []);
+$actualValues = $numbers($plannedChart['actual'] ?? []);
+if ($hasValues($plannedValues) || $hasValues($actualValues)) {
+    $addCard(__('budget.annual_planned_vs_actual'), \Socly\Support\SvgChart::bars(
+        [
+            __('budget.planned_income'),
+            __('budget.actual_income'),
+            __('budget.planned_expense'),
+            __('budget.actual_expense'),
+        ],
+        [[
+            'values' => [
+                $plannedValues[0] ?? 0.0,
+                $actualValues[0] ?? 0.0,
+                $plannedValues[1] ?? 0.0,
+                $actualValues[1] ?? 0.0,
+            ],
+            'color' => ['#A3C8C5', '#0D6E66', '#E4BAA8', '#B84A1B'],
+        ]],
+        __('budget.annual_planned_vs_actual'),
+        $tick
+    ));
+}
+
+// Saldo nel tempo (posizione di cassa a fine mese).
+$balanceChart = $chartOf($charts, 'balance_trend');
+$balanceValues = $numbers($balanceChart['values'] ?? []);
+if ($hasValues($balanceValues)) {
+    $addCard(__('dashboard.treasury_chart_balance_title'), \Socly\Support\SvgChart::line(
+        $listOf($balanceChart['labels'] ?? []),
+        $balanceValues,
+        '#0D6E66',
+        __('dashboard.treasury_chart_balance_title'),
+        $tick
+    ));
+}
+
+// Storico pluriennale (ultimi cinque esercizi).
+$historyChart = $chartOf($charts, 'history');
+$historyIncome = $numbers($historyChart['income'] ?? []);
+$historyExpense = $numbers($historyChart['expense'] ?? []);
+if ($hasValues($historyIncome) || $hasValues($historyExpense)) {
+    $addCard(__('budget.annual_history'), \Socly\Support\SvgChart::bars(
+        $listOf($historyChart['labels'] ?? []),
+        [
+            ['label' => __('budget.annual_income'), 'values' => $historyIncome, 'color' => '#0D6E66'],
+            ['label' => __('budget.annual_expense'), 'values' => $historyExpense, 'color' => '#B84A1B'],
+        ],
+        __('budget.annual_history'),
+        $tick
+    ));
+}
+
+// Riepilogo RUNTS per sezione di bilancio.
+$runtsChart = $chartOf($charts, 'runts_sections');
+$runtsExpense = $numbers($runtsChart['expense'] ?? []);
+$runtsIncome = $numbers($runtsChart['income'] ?? []);
+if ($hasValues($runtsExpense) || $hasValues($runtsIncome)) {
+    $addCard(__('budget.annual_runts_summary'), \Socly\Support\SvgChart::horizontalBars(
+        $listOf($runtsChart['labels'] ?? []),
+        [
+            ['label' => __('budget.annual_expense'), 'values' => $runtsExpense, 'color' => '#B84A1B'],
+            ['label' => __('budget.annual_income'), 'values' => $runtsIncome, 'color' => '#0D6E66'],
+        ],
+        __('budget.annual_runts_summary'),
+        $tick
+    ));
+}
+
+// Liquidità per conto: i saldi negativi restano nel colore d'accento.
+$accountsChart = $chartOf($charts, 'accounts');
+$accountsBalances = $numbers($accountsChart['balance'] ?? []);
+if ($hasValues($accountsBalances)) {
+    $accountColors = [];
+    foreach ($accountsBalances as $balance) {
+        $accountColors[] = $balance < 0 ? '#B84A1B' : '#0D6E66';
+    }
+    $addCard(__('budget.annual_accounts'), \Socly\Support\SvgChart::bars(
+        $listOf($accountsChart['labels'] ?? []),
+        [['values' => $accountsBalances, 'color' => $accountColors]],
+        __('budget.annual_accounts'),
+        $tick
+    ));
+}
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(app_locale()) ?>">
@@ -85,6 +264,10 @@ $closingBalance = (float) ($report['closing_balance'] ?? 0);
         .kpi .value { font-size: 1.05rem; font-weight: 700; margin-top: 0.2rem; }
         .kpi .hint { font-size: 0.76rem; color: #7b7f85; margin-top: 0.2rem; }
         .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
+        .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; margin-top: 0.4rem; }
+        .chart-card { margin: 0; border: 1px solid #dcd7d4; border-radius: 14px; padding: 0.6rem 0.7rem 0.45rem; background: #fff; break-inside: avoid; page-break-inside: avoid; }
+        .chart-card figcaption { font-size: 0.82rem; font-weight: 700; margin-bottom: 0.25rem; }
+        .chart-card svg { display: block; width: 100%; height: auto; }
         .section { margin-top: 0.9rem; }
         .bar-cell { width: 38%; }
         .bar { height: 0.56rem; border-radius: 999px; background: #e8e3df; overflow: hidden; margin-top: 0.2rem; }
@@ -97,7 +280,7 @@ $closingBalance = (float) ($report['closing_balance'] ?? 0);
         @media screen and (max-width: 860px) {
             body { padding: 10px 8px 18px; }
             .sheet { padding: 0.85rem 0.7rem 1rem; border-radius: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-            .kpis, .grid-2, .signature-grid { grid-template-columns: 1fr; }
+            .kpis, .grid-2, .chart-grid, .signature-grid { grid-template-columns: 1fr; }
             table { min-width: 44rem; }
         }
         @media print {
@@ -172,6 +355,20 @@ $closingBalance = (float) ($report['closing_balance'] ?? 0);
             </div>
         </div>
     </section>
+
+    <?php if ($svgCards !== []): ?>
+        <section class="section">
+            <h2><?= e(__('budget.annual_charts')) ?></h2>
+            <div class="chart-grid">
+                <?php foreach ($svgCards as $card): ?>
+                    <figure class="chart-card">
+                        <figcaption><?= e((string) $card['title']) ?></figcaption>
+                        <?= $card['svg'] /* SVG built and escaped by Socly\Support\SvgChart */ ?>
+                    </figure>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
 
     <section class="section">
         <h2><?= e(__('budget.annual_planned_vs_actual')) ?></h2>

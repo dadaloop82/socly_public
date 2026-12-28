@@ -33,6 +33,7 @@ use Socly\Services\RuntsReportService;
 use Socly\Services\SettingsService;
 use Socly\Services\TreasuryService;
 use Socly\Services\VersionService;
+use Socly\Services\WidgetLayoutService;
 
 /**
  * Budget estimate for the financial year + comparison with the final cash balance.
@@ -46,7 +47,8 @@ final class BudgetController extends BaseController
         private readonly CurrencyService $currency,
         private readonly SettingsService $settings,
         private readonly RuntsReportService $runts,
-        private readonly VersionService $versions
+        private readonly VersionService $versions,
+        private readonly WidgetLayoutService $widgetLayouts
     ) {
         parent::__construct($view);
     }
@@ -114,6 +116,7 @@ final class BudgetController extends BaseController
             'model_d_report' => $modelDYears === [] ? null : $this->runts->report($modelDYear),
             'default_tab' => $defaultTab,
             'currency' => $this->currency,
+            'annual_chart_layout' => $this->widgetLayouts->forUser((int) ($this->userId() ?? 0), 'budgets.annual'),
         ]);
     }
 

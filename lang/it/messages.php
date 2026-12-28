@@ -4492,6 +4492,7 @@ return [
         'annual_accounts' => 'Conti',
         'annual_runts_summary' => 'Riepilogo RUNTS',
         'annual_history' => 'Storico pluriennale',
+        'annual_charts' => 'Grafici',
         'annual_pdf_title' => 'Bilancio di esercizio :year',
         'annual_print' => 'Stampa',
         'annual_signature_legal' => 'Firma del legale rappresentante',

@@ -30,6 +30,7 @@
  * @var list<array{year:int,income:float,can_generate:bool}> $rendiconto_years
  * @var float $runts_limit
  * @var array<string,mixed> $annual_report
+ * @var array{order?:list<string>,hidden?:list<string>,sizes?:array<string,int>} $annual_chart_layout
  * @var int $model_d_year
  * @var list<int> $model_d_years
  * @var array<string,mixed>|null $model_d_report
@@ -54,6 +55,7 @@ $annualCharts = is_array($annualReport['charts'] ?? null) ? $annualReport['chart
 $annualHistory = is_array($annualReport['history'] ?? null) ? $annualReport['history'] : [];
 $annualRuntsSections = is_array($annualReport['runts_sections'] ?? null) ? $annualReport['runts_sections'] : [];
 $annualAccounts = is_array($annualReport['accounts'] ?? null) ? $annualReport['accounts'] : [];
+$annualChartLayout = is_array($annual_chart_layout ?? null) ? $annual_chart_layout : [];
 $modelDYears = is_array($model_d_years ?? null) ? $model_d_years : [];
 $modelDYear = (int) ($model_d_year ?? 0);
 $modelDReport = is_array($model_d_report ?? null) ? $model_d_report : null;
@@ -570,84 +572,106 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
             </div>
         </div>
 
-        <div data-budget-annual-charts='<?= e(json_encode($annualCharts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>' data-budget-annual-chart-i18n='<?= e(json_encode([
-            'currency' => $currency->display(),
-            'income' => __('budget.annual_income'),
-            'expense' => __('budget.annual_expense'),
-            'planned_income' => __('budget.planned_income'),
-            'actual_income' => __('budget.actual_income'),
-            'planned_expense' => __('budget.planned_expense'),
-            'actual_expense' => __('budget.actual_expense'),
-            'balance' => __('budget.annual_balance'),
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>'>
-        <div class="grid-2">
-            <div class="panel">
+        <?php
+        $annualChartWidgets = [
+            'flow' => __('budget.annual_flow'),
+            'expense' => __('budget.annual_categories'),
+            'income' => __('budget.annual_categories_income'),
+            'monthly' => __('budget.annual_monthly'),
+            'planned' => __('budget.annual_planned_vs_actual'),
+            'balance' => __('dashboard.treasury_chart_balance_title'),
+            'history' => __('budget.annual_history'),
+            'runts' => __('budget.annual_runts_summary'),
+            'accounts' => __('budget.annual_accounts'),
+        ];
+        ?>
+        <?= view_partial('partials/widget_manager', [
+            'context' => 'budgets.annual',
+            'widgets' => $annualChartWidgets,
+            'layout' => $annualChartLayout,
+        ]) ?>
+        <div class="charts"
+            data-widget-context="budgets.annual"
+            data-widget-save-url="<?= e(url('/api/widgets/layout')) ?>"
+            data-widget-layout="<?= e(json_encode($annualChartLayout)) ?>"
+            data-budget-annual-charts='<?= e(json_encode($annualCharts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>'
+            data-budget-annual-chart-i18n='<?= e(json_encode([
+                'currency' => $currency->display(),
+                'income' => __('budget.annual_income'),
+                'expense' => __('budget.annual_expense'),
+                'planned_income' => __('budget.planned_income'),
+                'actual_income' => __('budget.actual_income'),
+                'planned_expense' => __('budget.planned_expense'),
+                'actual_expense' => __('budget.actual_expense'),
+                'balance' => __('budget.annual_balance'),
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>'>
+            <div class="panel chart-panel" data-chart-widget="flow">
                 <header class="panel-header">
                     <div>
                         <h2 class="section-title"><?= e(__('budget.annual_flow')) ?></h2>
                         <p class="section-lede"><?= e(__('budget.annual_year_hint', ['year' => (string) $annualYear])) ?></p>
                     </div>
                 </header>
-                <div class="chart-panel">
-                    <canvas id="chart-budget-annual-flow" height="220"></canvas>
+                <div class="chart-frame chart-frame-donut">
+                    <canvas id="chart-budget-annual-flow" aria-label="<?= e(__('budget.annual_flow')) ?>"></canvas>
                 </div>
             </div>
-            <div class="panel">
+            <div class="panel chart-panel" data-chart-widget="expense">
                 <header class="panel-header">
                     <div>
                         <h2 class="section-title"><?= e(__('budget.annual_categories')) ?></h2>
                         <p class="section-lede"><?= e(__('budget.direction_expense')) ?></p>
                     </div>
                 </header>
-                <div class="chart-panel">
-                    <canvas id="chart-budget-annual-expense" height="220"></canvas>
+                <div class="chart-frame chart-frame-donut">
+                    <canvas id="chart-budget-annual-expense" aria-label="<?= e(__('budget.annual_categories')) ?>"></canvas>
                 </div>
             </div>
-            <div class="panel">
+            <div class="panel chart-panel" data-chart-widget="income">
                 <header class="panel-header">
                     <div>
                         <h2 class="section-title"><?= e(__('budget.annual_categories_income')) ?></h2>
                         <p class="section-lede"><?= e(__('budget.direction_income')) ?></p>
                     </div>
                 </header>
-                <div class="chart-panel">
-                    <canvas id="chart-budget-annual-income" height="220"></canvas>
+                <div class="chart-frame chart-frame-donut">
+                    <canvas id="chart-budget-annual-income" aria-label="<?= e(__('budget.annual_categories_income')) ?>"></canvas>
                 </div>
             </div>
-            <div class="panel">
+            <div class="panel chart-panel chart-panel-wide" data-chart-widget="monthly">
                 <header class="panel-header">
                     <div>
                         <h2 class="section-title"><?= e(__('budget.annual_monthly')) ?></h2>
                         <p class="section-lede"><?= e(__('budget.annual_year_hint', ['year' => (string) $annualYear])) ?></p>
                     </div>
                 </header>
-                <div class="chart-panel">
-                    <canvas id="chart-budget-annual-monthly" height="220"></canvas>
+                <div class="chart-frame">
+                    <canvas id="chart-budget-annual-monthly" aria-label="<?= e(__('budget.annual_monthly')) ?>"></canvas>
                 </div>
             </div>
-            <div class="panel">
+            <div class="panel chart-panel chart-panel-wide" data-chart-widget="planned">
                 <header class="panel-header">
                     <div>
                         <h2 class="section-title"><?= e(__('budget.annual_planned_vs_actual')) ?></h2>
                         <p class="section-lede"><?= e(__('budget.annual_year_hint', ['year' => (string) $annualYear])) ?></p>
                     </div>
                 </header>
-                <div class="chart-panel">
-                    <canvas id="chart-budget-annual-planned" height="220"></canvas>
+                <div class="chart-frame">
+                    <canvas id="chart-budget-annual-planned" aria-label="<?= e(__('budget.annual_planned_vs_actual')) ?>"></canvas>
                 </div>
             </div>
-            <div class="panel">
+            <div class="panel chart-panel chart-panel-wide" data-chart-widget="balance">
                 <header class="panel-header">
                     <div>
-                        <h2 class="section-title"><?= e(__('treasury.treasury_chart_balance_title')) ?></h2>
-                        <p class="section-lede"><?= e(__('treasury.treasury_chart_balance_lede', ['year' => (string) $annualYear])) ?></p>
+                        <h2 class="section-title"><?= e(__('dashboard.treasury_chart_balance_title')) ?></h2>
+                        <p class="section-lede"><?= e(__('dashboard.treasury_chart_balance_lede', ['year' => (string) $annualYear])) ?></p>
                     </div>
                 </header>
-                <div class="chart-panel">
-                    <canvas id="chart-budget-annual-balance" height="220"></canvas>
+                <div class="chart-frame">
+                    <canvas id="chart-budget-annual-balance" aria-label="<?= e(__('dashboard.treasury_chart_balance_title')) ?>"></canvas>
                 </div>
             </div>
-            <div class="panel">
+            <div class="panel chart-panel chart-panel-wide" data-chart-widget="history">
                 <header class="panel-header">
                     <div>
                         <h2 class="section-title"><?= e(__('budget.annual_history')) ?></h2>
@@ -657,12 +681,12 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                 <?php if ($annualHistory === []): ?>
                     <div class="empty-state compact">—</div>
                 <?php else: ?>
-                    <div class="chart-panel">
-                        <canvas id="chart-budget-annual-history" height="220"></canvas>
+                    <div class="chart-frame">
+                        <canvas id="chart-budget-annual-history" aria-label="<?= e(__('budget.annual_history')) ?>"></canvas>
                     </div>
                 <?php endif; ?>
             </div>
-            <div class="panel">
+            <div class="panel chart-panel chart-panel-wide" data-chart-widget="runts">
                 <header class="panel-header">
                     <div>
                         <h2 class="section-title"><?= e(__('budget.annual_runts_summary')) ?></h2>
@@ -672,23 +696,26 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                 <?php if ($annualRuntsSections === []): ?>
                     <div class="empty-state compact">—</div>
                 <?php else: ?>
-                    <div class="chart-panel">
-                        <canvas id="chart-budget-annual-runts" height="260"></canvas>
+                    <div class="chart-frame">
+                        <canvas id="chart-budget-annual-runts" aria-label="<?= e(__('budget.annual_runts_summary')) ?>"></canvas>
                     </div>
                 <?php endif; ?>
             </div>
-        </div>
-        <div class="panel">
-            <header class="panel-header">
-                <div>
-                    <h2 class="section-title"><?= e(__('budget.annual_accounts')) ?></h2>
-                    <p class="section-lede"><?= e(__('budget.annual_year_hint', ['year' => (string) $annualYear])) ?></p>
-                </div>
-            </header>
-            <div class="chart-panel">
-                <canvas id="chart-budget-annual-accounts" height="220"></canvas>
+            <div class="panel chart-panel chart-panel-wide" data-chart-widget="accounts">
+                <header class="panel-header">
+                    <div>
+                        <h2 class="section-title"><?= e(__('budget.annual_accounts')) ?></h2>
+                        <p class="section-lede"><?= e(__('budget.annual_year_hint', ['year' => (string) $annualYear])) ?></p>
+                    </div>
+                </header>
+                <?php if ($annualAccounts === []): ?>
+                    <div class="empty-state compact">—</div>
+                <?php else: ?>
+                    <div class="chart-frame">
+                        <canvas id="chart-budget-annual-accounts" aria-label="<?= e(__('budget.annual_accounts')) ?>"></canvas>
+                    </div>
+                <?php endif; ?>
             </div>
-        </div>
         </div>
 
         <div class="grid-2">

@@ -3027,6 +3027,7 @@ return [
         'annual_accounts' => 'Accounts',
         'annual_runts_summary' => 'RUNTS summary',
         'annual_history' => 'Multi-year history',
+        'annual_charts' => 'Charts',
         'annual_pdf_title' => 'Annual balance :year',
         'annual_print' => 'Print',
         'annual_signature_legal' => 'Legal representative signature',

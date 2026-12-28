@@ -17,7 +17,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
   nel tempo** (giacenza di cassa a fine mese), **storico pluriennale** (entrate e uscite degli ultimi
   cinque anni), **riepilogo RUNTS** per sezione e **saldi per conto** (i conti in rosso in colore
   d'accento). Dove i dati mancano (RUNTS non compilato, nessuno storico) il pannello mostra il segno
-  “—” invece di un grafico vuoto.
+  “—” invece di un grafico vuoto. Le card dei grafici seguono lo stesso **layout per utente** di
+  dashboard e statistiche (sposta su/giù, trascina, nascondi, larghezza 1/3–2/3–3/3, **copia come
+  immagine PNG**) e l'**esportazione PDF** del bilancio riporta ora tutti i grafici come immagini
+  vettoriali, pronte da stampare. Corretta anche l'etichetta «Saldo nel tempo», che usciva come chiave
+  di traduzione non risolta.
 - **Riconciliazione ordini Amazon** (add-on 1.3.0): l'abbinamento ora usa il **numero di addebito**
   del report Amazon (`charge_id`): le righe con lo stesso numero sono ciò che la carta ha pagato in
   un'unica operazione, quindi la loro somma e la data di pagamento vengono confrontate con il

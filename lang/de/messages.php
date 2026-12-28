@@ -3027,6 +3027,7 @@ return [
         'annual_accounts' => 'Konten',
         'annual_runts_summary' => 'RUNTS-Zusammenfassung',
         'annual_history' => 'Mehrjahresverlauf',
+        'annual_charts' => 'Diagramme',
         'annual_pdf_title' => 'Jahresbilanz :year',
         'annual_print' => 'Drucken',
         'annual_signature_legal' => 'Unterschrift der vertretungsberechtigten Person',
