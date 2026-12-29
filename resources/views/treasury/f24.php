@@ -451,6 +451,12 @@ $payableCount = array_sum(array_map(
             </tbody>
         </table>
     </div>
+    <?php if (can('deadlines.view')): ?>
+        <p class="section-lede f24-calendar-deadlines">
+            <?= e(__('treasury.withholding_cal_deadlines_note')) ?>
+            <a class="btn btn-ghost btn-sm" href="<?= e(url('/deadlines')) ?>"><?= e(__('deadlines.title')) ?></a>
+        </p>
+    <?php endif; ?>
 </div>
 
 <div class="panel" id="f24-other">

@@ -4045,9 +4045,12 @@ final class TreasuryService
 
         $unpaid = $this->unpaidWithholdingGroups();
         $nextDue = null;
-        foreach ($unpaid as $dueDate => $group) {
+        foreach ($unpaid as $group) {
+            if ((string) ($group['due_date'] ?? '') === '') {
+                continue;
+            }
             $nextDue = [
-                'due_date' => (string) $dueDate,
+                'due_date' => (string) $group['due_date'],
                 'amount' => round((float) $group['amount'], 2),
                 'count' => (int) $group['count'],
             ];
@@ -4260,15 +4263,17 @@ final class TreasuryService
 
     /**
      * Withholdings still waiting for their F24, grouped by the day the form is due
-     * (the 16th of the month after the payment), oldest first.
+     * (the 16th of the month after the payment, the 20th in August, the Monday after a
+     * weekend), oldest first. The ledger, the Scadenzario and the withholding page all read
+     * this list: one rule, one place.
      *
-     * @return array<string,array{amount:float,count:int}>
+     * @return list<array{due_date:string,amount:float,count:int,kinds:array<string,int>}>
      */
-    private function unpaidWithholdingGroups(): array
+    public function unpaidWithholdingGroups(): array
     {
         try {
             $rows = $this->db->fetchAll(
-                "SELECT m.id, m.movement_date, m.withholding_amount
+                "SELECT m.id, m.movement_date, m.withholding_amount, m.withholding_kind
                    FROM treasury_movements m
                   WHERE m.withholding = 1
                     AND m.direction = 'expense'
@@ -4284,14 +4289,22 @@ final class TreasuryService
         $groups = [];
         foreach ($rows as $row) {
             $dueDate = self::withholdingDueDate((string) ($row['movement_date'] ?? ''));
-            if (!isset($groups[$dueDate])) {
-                $groups[$dueDate] = ['amount' => 0.0, 'count' => 0];
+            $key = $dueDate !== '' ? $dueDate : '9999-12-31';
+            if (!isset($groups[$key])) {
+                $groups[$key] = ['due_date' => $dueDate, 'amount' => 0.0, 'count' => 0, 'kinds' => []];
             }
-            $groups[$dueDate]['amount'] += (float) ($row['withholding_amount'] ?? 0);
-            $groups[$dueDate]['count']++;
+            $groups[$key]['amount'] += (float) ($row['withholding_amount'] ?? 0);
+            $groups[$key]['count']++;
+            $kind = self::withholdingKind((string) ($row['withholding_kind'] ?? ''));
+            $groups[$key]['kinds'][$kind] = ($groups[$key]['kinds'][$kind] ?? 0) + 1;
         }
-        ksort($groups);
-        return $groups;
+        ksort($groups, SORT_STRING);
+        $out = [];
+        foreach ($groups as $group) {
+            $group['amount'] = round((float) $group['amount'], 2);
+            $out[] = $group;
+        }
+        return $out;
     }
 
     /**

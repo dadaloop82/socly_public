@@ -152,6 +152,20 @@ the ledger, in the income/expense totals or in the reports. Releases up to 1.14.
 income movement flagged `is_opening_balance`; migration `067` converts those rows here and deletes
 them from the cash book.
 
+### deadline_items
+
+The Scadenzario: `title`, `category` (built-in slugs of `DeadlineService::BUILTIN_CATEGORIES`, or a
+custom category slug), `due_date`, `status` (`open` / `done` / `dismissed`), `notes`, `notify_days`
+(comma-separated days before the due date), `recurrence`, `assignee_role`, `member_id`, `source`.
+`source` tells who created the row: `manual` for what the association typed, `system:<what>` for the
+items the automatic sync (`syncSystemDeadlines()`) regenerates on every load —
+`system:membership_period:<id>`, `system:membership_cards:<id>`, `system:mandate:<personId>`,
+`system:member_cert:<memberId>:<fieldKey>`, `system:document:<documentId>` (left alone by the sync,
+owned by `DocumentService::syncExpiryDeadline()`) and `system:tax:f24:<dueDate>` /
+`system:tax:calendar:<key>:<year>` for the withholding deadlines generated from
+`TreasuryService`. Anything `system:` is read-only; the `system:tax:*` rows are the exception and
+can be marked done (the sync keeps that status).
+
 ### association_documents / document_links — central file repository
 
 `association_documents` is the **only** registry of uploaded files: every upload of the app and of the

@@ -290,6 +290,19 @@ debits stay in the cash book. In the movement form the kind selector (`data-trea
 proposes the usual rate of the chosen nature (20% professional, 4% INPS/INAIL) until the operator
 types one of their own.
 
+The same deadlines live in the **Scadenzario** (`DeadlineService::syncTaxDeadlines()`, called by the
+automatic sync): `unpaidWithholdingGroups()` turns every group of withholdings still waiting for an
+F24 into one item per due day (`source system:tax:f24:<due>`, category `f24`) whose notes carry the
+amount and the kinds, and the item disappears by itself once the F24 is linked; `withholdingCalendar()`
+turns the annual calendar into one item per year and deadline (`source system:tax:calendar:<key>:<year>`,
+categories `cu`, `runts_deposit`, `tax_return`) for the running year (only dates still ahead) and the
+next one. CU and Modello 770 are raised only when the previous year had withholdings, the Redditi ENC
+stays as a reminder, and an own open item of the same category in that year (the RUNTS template, a CU
+entered by hand) keeps the automatic one out of the list. Tax items are the only automatic deadlines
+that can be ticked off (`isCompletableSource()` → `markDone()`): the cash book cannot know a return
+was filed, so `upsertSystemDeadline(..., preserveStatus: true)` keeps the done state across syncs, and
+the row links back to `/treasury/f24`.
+
 ## Budgets
 
 `/budgets` (menu **Bilanci**) hosts three tabs — `data-budget-tabs` in the markup, active tab kept in

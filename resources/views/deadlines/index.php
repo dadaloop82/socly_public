@@ -256,8 +256,11 @@ foreach ($deadline_items as $item) {
                                 $source = (string) ($item['source'] ?? '');
                                 $itemId = (int) ($item['id'] ?? 0);
                                 $isSystem = str_starts_with($source, 'system:');
+                                $isTaxSystem = $isSystem && \Socly\Services\DeadlineService::isCompletableSource($source);
                                 $canEdit = $canManage && !$isSystem;
-                                $canAct = $canEdit && $itemStatus === 'open';
+                                // The tax calendars (CU, 770, Redditi ENC, RUNTS) are automatic but
+                                // the cash book cannot tell they were filed: they can be ticked off.
+                                $canAct = $canManage && $itemStatus === 'open' && (!$isSystem || $isTaxSystem);
                                 $editUrl = $canEdit ? url('/deadlines/' . $itemId . '/edit') : '';
                                 $categoryKey = (string) ($item['category'] ?? 'general');
                                 $categoryLabel = $categoryFilterOptions[$categoryKey] ?? $categoryKey;
@@ -306,6 +309,13 @@ foreach ($deadline_items as $item) {
                                             'label' => __('deadlines.open_document'),
                                             'href' => url('/documents/' . (int) substr($source, strlen('system:document:'))),
                                             'show' => can('documents.view'),
+                                        ];
+                                    } elseif ($isTaxSystem) {
+                                        $sourceAction = [
+                                            'icon' => 'collect',
+                                            'label' => __('deadlines.open_withholdings'),
+                                            'href' => url('/treasury/f24'),
+                                            'show' => can('treasury.view'),
                                         ];
                                     }
                                 }
@@ -361,6 +371,8 @@ foreach ($deadline_items as $item) {
                                                 'label' => __('deadlines.mark_done'),
                                                 'form_action' => url('/deadlines/' . $itemId . '/done'),
                                             ];
+                                        }
+                                        if ($canEdit && $itemStatus === 'open') {
                                             $actions[] = [
                                                 'icon' => 'renew',
                                                 'label' => __('deadlines.renew'),

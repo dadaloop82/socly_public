@@ -47,6 +47,14 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Le scadenze fiscali entrano nello Scadenzario**: ogni gruppo di ritenute da versare compare
+  come scadenza alla data del suo F24 (tipo **Versare ritenute con F24**, importo e tipi di ritenuta
+  nelle note) e sparisce da sola quando colleghi l’F24 in Ritenute fiscali; il calendario annuale
+  aggiunge Certificazione Unica (16 marzo), deposito bilancio RUNTS (30 giugno), Modello Redditi
+  ENC (30 settembre) e Modello 770 (31 ottobre) per l’anno in corso e il successivo. Le scadenze
+  fiscali automatiche si possono **segnare come completate** (restano fatte anche dopo i
+  riallineamenti), quelle inserite a mano della stessa categoria non vengono duplicate, e dalla
+  riga si apre direttamente **Ritenute fiscali**.
 - **«Decreto ente pubblico» nel preventivo**: il box del preventivo ospita ora i dati del contributo
   pubblico — ente di riferimento, data, **spesa ammessa** (l’importo riconosciuto a preventivo), il
   **contributo concesso** con la sua percentuale sull’ammessa e, se l’ente lo prevede, la **quota dei

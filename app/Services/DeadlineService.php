@@ -46,6 +46,7 @@ final class DeadlineService
         'five_per_thousand',
         'f24',
         'cu',
+        'tax_return',
         'insurance_rc',
         'rent',
         'dvr',
@@ -57,7 +58,7 @@ final class DeadlineService
     public const CATEGORY_GROUPS = [
         'members' => ['membership', 'membership_fee', 'certificate', 'medical_cert', 'accident_insurance'],
         'organs' => ['mandate', 'mandate_board', 'assembly', 'assembly_budget'],
-        'runts_tax' => ['runts_deposit', 'five_per_thousand', 'f24', 'cu'],
+        'runts_tax' => ['runts_deposit', 'five_per_thousand', 'f24', 'cu', 'tax_return'],
         'contracts' => ['insurance_rc', 'rent', 'dvr', 'pa_convention'],
         'other' => ['general'],
     ];
@@ -81,7 +82,9 @@ final class DeadlineService
         private readonly Database $db,
         private readonly AuditService $audit,
         private readonly Validator $validator,
-        private readonly ComponentService $components
+        private readonly ComponentService $components,
+        private readonly TreasuryService $treasury,
+        private readonly CurrencyService $currency
     ) {
     }
 
@@ -331,6 +334,8 @@ final class DeadlineService
             ]);
         }
 
+        $this->syncTaxDeadlines($sources);
+
         $params = [];
         $keep = [];
         foreach ($sources as $i => $source) {
@@ -349,6 +354,127 @@ final class DeadlineService
     public function isSystem(array $item): bool
     {
         return str_starts_with((string) ($item['source'] ?? ''), 'system:');
+    }
+
+    /**
+     * Automatic deadlines normally come and go on their own, so they are neither edited nor
+     * ticked off. The tax ones are the exception: the cash book cannot know whether the
+     * Certificazione Unica or the Modello 770 has actually been filed, so the association marks
+     * them as done and the sync keeps that choice.
+     */
+    public static function isCompletableSource(string $source): bool
+    {
+        return str_starts_with($source, 'system:tax:');
+    }
+
+    /**
+     * Tax deadlines live in the Scadenzario too: every F24 still to pay (one item per due day,
+     * with the amount and the kinds it collects) and the annual calendar that comes with the
+     * withholdings — Certificazione Unica, Modello 770, Redditi ENC when a commercial activity
+     * makes it due, RUNTS balance sheet. The amount and the counts follow the cash book on every
+     * sync, so the F24 item disappears by itself once the payment is linked.
+     *
+     * @param list<string> $sources
+     */
+    private function syncTaxDeadlines(array &$sources): void
+    {
+        foreach ($this->treasury->unpaidWithholdingGroups() as $group) {
+            $due = (string) ($group['due_date'] ?? '');
+            if ($due === '') {
+                continue;
+            }
+            $source = 'system:tax:f24:' . $due;
+            $sources[] = $source;
+            $parts = [];
+            foreach ((array) ($group['kinds'] ?? []) as $kind => $count) {
+                $parts[] = __('deadlines.auto_tax_kind_line', [
+                    'count' => (string) (int) $count,
+                    'kind' => __('treasury.withholding_kind_' . (string) $kind),
+                ]);
+            }
+            $this->upsertSystemDeadline($source, [
+                'title' => __('deadlines.auto_f24_due', ['count' => (string) (int) $group['count']]),
+                'category' => 'f24',
+                'due_date' => $due,
+                'member_id' => null,
+                'notes' => __('deadlines.auto_f24_due_note', [
+                    'amount' => $this->currency->format((float) $group['amount']),
+                    'count' => (string) (int) $group['count'],
+                    'breakdown' => implode(', ', $parts),
+                ]),
+                'notify_days' => '7,2',
+            ], true);
+        }
+
+        $today = date('Y-m-d');
+        $year = (int) date('Y');
+        // The running year (what is still ahead) and the next one: the calendar is regenerated
+        // every year instead of piling up as an archive of past deadlines.
+        foreach ([$year, $year + 1] as $calendarYear) {
+            foreach ($this->treasury->withholdingCalendar($calendarYear) as $entry) {
+                $key = (string) ($entry['key'] ?? '');
+                $due = (string) ($entry['date'] ?? '');
+                if ($key === '' || $due === '' || $due < $today) {
+                    continue;
+                }
+                // CU and Modello 770 only concern a year that had withholdings; the Redditi ENC
+                // stays as a reminder because the cash book cannot see a commercial activity.
+                if (empty($entry['applies']) && $key !== 'redditi_enc') {
+                    continue;
+                }
+                $category = match ($key) {
+                    'cu' => 'cu',
+                    'bilancio_runts' => 'runts_deposit',
+                    default => 'tax_return',
+                };
+                $dueYear = (int) substr($due, 0, 4);
+                // A deadline the association already tracks with its own item (the RUNTS
+                // template, or a CU entered by hand) is not doubled.
+                if ($key !== 'redditi_enc' && $this->hasManualDeadlineInYear($category, $dueYear)) {
+                    continue;
+                }
+                $source = 'system:tax:calendar:' . $key . ':' . $dueYear;
+                $sources[] = $source;
+                $this->upsertSystemDeadline($source, [
+                    'title' => __('deadlines.auto_tax_' . $key, ['year' => (string) $dueYear]),
+                    'category' => $category,
+                    'due_date' => $due,
+                    'member_id' => null,
+                    'notes' => __('deadlines.auto_tax_' . $key . '_note', [
+                        'year' => (string) $dueYear,
+                        'prev' => (string) ($dueYear - 1),
+                        'count' => (string) (int) ($entry['count'] ?? 0),
+                    ]),
+                    'notify_days' => '30,7',
+                ], true);
+            }
+        }
+    }
+
+    /**
+     * The association's own open item of that category in the year: the automatic deadline would
+     * show up twice next to it.
+     */
+    private function hasManualDeadlineInYear(string $category, int $year): bool
+    {
+        try {
+            $row = $this->db->fetch(
+                "SELECT id FROM deadline_items
+                  WHERE category = :category
+                    AND source NOT LIKE 'system:%'
+                    AND status = 'open'
+                    AND due_date >= :year_from AND due_date <= :year_to
+                  LIMIT 1",
+                [
+                    'category' => $category,
+                    'year_from' => sprintf('%04d-01-01', $year),
+                    'year_to' => sprintf('%04d-12-31', $year),
+                ]
+            );
+        } catch (\Throwable) {
+            return false;
+        }
+        return $row !== null;
     }
 
     /**
@@ -617,7 +743,12 @@ final class DeadlineService
     public function markDone(int $id, string $ip): void
     {
         $existing = $this->find($id);
-        if ($existing === null || $this->isSystem($existing)) {
+        if ($existing === null) {
+            return;
+        }
+        // Automatic items are read-only, except the tax ones: filing a CU is not something the
+        // cash book can notice (see isCompletableSource).
+        if ($this->isSystem($existing) && !self::isCompletableSource((string) ($existing['source'] ?? ''))) {
             return;
         }
         $this->db->update('deadline_items', ['status' => 'done'], 'id = :id', ['id' => $id]);
@@ -925,7 +1056,7 @@ final class DeadlineService
         return (int) ($row['c'] ?? 0);
     }
 
-    private function upsertSystemDeadline(string $source, array $data): void
+    private function upsertSystemDeadline(string $source, array $data, bool $preserveStatus = false): void
     {
         $existing = $this->db->fetch(
             'SELECT id, title, category, due_date, member_id, notes, status, source, assignee_role
@@ -933,7 +1064,13 @@ final class DeadlineService
             ['source' => $source]
         );
         $data['source'] = $source;
-        $data['status'] = 'open';
+        // A deadline the association has already ticked off (tax ones only) stays done when the
+        // sync refreshes its text, otherwise it would come back to life on every page load.
+        $keepsStatus = $preserveStatus
+            && in_array((string) ($existing['status'] ?? ''), ['done', 'dismissed'], true);
+        if (!$keepsStatus) {
+            $data['status'] = 'open';
+        }
         if ($existing === null) {
             $this->db->insert('deadline_items', $data);
             return;
