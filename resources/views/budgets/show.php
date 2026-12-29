@@ -1,4 +1,4 @@
-sione<?php
+<?php
 /*
  * SOCLY Project Header
  *
