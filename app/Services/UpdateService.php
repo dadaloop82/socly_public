@@ -74,6 +74,9 @@ final class UpdateService
         if ($flag !== null) {
             return $flag;
         }
+        if ($this->isDesktopEdition()) {
+            return false;   // no git checkout: the launcher installs the releases
+        }
         return $this->isGitCheckout();
     }
 
@@ -165,6 +168,22 @@ final class UpdateService
         return trim((string) ($_ENV['UPDATE_CHANNEL'] ?? 'main')) ?: 'main';
     }
 
+    /**
+     * Stand-alone (desktop) edition: the launcher owns the updates, so the app only reads the
+     * release data it leaves behind (`<data>/update/release.json`, exported as
+     * `SOCLY_DESKTOP_UPDATE_STATE` in `.env`).
+     */
+    public function desktopStatePath(): string
+    {
+        return trim((string) ($_ENV['SOCLY_DESKTOP_UPDATE_STATE'] ?? ''));
+    }
+
+    /** True on a desktop install: no git checkout, no in-app installer, updates by the launcher. */
+    public function isDesktopEdition(): bool
+    {
+        return $this->desktopStatePath() !== '' || trim((string) ($_ENV['SOCLY_DESKTOP_CHANNEL'] ?? '')) === '1';
+    }
+
     public function repo(): string
     {
         $repo = trim((string) ($_ENV['UPDATE_REPO'] ?? self::DEFAULT_REPO_URL));
@@ -211,6 +230,12 @@ final class UpdateService
                     return $this->finalizeResult($cached);
                 }
             }
+        }
+
+        if ($this->isDesktopEdition()) {
+            // Stand-alone edition: the launcher resolves the release and installs it before the
+            // app starts, so the banner only reports what the launcher wrote.
+            return $this->writeCache($cacheFile, $this->finalizeResult($this->desktopResult()));
         }
 
         if (function_exists('is_temporary_instance') && is_temporary_instance()) {
@@ -1018,6 +1043,42 @@ final class UpdateService
             && str_contains($source, 'isSignatureValid')
             && (str_contains($source, "const EDITION = 'full'")
                 || str_contains($source, 'sodium_crypto_sign_verify_detached'));
+    }
+
+    /**
+     * Release data of the stand-alone (desktop) edition: read from the file the launcher writes
+     * before every start. Nothing is fetched here, so the banner also works offline.
+     *
+     * @return array<string, mixed>
+     */
+    private function desktopResult(): array
+    {
+        $current = $this->currentVersion();
+        $result = $this->baseResult($current, $current, false);
+        $result['source'] = 'desktop';
+        $result['install_available'] = false;
+
+        $path = $this->desktopStatePath();
+        if ($path === '' || !is_file($path)) {
+            return $result;
+        }
+        $state = json_decode((string) file_get_contents($path), true);
+        if (!is_array($state)) {
+            return $result;
+        }
+        $version = trim((string) ($state['version'] ?? ''));
+        if ($version !== '') {
+            $result['remote'] = $version;
+            $result['available'] = $this->isNewer($version, $current);
+        }
+        // The archive is downloaded and activated by the launcher: no link to install it here.
+        $result['desktop_installed'] = !empty($state['installed']);
+        $result['desktop_checked_at'] = (int) ($state['checked_at'] ?? 0);
+        $result['notes_url'] = (string) ($state['notes_url'] ?? '');
+        $result['released_at'] = (string) ($state['released_at'] ?? '');
+        $result['repository_url'] = (string) ($state['repository_url'] ?? '');
+        $result['changelog'] = $this->normalizeChangelog($state['changelog'] ?? null);
+        return $result;
     }
 
     /** @return array<string, mixed> */

@@ -38,7 +38,7 @@ delivery, RUNTS lookup, geocoding on the map) simply degrade when the computer i
 
 | OS | Data folder |
 |---|---|
-| Windows | `%APPDATA%\Socly` |
+| Windows | `%LOCALAPPDATA%\Socly` (builds up to 1.16.x used `%APPDATA%\Socly`: a folder that already holds data stays there) |
 | Linux | `$XDG_DATA_HOME/socly` or `~/.local/share/socly` |
 
 Inside: `storage/socly.sqlite` (database), `storage/uploads`, `storage/documents`, `storage/logs`,

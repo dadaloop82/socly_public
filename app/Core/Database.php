@@ -127,6 +127,36 @@ final class Database
         return $this->driver() === 'sqlite';
     }
 
+    /**
+     * True when the table actually has the column (MariaDB `information_schema`, SQLite
+     * `PRAGMA table_info`): the stand-alone edition has no `information_schema`, so the schema
+     * probes must work on both drivers. Missing table/column or any failure = false.
+     */
+    public function columnExists(string $table, string $column): bool
+    {
+        if (preg_match('/^[A-Za-z0-9_]+$/', $table) !== 1) {
+            return false;
+        }
+        try {
+            if ($this->isSqlite()) {
+                foreach ($this->fetchAll('PRAGMA table_info(' . $table . ')') as $row) {
+                    if ((string) ($row['name'] ?? '') === $column) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            $row = $this->fetch(
+                'SELECT COUNT(*) AS c FROM information_schema.columns'
+                . ' WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?',
+                [$table, $column]
+            );
+            return (int) ($row['c'] ?? 0) > 0;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     private function connectMysql(): PDO
     {
         $dsn = sprintf(

@@ -2355,6 +2355,7 @@ return [
         'commit_label' => 'Latest commit (public repo)',
         'commit_develop_label' => 'Latest commit (repository main)',
         'manual_hint' => 'Automatic updates are not available: download the latest version from the public repository.',
+        'desktop_hint' => 'Socly Desktop installs the update by itself: it is already active at the next start.',
         'in_progress_title' => 'Update in progress',
         'in_progress_hint' => 'Keep this page open: backup, download, migrations and verification take a moment.',
         'step_starting' => 'Starting…',

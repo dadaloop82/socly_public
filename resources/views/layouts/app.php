@@ -474,6 +474,7 @@ $showVersionFooter = true;
                         ])) ?></p>
                         <?php
                         $canAutoUpdate = !empty($updateInfo['install_available']);
+                        $isDesktopEdition = (string) ($updateInfo['source'] ?? '') === 'desktop';
                         $notesUrl = trim((string) ($updateInfo['notes_url'] ?? ''));
                         $downloadUrl = trim((string) ($updateInfo['download_url'] ?? ''));
                         $guideUrl = trim((string) ($updateInfo['install_guide_url'] ?? ''));
@@ -518,7 +519,9 @@ $showVersionFooter = true;
                                 <?php endif; ?>
                             </div>
                         <?php endif; ?>
-                        <?php if (!$canAutoUpdate): ?>
+                        <?php if (!$canAutoUpdate && $isDesktopEdition): ?>
+                            <p class="sidebar-update-hint"><?= e(__('updates.desktop_hint')) ?></p>
+                        <?php elseif (!$canAutoUpdate): ?>
                             <p class="sidebar-update-hint"><?= e(__('updates.manual_hint')) ?></p>
                         <?php elseif ($updateError !== ''): ?>
                             <p class="sidebar-update-hint"><?= e($updateError) ?></p>

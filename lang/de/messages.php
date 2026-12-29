@@ -2355,6 +2355,7 @@ return [
         'commit_label' => 'Letzter Commit (öffentliches Repo)',
         'commit_develop_label' => 'Letzter Commit (Repository main)',
         'manual_hint' => 'Die automatische Aktualisierung ist nicht verfügbar: Laden Sie die neueste Version aus dem öffentlichen Repository.',
+        'desktop_hint' => 'Socly Desktop installiert die Aktualisierung selbst: beim nächsten Start ist sie bereits aktiv.',
         'in_progress_title' => 'Aktualisierung läuft',
         'in_progress_hint' => 'Seite nicht schließen: Backup, Download, Migrationen und Prüfung dauern einen Moment.',
         'step_starting' => 'Start…',

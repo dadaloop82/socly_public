@@ -31,40 +31,45 @@ declare(strict_types=1);
  * so the operator sees a progress list instead of a blank browser page when something is wrong.
  * Every step is emitted as its own line as soon as it finishes (the launcher renders the bar):
  *
- *   {"step":"database","status":"ok","detail":"socly.sqlite 42 KB, 0 pending migrations","ms":12}
+ *   {"step":"database","status":"ok","text":"db_detail","params":{"size":42,"pending":0},"ms":12}
  *
  * Status values: `ok`, `warn` (the app still starts, a feature is limited), `fail` (do not start).
- * The step ids are stable and machine-readable: the launcher owns the localized wording.
+ * The step ids are stable and machine-readable: the wording (`text` + `params`) is a key of
+ * `translations.php`, so the launcher prints every row in the operator's language.
  *
  * Usage:
- *   php desktop/preloader.php [--data-dir=<path>] [--port=8080] [--json|--text] [--timeout=2]
+ *   php desktop/preloader.php [--data-dir=<path>] [--port=8080] [--timeout=2] [--lang=it|de|en]
+ *                             [--lock-held] [--json|--text]
  * Exit codes: 0 = ready (warnings allowed), 1 = blocked, 2 = bad usage.
  *
  * No dependency on vendor/ or on the app bootstrap: the preloader must be able to report a
  * broken installation, so it only uses plain PHP + PDO.
  */
 
+require_once __DIR__ . '/support.php';
+
 const PRELOADER_MIN_PHP = '8.2.0';
 const PRELOADER_REQUIRED_EXT = ['pdo_sqlite', 'mbstring', 'openssl', 'json', 'fileinfo'];
-const PRELOADER_RECOMMENDED_EXT = ['curl', 'intl', 'zip', 'gd', 'xml', 'bcmath'];
+/**
+ * Optional extensions: the app guards every use with `class_exists()`, so a missing one only
+ * limits a feature. `sodium` and `intl` are not in the bundled runtime on purpose (see
+ * `app/Support/Signature.php`), reporting them would be a warning on every single start.
+ */
+const PRELOADER_RECOMMENDED_EXT = ['curl', 'zip', 'gd', 'xml', 'bcmath'];
 const PRELOADER_MIN_FREE_BYTES = 200 * 1024 * 1024;
 const PRELOADER_DEFAULT_PORT = 8080;
-const PRELOADER_NET_HOSTS = ['1.1.1.1', 'github.com'];
+const PRELOADER_NET_HOSTS = ['github.com', '1.1.1.1'];
 const PRELOADER_SITE_URL = 'https://socly.it/';
 
-/** @return array{data_dir:string,port:int,json:bool,timeout:float} */
+/** @return array{data_dir:string,port:int,timeout:float,lock_held:bool} */
 function preloader_options(array $argv): array
 {
-    $home = getenv('HOME') ?: getenv('USERPROFILE') ?: sys_get_temp_dir();
-    if (PHP_OS_FAMILY === 'Windows') {
-        $default = (getenv('APPDATA') ?: $home) . DIRECTORY_SEPARATOR . 'Socly';
-    } elseif (PHP_OS_FAMILY === 'Darwin') {
-        $default = $home . '/Library/Application Support/Socly';
-    } else {
-        $default = (getenv('XDG_DATA_HOME') ?: $home . '/.local/share') . '/socly';
-    }
-
-    $out = ['data_dir' => $default, 'port' => PRELOADER_DEFAULT_PORT, 'json' => true, 'timeout' => 2.0];
+    $out = [
+        'data_dir' => desktop_default_data_dir(),
+        'port' => PRELOADER_DEFAULT_PORT,
+        'timeout' => 2.0,
+        'lock_held' => false,
+    ];
     foreach (array_slice($argv, 1) as $arg) {
         if (str_starts_with($arg, '--data-dir=')) {
             $out['data_dir'] = rtrim(substr($arg, 11), '/\\');
@@ -72,12 +77,14 @@ function preloader_options(array $argv): array
             $out['port'] = (int) substr($arg, 7);
         } elseif (str_starts_with($arg, '--timeout=')) {
             $out['timeout'] = max(0.2, (float) substr($arg, 10));
-        } elseif ($arg === '--text') {
-            $out['json'] = false;
-        } elseif ($arg === '--json') {
-            $out['json'] = true;
+        } elseif (str_starts_with($arg, '--lang=')) {
+            desktop_lang(substr($arg, 7));
+        } elseif ($arg === '--lock-held') {
+            $out['lock_held'] = true;   // the launcher already owns the instance lock
+        } elseif ($arg === '--text' || $arg === '--json') {
+            continue;                   // handled by desktop_row_emit()
         } elseif ($arg === '--help' || $arg === '-h') {
-            fwrite(STDOUT, "Usage: php desktop/preloader.php [--data-dir=<path>] [--port=8080] [--json|--text]\n");
+            fwrite(STDOUT, "Usage: php desktop/preloader.php [--data-dir=<path>] [--port=8080] [--lang=xx] [--lock-held] [--text]\n");
             exit(0);
         } else {
             fwrite(STDERR, "Unknown option: {$arg}\n");
@@ -90,119 +97,54 @@ function preloader_options(array $argv): array
     return $out;
 }
 
-/** Write one line to stdout; false when the reader closed the pipe (the launcher stopped listening). */
-function preloader_write(string $line): bool
-{
-    set_error_handler(static function (int $severity): bool {
-        return $severity === E_NOTICE || $severity === E_WARNING;
-    });
-    $written = fwrite(STDOUT, $line);
-    restore_error_handler();
-    return $written !== false;
-}
-
-/** @param array{data_dir:string,port:int,json:bool,timeout:float} $opt */
-function preloader_emit(array $opt, string $step, string $status, string $detail, float $ms = 0.0): void
-{
-    if ($opt['json']) {
-        $line = json_encode([
-            'step' => $step,
-            'status' => $status,
-            'detail' => $detail,
-            'ms' => (int) round($ms),
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
-    } else {
-        $line = sprintf("%-4s %-14s %s\n", strtoupper($status), $step, $detail);
-    }
-    // The launcher may close the pipe once it has read enough: that is not an error.
-    if (preloader_write($line) === false) {
-        exit(0);
-    }
-}
-
-/** @return array{0:bool,1:string} */
+/** TCP probe: [reachable, milliseconds]. */
 function preloader_tcp(string $host, int $port, float $timeout): array
 {
     $errno = 0;
     $errstr = '';
     $started = microtime(true);
-    $socket = @stream_socket_client(sprintf('tcp://%s:%d', $host, $port), $errno, $errstr, $timeout);
+    set_error_handler(static fn (): bool => true);
+    $socket = stream_socket_client(sprintf('tcp://%s:%d', $host, $port), $errno, $errstr, $timeout);
+    restore_error_handler();
     $ms = (int) round((microtime(true) - $started) * 1000);
     if (is_resource($socket)) {
         fclose($socket);
-        return [true, "{$host}:{$port} ok in {$ms} ms"];
+        return [true, $ms];
     }
-    return [false, "{$host}:{$port} unreachable ({$errstr})"];
+    return [false, $ms];
 }
 
-/** @return array{0:bool,1:string} */
+/** @return array{ok:bool,code:?int,ms:int,error:string} */
 function preloader_https(string $url, float $timeout): array
 {
     $started = microtime(true);
-    if (function_exists('curl_init')) {
-        $ch = curl_init($url);
-        if ($ch === false) {
-            return [false, 'curl_init failed'];
-        }
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_NOBODY => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_TIMEOUT_MS => (int) ($timeout * 1000),
-            CURLOPT_CONNECTTIMEOUT_MS => (int) ($timeout * 1000),
-            CURLOPT_SSL_VERIFYPEER => true,
-        ]);
-        $body = curl_exec($ch);
-        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error = curl_error($ch);
-        curl_close($ch);
-        $ms = (int) round((microtime(true) - $started) * 1000);
-        if ($body !== false && $code > 0) {
-            return [true, "HTTP {$code} in {$ms} ms"];
-        }
-        return [false, $error !== '' ? $error : 'no response'];
+    $response = desktop_http($url, $timeout, true);
+    $ms = (int) round((microtime(true) - $started) * 1000);
+    $code = $response['status'];
+    if ($code !== null && $code > 0) {
+        return ['ok' => true, 'code' => $code, 'ms' => $ms, 'error' => ''];
     }
-    [$ok, $detail] = preloader_tcp('socly.it', 443, $timeout);
-    return [$ok, $ok ? 'TLS port open (no curl extension: HTTP check skipped)' : $detail];
+    return [
+        'ok' => false,
+        'code' => $code,
+        'ms' => $ms,
+        'error' => $response['error'] !== '' ? $response['error'] : 'no response',
+    ];
 }
 
-/** @return array{0:bool,1:string} */
+/** @return array{0:bool,1:string} free, reason */
 function preloader_port_free(int $port): array
 {
     $errno = 0;
     $errstr = '';
-    $server = @stream_socket_server(sprintf('tcp://127.0.0.1:%d', $port), $errno, $errstr);
+    set_error_handler(static fn (): bool => true);
+    $server = stream_socket_server(sprintf('tcp://127.0.0.1:%d', $port), $errno, $errstr);
+    restore_error_handler();
     if (is_resource($server)) {
         fclose($server);
-        return [true, "127.0.0.1:{$port} free"];
+        return [true, ''];
     }
-    return [false, "127.0.0.1:{$port} busy ({$errstr})"];
-}
-
-function preloader_dir_size(string $dir): int
-{
-    if (!is_dir($dir)) {
-        return 0;
-    }
-    $total = 0;
-    $items = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::LEAVES_ONLY
-    );
-    foreach ($items as $item) {
-        if ($item->isFile()) {
-            $total += $item->getSize();
-        }
-    }
-    return $total;
-}
-
-/** Is something already answering HTTP on the local port (our own server from a previous run)? */
-function preloader_http_probe(int $port, float $timeout): bool
-{
-    $context = stream_context_create(['http' => ['method' => 'GET', 'timeout' => $timeout, 'ignore_errors' => true]]);
-    $response = @file_get_contents(sprintf('http://127.0.0.1:%d/', $port), false, $context);
-    return $response !== false;
+    return [false, $errstr !== '' ? $errstr : 'in use'];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -215,10 +157,10 @@ $failures = 0;
 $warnings = 0;
 $online = false;
 
-/** @param array{data_dir:string,port:int,json:bool,timeout:float} $opt */
-$emit = static function (string $step, string $status, string $detail, float $started)
-    use ($opt, &$failures, &$warnings): void {
-    preloader_emit($opt, $step, $status, $detail, (microtime(true) - $started) * 1000);
+/** @param array<string, string|int|float> $params */
+$emit = static function (string $step, string $status, string $text, array $params, float $started)
+    use (&$failures, &$warnings): void {
+    desktop_row_emit($step, $status, ['text' => $text, 'params' => $params], (microtime(true) - $started) * 1000);
     if ($status === 'fail') {
         $failures++;
     } elseif ($status === 'warn') {
@@ -230,15 +172,20 @@ $emit = static function (string $step, string $status, string $detail, float $st
 $started = microtime(true);
 $missing = array_values(array_filter(PRELOADER_REQUIRED_EXT, static fn (string $e): bool => !extension_loaded($e)));
 $optional = array_values(array_filter(PRELOADER_RECOMMENDED_EXT, static fn (string $e): bool => !extension_loaded($e)));
-$phpOk = version_compare(PHP_VERSION, PRELOADER_MIN_PHP, '>=');
-$detail = 'PHP ' . PHP_VERSION . ' (' . PHP_OS_FAMILY . ', ' . PHP_INT_SIZE * 8 . ' bit)';
-if ($missing !== []) {
-    $detail .= ' — missing extensions: ' . implode(', ', $missing);
+if (version_compare(PHP_VERSION, PRELOADER_MIN_PHP, '<')) {
+    $emit('php_runtime', 'fail', 'php_too_old', ['version' => PHP_VERSION, 'min' => PRELOADER_MIN_PHP], $started);
+} elseif ($missing !== []) {
+    $emit('php_runtime', 'fail', 'php_missing', ['list' => implode(', ', $missing)], $started);
+} else {
+    $emit('php_runtime', 'ok', 'php_detail', [
+        'version' => PHP_VERSION,
+        'os' => PHP_OS_FAMILY,
+        'bits' => PHP_INT_SIZE * 8,
+    ], $started);
+    if ($optional !== []) {
+        $emit('php_runtime', 'warn', 'php_optional', ['list' => implode(', ', $optional)], $started);
+    }
 }
-if ($optional !== []) {
-    $detail .= ' — optional missing: ' . implode(', ', $optional);
-}
-$emit('php_runtime', ($phpOk && $missing === []) ? 'ok' : 'fail', $detail, $started);
 
 // 2. installation files -------------------------------------------------------------------------
 $started = microtime(true);
@@ -250,143 +197,154 @@ $requiredFiles = [
 ];
 $missingFiles = array_values(array_filter($requiredFiles, static fn (string $p): bool => !file_exists($p)));
 $mirrorCount = count(glob($codeRoot . '/database/migrations_sqlite/*.sql') ?: []);
-$version = is_file($codeRoot . '/VERSION') ? trim((string) file_get_contents($codeRoot . '/VERSION')) : 'unknown';
-$emit(
-    'code_files',
-    ($missingFiles === [] && $mirrorCount > 0) ? 'ok' : 'fail',
-    $missingFiles === []
-        ? "version {$version}, {$mirrorCount} SQLite migrations"
-        : 'missing: ' . implode(', ', $missingFiles),
-    $started
-);
+$version = desktop_version_of($codeRoot);
+if ($missingFiles === [] && $mirrorCount > 0) {
+    $emit('code_files', 'ok', 'code_detail', ['version' => $version, 'count' => $mirrorCount], $started);
+} else {
+    $emit('code_files', 'fail', 'code_missing', ['list' => implode(', ', $missingFiles) ?: 'database/migrations_sqlite'], $started);
+}
 
 // 3. data folder --------------------------------------------------------------------------------
 $started = microtime(true);
 $dataDir = $opt['data_dir'];
 $dirs = [
     $dataDir,
+    $dataDir . '/run',
     $dataDir . '/storage',
     $dataDir . '/storage/logs',
     $dataDir . '/storage/cache',
+    $dataDir . '/storage/sessions',
     $dataDir . '/storage/uploads',
+    $dataDir . '/storage/backups',
 ];
-$dirError = '';
+$createFailed = '';
 foreach ($dirs as $dir) {
-    if (is_dir($dir)) {
-        continue;
-    }
-    if (!mkdir($dir, 0775, true) && !is_dir($dir)) {
-        $dirError = "cannot create {$dir}";
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        $createFailed = $dir;
         break;
     }
 }
 $probe = $dataDir . '/storage/.preloader-probe';
-if ($dirError === '') {
+$notWritable = '';
+if ($createFailed === '') {
     if (file_put_contents($probe, 'ok') === false || file_get_contents($probe) !== 'ok') {
-        $dirError = "{$dataDir} is not writable";
+        $notWritable = $dataDir;
     }
     if (is_file($probe)) {
         unlink($probe);
     }
 }
 $freeBytes = (float) (disk_free_space($dataDir) ?: 0);
-$dataStatus = 'ok';
-$dataDetail = $dataDir . ' (' . (int) round($freeBytes / 1048576) . ' MB free)';
-if ($dirError !== '') {
-    $dataStatus = 'fail';
-    $dataDetail = $dirError;
-} elseif ($freeBytes < PRELOADER_MIN_FREE_BYTES) {
-    $dataStatus = 'warn';
-    $dataDetail .= ' — less than ' . (int) (PRELOADER_MIN_FREE_BYTES / 1048576) . ' MB free';
+$freeMb = (int) round($freeBytes / 1048576);
+$minFreeMb = (int) (PRELOADER_MIN_FREE_BYTES / 1048576);
+if ($createFailed !== '') {
+    $emit('data_dir', 'fail', 'data_cannot_create', ['path' => $createFailed], $started);
+} elseif ($notWritable !== '') {
+    $emit('data_dir', 'fail', 'data_not_writable', ['path' => $notWritable], $started);
+} else {
+    $emit('data_dir', 'ok', 'data_detail', ['path' => $dataDir, 'free' => $freeMb], $started);
+    if ($freeBytes > 0 && $freeBytes < PRELOADER_MIN_FREE_BYTES) {
+        $emit('data_dir', 'warn', 'data_low_space', ['min' => $minFreeMb], $started);
+    }
 }
-$emit('data_dir', $dataStatus, $dataDetail, $started);
+
 
 // 4. database -----------------------------------------------------------------------------------
 $started = microtime(true);
 $dbFile = $dataDir . '/storage/socly.sqlite';
-$dbStatus = 'ok';
-$dbDetail = 'new database, ' . $mirrorCount . ' migrations will be applied on first start';
-if (is_file($dbFile)) {
+if (!is_file($dbFile)) {
+    $emit('database', 'ok', 'db_new', ['count' => $mirrorCount], $started);
+} else {
     try {
         $pdo = new PDO('sqlite:' . $dbFile, null, null, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
         $check = strtolower((string) $pdo->query('PRAGMA quick_check')->fetchColumn());
-        $applied = (int) $pdo->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
+        // The wizard creates the schema: a file that exists but has no `migrations` table yet is a
+        // fresh instance, not a broken one.
+        $hasTable = (int) $pdo->query(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'migrations'"
+        )->fetchColumn() > 0;
+        $applied = $hasTable ? (int) $pdo->query('SELECT COUNT(*) FROM migrations')->fetchColumn() : 0;
         $pending = max(0, $mirrorCount - $applied);
         $sizeKb = (int) round(((float) filesize($dbFile)) / 1024);
-        $dbDetail = "socly.sqlite {$sizeKb} KB, {$pending} pending migrations";
-        if ($check !== 'ok') {
-            $dbStatus = 'fail';
-            $dbDetail = 'integrity check failed: ' . $check;
-        } elseif ($applied > $mirrorCount) {
-            $dbStatus = 'warn';
-            $dbDetail .= ' — schema newer than this version of the code';
-        }
         $pdo = null;
+        if ($check !== 'ok') {
+            $emit('database', 'fail', 'db_integrity', ['result' => $check], $started);
+        } elseif ($applied === 0) {
+            $emit('database', 'ok', 'db_new', ['count' => $mirrorCount], $started);
+        } else {
+            $emit('database', 'ok', 'db_detail', ['size' => $sizeKb, 'pending' => $pending], $started);
+            if ($applied > $mirrorCount) {
+                $emit('database', 'warn', 'db_newer', [], $started);
+            }
+        }
     } catch (\Throwable $e) {
-        $dbStatus = 'fail';
-        $dbDetail = 'cannot open socly.sqlite: ' . $e->getMessage();
+        $emit('database', 'fail', 'db_cannot_open', ['error' => $e->getMessage()], $started);
     }
 }
-$emit('database', $dbStatus, $dbDetail, $started);
 
 // 5. local port ---------------------------------------------------------------------------------
 $started = microtime(true);
-[$free, $detail] = preloader_port_free($opt['port']);
+$port = (int) $opt['port'];
+[$free, $reason] = preloader_port_free($port);
 if ($free) {
-    $emit('local_port', 'ok', $detail, $started);
-} elseif (preloader_http_probe($opt['port'], $opt['timeout'])) {
-    $emit('local_port', 'ok', "already running on 127.0.0.1:{$opt['port']} (reuse)", $started);
+    $emit('local_port', 'ok', 'port_free', ['port' => $port], $started);
+} elseif (desktop_socly_on_port($port, $opt['timeout'])) {
+    $emit('local_port', 'ok', 'port_reuse', ['port' => $port], $started);
 } else {
-    $emit('local_port', 'fail', $detail, $started);
+    $emit('local_port', 'fail', 'port_busy', ['port' => $port, 'reason' => $reason], $started);
 }
 
 // 6. single instance ----------------------------------------------------------------------------
 $started = microtime(true);
-$lockFile = $dataDir . '/storage/socly.lock';
-$handle = fopen($lockFile, 'c');
-if ($handle === false) {
-    $emit('instance_lock', 'warn', "cannot open {$lockFile}", $started);
+if ($opt['lock_held']) {
+    $emit('instance_lock', 'ok', 'lock_mine', [], $started);
 } else {
-    if (!flock($handle, LOCK_EX | LOCK_NB)) {
-        $owner = trim((string) file_get_contents($lockFile));
-        $emit('instance_lock', 'warn', 'data folder in use' . ($owner !== '' ? " (pid {$owner})" : ''), $started);
+    $lockFile = $dataDir . '/run/socly.lock';
+    $handle = desktop_lock_try($lockFile);
+    if ($handle === false) {
+        $pid = desktop_lock_pid($lockFile);
+        if ($pid > 0) {
+            $emit('instance_lock', 'warn', 'lock_other', ['pid' => $pid], $started);
+        } else {
+            $emit('instance_lock', 'warn', 'lock_error', ['path' => $lockFile], $started);
+        }
     } else {
-        ftruncate($handle, 0);
-        fwrite($handle, (string) getmypid());
-        fflush($handle);
-        flock($handle, LOCK_UN);
-        $emit('instance_lock', 'ok', 'data folder free', $started);
+        fclose($handle);
+        $emit('instance_lock', 'ok', 'lock_free', [], $started);
     }
-    fclose($handle);
 }
 
 // 7. internet -----------------------------------------------------------------------------------
 $started = microtime(true);
-$onlineDetail = '';
+$netMs = 0;
 foreach (PRELOADER_NET_HOSTS as $host) {
-    [$ok, $detail] = preloader_tcp($host, 443, $opt['timeout']);
-    $onlineDetail = $detail;
-    if ($ok) {
+    [$reachable, $ms] = preloader_tcp($host, 443, $opt['timeout']);
+    $netMs = $ms;
+    if ($reachable) {
         $online = true;
         break;
     }
 }
 if ($online) {
-    $emit('internet', 'ok', $onlineDetail, $started);
+    $emit('internet', 'ok', 'net_ok', ['ms' => $netMs], $started);
 } else {
-    $emit('internet', 'warn', 'offline — ' . $onlineDetail, $started);
+    $emit('internet', 'warn', 'net_offline', [], $started);
 }
 
 // 8. socly.it -----------------------------------------------------------------------------------
 $started = microtime(true);
 if (!$online) {
-    $emit('socly_site', 'warn', PRELOADER_SITE_URL . ' — skipped (offline)', $started);
+    $emit('socly_site', 'warn', 'site_skipped', [], $started);
 } else {
-    [$site, $detail] = preloader_https(PRELOADER_SITE_URL, $opt['timeout']);
-    $emit('socly_site', $site ? 'ok' : 'warn', PRELOADER_SITE_URL . ' — ' . $detail, $started);
+    $site = preloader_https(PRELOADER_SITE_URL, $opt['timeout']);
+    if ($site['ok']) {
+        $emit('socly_site', 'ok', 'site_ok', ['code' => (int) $site['code'], 'ms' => $site['ms']], $started);
+    } else {
+        $emit('socly_site', 'warn', 'site_fail', ['error' => $site['error']], $started);
+    }
 }
 
 // 9. what stays available -----------------------------------------------------------------------
@@ -394,21 +352,18 @@ $started = microtime(true);
 $emit(
     'network_features',
     $online ? 'ok' : 'warn',
-    $online
-        ? 'online: update check, e-mail delivery and online lookups available'
-        : 'offline: updates, e-mail delivery and RUNTS lookup disabled, everything else works locally',
+    $online ? 'net_features_online' : 'net_features_offline',
+    [],
     $started
 );
 
 // verdict ---------------------------------------------------------------------------------------
-preloader_emit(
-    $opt,
-    'ready',
-    $failures === 0 ? 'ok' : 'fail',
-    $failures === 0
-        ? ($warnings === 0 ? 'all checks passed' : "ready with {$warnings} warning(s)")
-        : "{$failures} blocking check(s) failed",
-    0.0
-);
+if ($failures > 0) {
+    $emit('ready', 'fail', 'ready_fail', ['count' => $failures], microtime(true));
+} elseif ($warnings > 0) {
+    $emit('ready', 'warn', 'ready_warn', ['count' => $warnings], microtime(true));
+} else {
+    $emit('ready', 'ok', 'ready_all', [], microtime(true));
+}
 
 exit($failures === 0 ? 0 : 1);

@@ -252,18 +252,8 @@ final class Migrator
         if (!in_array('015_treasury_invoice_details.sql', $ran, true)) {
             return;
         }
-        try {
-            $col = $this->db->fetch(
-                "SELECT 1 AS x FROM information_schema.COLUMNS
-                 WHERE TABLE_SCHEMA = DATABASE()
-                   AND TABLE_NAME = 'treasury_movements'
-                   AND COLUMN_NAME = 'invoice_payment'
-                 LIMIT 1"
-            );
-        } catch (\Throwable) {
-            return;
-        }
-        if (!$col) {
+        // Works on both drivers (MariaDB information_schema, SQLite PRAGMA table_info).
+        if (!$this->db->columnExists('treasury_movements', 'invoice_payment')) {
             return;
         }
         $batch = (int) ($this->db->fetch('SELECT MAX(batch) AS m FROM migrations')['m'] ?? 0);

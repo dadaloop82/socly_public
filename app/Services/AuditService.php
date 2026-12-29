@@ -98,15 +98,7 @@ final class AuditService
     private function actorLabelSupported(): bool
     {
         if (self::$actorLabelColumn === null) {
-            try {
-                $row = $this->db->fetch(
-                    "SELECT COUNT(*) AS c FROM information_schema.columns
-                     WHERE table_schema = DATABASE() AND table_name = 'audit_logs' AND column_name = 'actor_label'"
-                );
-                self::$actorLabelColumn = (int) ($row['c'] ?? 0) > 0;
-            } catch (\Throwable) {
-                self::$actorLabelColumn = false;
-            }
+            self::$actorLabelColumn = $this->db->columnExists('audit_logs', 'actor_label');
         }
 
         return self::$actorLabelColumn;

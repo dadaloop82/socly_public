@@ -10,6 +10,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Schede dei preventivi nell’elenco (Preventivo)**: le schede dell’anno sono affiancate ma di
+  altezza diversa — quella dell’anno in corso non ha il blocco del decreto — e gli elementi si
+  sparpagliavano: le cifre scendevano e i pulsanti in basso si allungavano a tutta la riga. Ora il
+  contenuto resta in alto, i pulsanti sono allineati sul bordo inferiore di tutte le schede e hanno
+  la stessa altezza; l’etichetta dell’anno e il titolo non spingono più i distintivi («Anno in
+  corso», «Approvato») uno sopra l’altro, e la matita non si sovrappone più al distintivo.
 - **«Riferito all’anno precedente» senza anno precedente**: la casella si può spuntare anche quando
   l’anno prima non ha un preventivo (es. un movimento 2025 e nessun preventivo 2024). Il movimento
   resta senza centro di costo e in **Movimenti :year fuori dal preventivo** compare col motivo

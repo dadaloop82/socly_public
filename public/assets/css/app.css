@@ -15676,8 +15676,11 @@ a.treasury-overview-year-step:focus-visible {
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
+  line-height: 1.35;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  /* The label never breaks inside the pill. */
+  white-space: nowrap;
 }
 .budget-badge.is-draft { background: color-mix(in srgb, #b54708 14%, transparent); color: #92400e; }
 .budget-badge.is-approved { background: color-mix(in srgb, #12805c 14%, transparent); color: #0f6b4d; }
@@ -15704,7 +15707,12 @@ a.treasury-overview-year-step:focus-visible {
   gap: 0.85rem;
   margin-bottom: 1.25rem;
 }
-.budget-card { display: grid; gap: 0.75rem; padding: 0.95rem 1.05rem; }
+/*
+ * Column flex (not grid): the cards of the list stretch to the tallest one, and the
+ * footer has to stay on the bottom edge without the rows growing in between
+ * (a stretched grid row made the KPIs drift down and the buttons taller).
+ */
+.budget-card { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.95rem 1.05rem; min-width: 0; }
 .budget-card.is-current-year {
   background:
     linear-gradient(
@@ -15716,10 +15724,20 @@ a.treasury-overview-year-step:focus-visible {
   border-color: color-mix(in srgb, var(--brand-primary, #c45c26) 35%, var(--line, #e5e1d8));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-primary, #c45c26) 12%, transparent);
 }
-.budget-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
+/*
+ * Grid with an auto column for the badges: a long title shrinks, the badges never do
+ * (they used to wrap one above the other and collide with the pencil).
+ */
+.budget-card-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.5rem;
+}
 .budget-card-badges {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 0.35rem;
   justify-content: flex-end;
 }
@@ -15744,7 +15762,14 @@ a.treasury-overview-year-step:focus-visible {
    */
   white-space: nowrap;
 }
-.budget-card-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.budget-card-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Buttons sit on the bottom edge of every card, whatever its content. */
+  margin-top: auto;
+}
 .budget-empty { padding: 1.1rem 1.25rem; display: grid; gap: 0.35rem; margin-bottom: 1.25rem; }
 .budget-create { padding: 1.1rem 1.25rem 1.25rem; }
 .budget-blocked-links {
@@ -16013,8 +16038,9 @@ a.treasury-overview-year-step:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   gap: 0.5rem 0.75rem;
-  margin: 0.6rem 0 0;
-  padding-top: 0.6rem;
+  /* Spacing comes from the card gap, so the block sits evenly between KPIs and buttons. */
+  margin: 0;
+  padding-top: 0.75rem;
   border-top: 1px dashed color-mix(in srgb, var(--ink, #16181d) 12%, transparent);
 }
 .budget-card-decree dt { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted, #667085); }
@@ -16025,7 +16051,7 @@ a.treasury-overview-year-step:focus-visible {
   white-space: nowrap;
 }
 .budget-card-decree .is-over dd { color: var(--danger, #b42318); }
-.budget-card-decree-meta { margin: 0.4rem 0 0; font-size: 0.76rem; }
+.budget-card-decree-meta { margin: 0; font-size: 0.76rem; }
 .budget-decree-compare { padding: 0.95rem 1.1rem 1.05rem; margin-bottom: 0.85rem; }
 .budget-decree-compare .budget-kpis { margin-bottom: 0; }
 .budget-decree-gap-hint { margin: 0.55rem 0 0; font-size: 0.84rem; font-weight: 600; }
@@ -16244,6 +16270,9 @@ a.treasury-overview-year-step:focus-visible {
 .treasury-row-withholding-note { display: block; font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; }
 @media (max-width: 760px) {
   .budget-create-row { grid-template-columns: 1fr; }
+  /* Narrow screens: badges under the year, starting from the left. */
+  .budget-card-head { grid-template-columns: 1fr; }
+  .budget-card-badges { flex-wrap: wrap; justify-content: flex-start; }
   .budget-th-progress { width: auto; min-width: 110px; }
   .budget-progress-label { display: none; }
   .budget-summary { position: static; }
