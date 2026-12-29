@@ -52,7 +52,8 @@ require_once __DIR__ . '/support.php';
 /** Public repository holding the desktop releases (assets are downloadable without an account). */
 const UPDATE_REPO = 'dadaloop82/socly_public';
 const UPDATE_PAGE_SIZE = 30;
-const UPDATE_KEEP_VERSIONS = 3;
+/** Code trees kept under `<data>/versions`: the active one and the rollback target. */
+const UPDATE_KEEP_VERSIONS = 2;
 const UPDATE_DISK_FACTOR = 3;
 const UPDATE_NOTES_MAX = 4000;
 
@@ -106,16 +107,24 @@ function update_repo_slug(): string
 }
 
 /**
- * Newest published `desktop-v*` release: the app releases of the same repository carry different
- * tags, so the desktop channel picks its own.
+ * Newest published `desktop-v*` release that ships an archive for this machine.
+ *
+ * The app releases of the same repository carry different tags, so the desktop channel picks its
+ * own. A release that did not build this platform is skipped instead of blocking the channel: a
+ * release published without the Linux archive must not make the next Linux version unreachable
+ * (`upd_no_asset`). Only when no release carries an asset for the target at all the newest
+ * release is returned, so the banner can still report it and the download step explains why it
+ * cannot install it.
  *
  * @param list<array<string,mixed>> $releases
  * @return array<string,mixed>|null
  */
-function update_release_pick(array $releases): ?array
+function update_release_pick(array $releases, string $target): ?array
 {
     $best = null;
     $bestVersion = '';
+    $newest = null;
+    $newestVersion = '';
     foreach ($releases as $release) {
         if (!is_array($release) || !empty($release['draft'])) {
             continue;
@@ -128,12 +137,19 @@ function update_release_pick(array $releases): ?array
         if (preg_match('/^[0-9]+(\.[0-9]+){1,3}([.-][0-9A-Za-z]+)*$/', $version) !== 1) {
             continue;
         }
+        if ($newest === null || version_compare($version, $newestVersion, '>')) {
+            $newest = $release;
+            $newestVersion = $version;
+        }
+        if (update_asset_pick($release, $version, $target) === null) {
+            continue;
+        }
         if ($best === null || version_compare($version, $bestVersion, '>')) {
             $best = $release;
             $bestVersion = $version;
         }
     }
-    return $best;
+    return $best ?? $newest;
 }
 
 /**
@@ -211,7 +227,7 @@ function update_checksum(array $release, array $asset, string $dataDir): string
  * @param array<string,mixed>|null $asset
  * @return array<string,mixed>
  */
-function update_state(string $repo, string $current, string $version, array $release, ?array $asset): array
+function update_state(string $repo, string $current, string $version, array $release, ?array $asset, bool $autoInstall = true): array
 {
     $body = trim((string) ($release['body'] ?? ''));
     $changelog = [];
@@ -230,6 +246,9 @@ function update_state(string $repo, string $current, string $version, array $rel
         'version' => $version,
         'update_available' => version_compare($version, $current, '>'),
         'installed' => false,
+        // False when the operator switched the automatic update off (`.env`
+        // SOCLY_DESKTOP_AUTO_UPDATE=false): the app shows the release without promising it.
+        'auto_install' => $autoInstall,
         'tag' => (string) ($release['tag_name'] ?? ''),
         'published_at' => (string) ($release['published_at'] ?? ''),
         'released_at' => (string) ($release['published_at'] ?? ''),
@@ -267,7 +286,8 @@ function update_version_dir_ok(string $dir, string $version): bool
 
 /**
  * Drops the oldest installed versions, never the active one nor the one the launcher would fall
- * back to: a failed pre-flight must always find a working tree.
+ * back to: a failed pre-flight must always find a working tree. The total stays bounded by
+ * UPDATE_KEEP_VERSIONS (each tree is a full copy of the code, ~30 MB).
  *
  * @param list<string> $keep
  */
@@ -276,17 +296,45 @@ function update_versions_prune(string $dataDir, array $keep): void
     $entries = glob($dataDir . '/versions/*', GLOB_ONLYDIR) ?: [];
     usort($entries, static fn (string $a, string $b): int => (int) filemtime($b) <=> (int) filemtime($a));
     $protected = array_map(static fn (string $p): string => rtrim($p, '/\\'), $keep);
-    $kept = 0;
+    $kept = [];
     foreach ($entries as $entry) {
         $normalized = rtrim($entry, '/\\');
         if (in_array($normalized, $protected, true)) {
+            $kept[] = $normalized;
+        }
+    }
+    foreach ($entries as $entry) {
+        $normalized = rtrim($entry, '/\\');
+        if (in_array($normalized, $kept, true)) {
             continue;
         }
-        if ($kept < UPDATE_KEEP_VERSIONS) {
-            $kept++;
+        if (count($kept) < UPDATE_KEEP_VERSIONS) {
+            $kept[] = $normalized;
             continue;
         }
         desktop_rm_tree($normalized);
+    }
+}
+
+/**
+ * Downloads folder of the updater: only the archive just verified is worth keeping (a reinstall
+ * of the same version is served from it), everything else is garbage from older releases.
+ */
+function update_downloads_prune(string $dataDir, string $keepName = ''): void
+{
+    $dir = rtrim($dataDir, '/\\') . '/update/downloads';
+    foreach (glob($dir . '/*') ?: [] as $file) {
+        if (!is_file($file)) {
+            continue;
+        }
+        if ($keepName !== '' && basename($file) === $keepName) {
+            continue;
+        }
+        unlink($file);
+    }
+    $tmp = rtrim($dataDir, '/\\') . '/update/tmp';
+    if (is_dir($tmp)) {
+        desktop_rm_tree($tmp);
     }
 }
 
@@ -339,14 +387,14 @@ if (!is_array($releases)) {
     desktop_row_emit('update_check', 'fail', ['text' => 'upd_manifest_bad', 'params' => ['error' => 'JSON']], $started);
     exit(1);
 }
-$release = update_release_pick($releases);
+$release = update_release_pick($releases, $target);
 if ($release === null) {
     desktop_row_emit('update_check', 'fail', ['text' => 'upd_manifest_bad', 'params' => ['error' => 'desktop-v*']], $started);
     exit(1);
 }
 $version = substr((string) $release['tag_name'], strlen('desktop-v'));
 $asset = update_asset_pick($release, $version, $target);
-$state = update_state($repo, $current, $version, $release, $asset);
+$state = update_state($repo, $current, $version, $release, $asset, $opts['install']);
 $available = $state['update_available'] === true;
 
 if (!$available && !$opts['force']) {
@@ -363,6 +411,14 @@ desktop_row_emit('update_check', 'ok', $available
 // The banner reads this file: it has to know about the release even if the download fails.
 desktop_json_write($statePath, $state);
 if (!$opts['install']) {
+    if ($available) {
+        // `--no-install` (or `SOCLY_DESKTOP_AUTO_UPDATE=false`): the release is only announced,
+        // the operator installs it from the releases page.
+        desktop_row_emit('update_check', 'warn', [
+            'text' => 'upd_manual_only',
+            'params' => ['version' => $version],
+        ]);
+    }
     exit(0);
 }
 
@@ -517,6 +573,7 @@ if (!update_active_write($dataDir, $dest, $version, $previousRoot, $previousVers
     exit(1);
 }
 update_versions_prune($dataDir, [$dest, $previousRoot]);
+update_downloads_prune($dataDir, basename($archive));
 
 $state['update_available'] = false;
 $state['installed'] = true;

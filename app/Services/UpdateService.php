@@ -203,6 +203,7 @@ final class UpdateService
      *   checked_at:int,
      *   source?:string,
      *   install_available?:bool,
+     *   desktop_auto_update?:bool,
      *   develop_version?:string,
      *   public_version?:string,
      *   notes_url?:string,
@@ -1074,6 +1075,9 @@ final class UpdateService
         // The archive is downloaded and activated by the launcher: no link to install it here.
         $result['desktop_installed'] = !empty($state['installed']);
         $result['desktop_checked_at'] = (int) ($state['checked_at'] ?? 0);
+        // `.env` SOCLY_DESKTOP_AUTO_UPDATE=false: the launcher only announces the release. States
+        // written by an older launcher have no flag: those always installed automatically.
+        $result['desktop_auto_update'] = !array_key_exists('auto_install', $state) || !empty($state['auto_install']);
         $result['notes_url'] = (string) ($state['notes_url'] ?? '');
         $result['released_at'] = (string) ($state['released_at'] ?? '');
         $result['repository_url'] = (string) ($state['repository_url'] ?? '');

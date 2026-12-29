@@ -23,13 +23,16 @@ The Windows build is unsigned (no paid certificate yet): Windows may show a Smar
 
 ## How it works
 
-1. The launcher checks the bundled PHP, the application files, the data folder and the database,
-   then picks the first free port in `8080…8099`.
-2. It creates the per-user data folder, writes `.env` (SQLite, no credentials) and starts the
-   built-in server on **127.0.0.1 only**.
-3. It opens the browser: the first time `/login` answers 302 → `/install`, which creates the
-   database, applies the migrations and hands over to the guided setup wizard.
-4. Closing the launcher window (or `Ctrl+C`) stops the server.
+1. The launcher looks for a new version and, if there is one, prepares it in the data folder (see
+   *Updating*).
+2. It checks the bundled PHP, the application files, the data folder and the database, then picks
+   the first free port in `8080…8099`.
+3. It creates the per-user data folder, writes `.env` (SQLite, no credentials) and takes the daily
+   database backup.
+4. It starts the built-in server on **127.0.0.1 only** and opens the browser: the first time
+   `/login` answers 302 → `/install`, which creates the database, applies the migrations and hands
+   over to the guided setup wizard.
+5. Closing the launcher window (or `Ctrl+C`) stops the server.
 
 The database is a single file; nothing leaves the machine. Online features (updates check, e-mail
 delivery, RUNTS lookup, geocoding on the map) simply degrade when the computer is offline.
@@ -41,23 +44,44 @@ delivery, RUNTS lookup, geocoding on the map) simply degrade when the computer i
 | Windows | `%LOCALAPPDATA%\Socly` (builds up to 1.16.x used `%APPDATA%\Socly`: a folder that already holds data stays there) |
 | Linux | `$XDG_DATA_HOME/socly` or `~/.local/share/socly` |
 
-Inside: `storage/socly.sqlite` (database), `storage/uploads`, `storage/documents`, `storage/logs`,
-`.env`. The code folder stays read-only and contains no personal data.
+Inside: `storage/socly.sqlite` (database), `storage/backups` (database copies), `storage/uploads`,
+`storage/documents`, `storage/logs`, `versions` (code of the versions installed by the automatic
+update), `update` (release data for the banner + the last downloaded package), `run` (lock, pids,
+active version), `.env`. The code folder stays read-only and contains no personal data.
 
 **Backup** = copy the data folder (the whole folder: the SQLite database needs the `.sqlite` file
 alone, the uploads/documents folders the rest). **Restore** = put the folder back before starting
-Socly.
+Socly. The launcher also takes its own copy: once a day, before the server starts, `VACUUM INTO`
+writes `storage/backups/socly-<date>.sqlite`, and the newest 7 are kept.
 
 ## Updating
 
-Download the new installer from the releases page and install it over the previous version: the
-user data folder is never touched, so records and settings survive. (The in-app *Update* button
-only applies to server installations that are a git checkout.)
+Socly Desktop updates itself. At every start the launcher looks for the newest release of the
+desktop channel on GitHub (`dadaloop82/socly_public`, tag `desktop-v<version>`), takes the package
+built for this system, downloads it, checks its SHA-256 and installs it in the data folder
+(`versions/<version>`): the version that starts is the new one, the installed program stays where
+it is. Nothing is sent from the machine and the check simply does not answer when offline.
+
+- **Rollback**: if the new version does not pass the startup checks, the launcher goes back to the
+  previous version and keeps using it.
+- **Without automatic updates**: `socly --no-update` (Linux `.deb`), `./socly.sh --no-update`
+  (portable), `socly.bat --no-update` (Windows) skip the check once; to switch it off for good set
+  `SOCLY_DESKTOP_AUTO_UPDATE=false` in the `.env` of the data folder. The app then only announces
+  the new version in the sidebar: install it by hand from the releases page.
+- **Installing the installer** over the previous version still works and keeps the data folder;
+  the automatic update does not touch the data (database, uploads, settings) at all.
+- The in-app *Update* button only applies to server installations that are a git checkout.
+- The packages are not code-signed yet: the update is verified against the release metadata
+  (integrity), not against a publisher signature.
+
+Stop a running Socly with `Ctrl+C` in its window, or with `socly --stop` (`socly.bat --stop` on
+Windows): the launcher stops the server and exits cleanly.
 
 ## Limits
 
 - One operator per installation (the server listens on loopback).
-- Base edition only: signed add-ons are not available in this build (no `sodium` in the bundled PHP).
+- Base edition only: paid add-ons are not part of this build (they are not published in the public
+  repository); the bundled PHP does ship `sodium`, `intl` and OPcache.
 - Optional OCR for RUNTS PDFs (Poppler + Tesseract) is not bundled: on the desktop edition the
   statute/privacy prefill works with the extractable text only and warns when it is partial.
 - For a shared/multi-user installation use the server edition: see [INSTALLATION.md](INSTALLATION.md).

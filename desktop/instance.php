@@ -71,30 +71,6 @@ function instance_options(array $argv): array
     return $opts;
 }
 
-/** @return array<string, string> */
-function instance_read_env(string $path): array
-{
-    if (!is_file($path)) {
-        return [];
-    }
-    $out = [];
-    foreach (file($path, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
-        $line = trim($line);
-        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
-            continue;
-        }
-        [$key, $value] = explode('=', $line, 2);
-        $value = trim($value);
-        if (strlen($value) > 1 && $value[0] === '"' && $value[strlen($value) - 1] === '"') {
-            $value = str_replace(['\"', '\\\\'], ['"', '\\'], substr($value, 1, -1));
-        } elseif (strlen($value) > 1 && $value[0] === "'" && $value[strlen($value) - 1] === "'") {
-            $value = substr($value, 1, -1);
-        }
-        $out[trim($key)] = $value;
-    }
-    return $out;
-}
-
 /** @param array<string, string> $pairs */
 function instance_write_env(string $path, array $pairs): bool
 {
@@ -142,7 +118,7 @@ if ($failed !== '') {
 desktop_row_emit('folders', 'ok', ['detail' => $dataDir]);
 
 // 2. .env ---------------------------------------------------------------------------------------
-$existing = instance_read_env($envPath);
+$existing = desktop_env_read($envPath);
 $driver = strtolower(trim((string) ($existing['DB_DRIVER'] ?? '')));
 if ($driver === 'mysql' && !$opts['force']) {
     desktop_row_emit('env', 'fail', ['text' => 'inst_env_hosted']);
@@ -175,6 +151,9 @@ $env['UPDATE_NOTIFY'] = (string) ($existing['UPDATE_NOTIFY'] ?? 'true');
 $env['UPDATE_CHANNEL'] = 'desktop';
 $env['SOCLY_DESKTOP_CHANNEL'] = '1';
 $env['SOCLY_DESKTOP_UPDATE_STATE'] = $dataDir . '/update/release.json';
+// Automatic update on start: set to `false` to be only notified (the launcher then calls
+// `desktop/update.php --no-install`: the banner shows the release, nothing is downloaded).
+$env['SOCLY_DESKTOP_AUTO_UPDATE'] = (string) ($existing['SOCLY_DESKTOP_AUTO_UPDATE'] ?? 'true');
 // No maintenance super-admin credential in a single-operator local instance.
 $env['SOCLY_DISABLE_PLATFORM_MASTER'] = 'true';
 

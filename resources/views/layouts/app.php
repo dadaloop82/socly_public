@@ -475,6 +475,9 @@ $showVersionFooter = true;
                         <?php
                         $canAutoUpdate = !empty($updateInfo['install_available']);
                         $isDesktopEdition = (string) ($updateInfo['source'] ?? '') === 'desktop';
+                        // `.env` SOCLY_DESKTOP_AUTO_UPDATE=false: the launcher does not install it.
+                        $desktopAutoUpdate = !array_key_exists('desktop_auto_update', $updateInfo)
+                            || !empty($updateInfo['desktop_auto_update']);
                         $notesUrl = trim((string) ($updateInfo['notes_url'] ?? ''));
                         $downloadUrl = trim((string) ($updateInfo['download_url'] ?? ''));
                         $guideUrl = trim((string) ($updateInfo['install_guide_url'] ?? ''));
@@ -520,7 +523,7 @@ $showVersionFooter = true;
                             </div>
                         <?php endif; ?>
                         <?php if (!$canAutoUpdate && $isDesktopEdition): ?>
-                            <p class="sidebar-update-hint"><?= e(__('updates.desktop_hint')) ?></p>
+                            <p class="sidebar-update-hint"><?= e(__($desktopAutoUpdate ? 'updates.desktop_hint' : 'updates.desktop_hint_manual')) ?></p>
                         <?php elseif (!$canAutoUpdate): ?>
                             <p class="sidebar-update-hint"><?= e(__('updates.manual_hint')) ?></p>
                         <?php elseif ($updateError !== ''): ?>

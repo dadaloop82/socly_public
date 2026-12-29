@@ -115,11 +115,16 @@ every 100 patches bump the series, and each bump is published to this rep come o
 - **Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows e
   Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web
   server né configurazione: doppio clic, si apre il browser, si compila il wizard. I dati stanno in
-  una cartella dell’utente (`%APPDATA%\Socly`, `~/.local/share/socly`), il codice resta in sola
-  lettura e gli aggiornamenti si fanno reinstallando
-  la versione nuova. Funziona anche offline (aggiornamenti, invio e-mail, ricerca RUNTS e geocodifica
-  si disattivano da soli). Limiti: un solo operatore per installazione, edizione base senza add-on.
-  Dettagli in `docs/DESKTOP.md`.
+  una cartella dell’utente (`%LOCALAPPDATA%\Socly`, `~/.local/share/socly`), il codice resta in sola
+  lettura. **Si aggiorna da solo**: a ogni avvio il launcher cerca l’ultima versione pubblicata
+  sulla pagina delle release, scarica il pacchetto del proprio sistema, ne verifica lo SHA-256 e la
+  installa nella cartella dati (la versione che non parte viene annullata e resta quella prima); in
+  alternativa si installa il nuovo pacchetto sopra il vecchio e i dati restano. L’aggiornamento
+  automatico si spegne con `--no-update` (una volta) o con `SOCLY_DESKTOP_AUTO_UPDATE=false` nel
+  `.env` della cartella dati; il launcher fa anche una **copia di sicurezza del database** al giorno
+  (le ultime 7 restano in `storage/backups`) e si ferma con `socly --stop`. Funziona anche offline
+  (aggiornamenti, invio e-mail, ricerca RUNTS e geocodifica si disattivano da soli). Limiti: un solo
+  operatore per installazione, edizione base senza add-on. Dettagli in `docs/DESKTOP.md`.
 - **Database SQLite**: lo schema MySQL/MariaDB viene tradotto in una copia SQLite generata
   (`database/migrations_sqlite/`) e le funzioni MySQL usate dall’app (`YEAR`, `DATE_FORMAT`, `IF`,
   `CONCAT_WS`, `FIELD`, …) sono emulate sulla connessione SQLite; il codice applicativo resta uno solo.

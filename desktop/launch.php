@@ -290,6 +290,35 @@ function launch_script(string $codeRoot, string $bundleRoot, string $name): stri
 }
 
 /**
+ * True when the launcher may install an update by itself: `.env` `SOCLY_DESKTOP_AUTO_UPDATE`
+ * (default `true`). With `false` the launcher still resolves the release (`update.php
+ * --no-install`) so the in-app banner can show it, but nothing is downloaded or activated.
+ */
+function launch_auto_update(string $dataDir): bool
+{
+    $env = desktop_env_read(rtrim($dataDir, '/\\') . '/.env');
+    $value = strtolower(trim((string) ($env['SOCLY_DESKTOP_AUTO_UPDATE'] ?? 'true')));
+    return !in_array($value, ['0', 'false', 'off', 'no'], true);
+}
+
+/** Marker written by `--stop`: the launcher sees it when its server disappears and ends cleanly. */
+function launch_stop_marker(string $dataDir): string
+{
+    return rtrim($dataDir, '/\\') . '/run/stop.request';
+}
+
+/** True (once) when `--stop` asked this launcher to end: the marker is consumed. */
+function launch_stop_requested(string $dataDir): bool
+{
+    $marker = launch_stop_marker($dataDir);
+    if (!is_file($marker)) {
+        return false;
+    }
+    unlink($marker);
+    return true;
+}
+
+/**
  * Code folder to fall back to when the active one does not pass the pre-flight: the tree recorded
  * as `previous` in `run/active.json` (an OTA update that does not start), then the bundle itself.
  * `active.json` is rewritten so the next start does not retry the broken version.
@@ -351,6 +380,8 @@ if ($opts['url_only']) {
 
 // `--stop`: stops the instance recorded in the data folder (uninstallers, scripts). It never takes
 // the lock — the launcher of the running instance holds it — and never touches the user data.
+// Idempotent: exit 0 both when the instance was stopped and when nothing was running, so a wrapper
+// (`socly.bat --stop`, the NSIS uninstaller) never reads "already stopped" as a failure.
 if ($opts['stop']) {
     $running = desktop_state_read($dataDir);
     $pids = [];
@@ -362,23 +393,44 @@ if ($opts['stop']) {
     if ($pids === []) {
         desktop_state_clear($dataDir);
         launch_say('launch', 'warn', 'launch_no_url');
-        exit(1);
+        exit(0);
     }
-    foreach ($pids as $pid) {
-        desktop_kill_tree($pid);
+    // The marker asks the launcher to end by itself: when its server disappears it prints
+    // `stopped` and exits 0 — the terminal window and `socly.bat` then close without an error,
+    // which is what makes `socly.bat --stop` and the uninstaller stop a running app cleanly.
+    $marker = launch_stop_marker($dataDir);
+    if (is_dir(dirname($marker)) || mkdir(dirname($marker), 0775, true) || is_dir(dirname($marker))) {
+        file_put_contents($marker, (string) getmypid());
+    } else {
+        $marker = '';
     }
-    $deadline = microtime(true) + 5.0;
+    // Only the web server goes first: the launcher stays alive on purpose and sees it die.
+    $server = $running['server_pid'];
+    if ($server > 0 && $server !== getmypid() && desktop_pid_alive($server)) {
+        desktop_kill_tree($server);
+    }
+    $deadline = microtime(true) + 4.0;
     while (microtime(true) < $deadline) {
         $alive = false;
         foreach ($pids as $pid) {
             if (desktop_pid_alive($pid)) {
                 $alive = true;
+                break;
             }
         }
         if (!$alive) {
             break;
         }
         usleep(250000);
+    }
+    // A launcher that did not notice (older build, or recorded without its server): take it down.
+    foreach ($pids as $pid) {
+        if (desktop_pid_alive($pid)) {
+            desktop_kill_tree($pid);
+        }
+    }
+    if ($marker !== '' && is_file($marker)) {
+        unlink($marker);
     }
     desktop_state_clear($dataDir);
     launch_say('launch', 'ok', 'launch_stopped');
@@ -387,7 +439,14 @@ if ($opts['stop']) {
 
 $codeRoot = launch_code_root($bundleRoot, $dataDir);
 
-fwrite(STDOUT, desktop_t('title', ['version' => desktop_version_of($codeRoot)]) . "\n");
+$codeVersion = desktop_version_of($codeRoot);
+$bundleVersion = desktop_version_of($bundleRoot);
+fwrite(STDOUT, desktop_t('title', ['version' => $codeVersion]) . "\n");
+if ($codeRoot !== $bundleRoot && $bundleVersion !== $codeVersion) {
+    // An OTA update lives in the data folder while the installed program stays where it was: say
+    // which version is actually running and which one is installed.
+    fwrite(STDOUT, desktop_t('code_ota', ['version' => $codeVersion, 'bundle' => $bundleVersion]) . "\n");
+}
 fwrite(STDOUT, desktop_t('code_dir', ['path' => $codeRoot]) . "\n");
 fwrite(STDOUT, desktop_t('data_dir', ['path' => $dataDir]) . "\n");
 
@@ -440,6 +499,8 @@ if ($stale > 0 && $stale !== getmypid() && desktop_pid_alive($stale)) {
     launch_say('cleanup', 'warn', 'launch_orphan', ['pid' => $stale]);
 }
 desktop_state_clear($dataDir);
+// A marker left by an interrupted `--stop` must not end this start.
+launch_stop_requested($dataDir);
 
 $codeRoot = launch_code_root($bundleRoot, $dataDir);
 
@@ -447,10 +508,12 @@ $codeRoot = launch_code_root($bundleRoot, $dataDir);
 launch_title('sec_update');
 $updateScript = launch_script($codeRoot, $bundleRoot, 'update.php');
 if ($opts['update'] && is_file($updateScript)) {
-    $update = launch_run($php, $updateScript, [
-        '--data-dir=' . $dataDir,
-        '--lang=' . $lang,
-    ], $ini);
+    $updateArgs = ['--data-dir=' . $dataDir, '--lang=' . $lang];
+    if (!launch_auto_update($dataDir)) {
+        // `.env` SOCLY_DESKTOP_AUTO_UPDATE=false: resolve the release for the banner only.
+        $updateArgs[] = '--no-install';
+    }
+    $update = launch_run($php, $updateScript, $updateArgs, $ini);
     if ($update['code'] !== 0) {
         launch_say('update_check', 'warn', 'upd_failed', ['error' => 'exit ' . $update['code']]);
     }
@@ -625,8 +688,13 @@ while (microtime(true) < $deadline) {
     usleep(250000);
 }
 if (!$ready) {
-    launch_say('launch', 'fail', 'launch_server_failed', ['url' => $url, 'log' => $log]);
     $shutdown();
+    if (launch_stop_requested($dataDir)) {
+        // Stopped by `--stop` while the server was still coming up.
+        launch_say('launch', 'ok', 'launch_stopped');
+        exit(0);
+    }
+    launch_say('launch', 'fail', 'launch_server_failed', ['url' => $url, 'log' => $log]);
     exit(1);
 }
 
@@ -658,6 +726,11 @@ while (true) {
     usleep(250000);
 }
 $shutdown();
+if (launch_stop_requested($dataDir)) {
+    // `--stop` took the server down: a clean end, not a failure (the window stays closed).
+    launch_say('launch', 'ok', 'launch_stopped');
+    exit(0);
+}
 launch_say('launch', 'fail', 'launch_server_failed', ['url' => $url, 'log' => $log]);
 exit(1);
 

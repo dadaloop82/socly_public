@@ -52,14 +52,31 @@ const PRELOADER_MIN_PHP = '8.2.0';
 const PRELOADER_REQUIRED_EXT = ['pdo_sqlite', 'mbstring', 'openssl', 'json', 'fileinfo'];
 /**
  * Optional extensions: the app guards every use with `class_exists()`, so a missing one only
- * limits a feature. `sodium` and `intl` are not in the bundled runtime on purpose (see
- * `app/Support/Signature.php`), reporting them would be a warning on every single start.
+ * limits a feature. The bundled runtime is the static-php-cli `bulk` build (intl, sodium,
+ * OPcache): nothing to report there. `pdo_sqlite` is the exception in the other direction — the
+ * `bulk` build compiles the SQLite PDO driver in without registering an extension of that name.
  */
 const PRELOADER_RECOMMENDED_EXT = ['curl', 'zip', 'gd', 'xml', 'bcmath'];
 const PRELOADER_MIN_FREE_BYTES = 200 * 1024 * 1024;
 const PRELOADER_DEFAULT_PORT = 8080;
 const PRELOADER_NET_HOSTS = ['github.com', '1.1.1.1'];
 const PRELOADER_SITE_URL = 'https://socly.it/';
+
+/**
+ * Is the extension usable? `pdo_sqlite` also counts when the PDO SQLite driver answers: the
+ * static `bulk` runtime reports `extension_loaded('pdo_sqlite') === false` while
+ * `new PDO('sqlite:…')` works, so the module name alone would block a good bundle.
+ */
+function preloader_has_ext(string $ext): bool
+{
+    if (extension_loaded($ext)) {
+        return true;
+    }
+    if ($ext === 'pdo_sqlite') {
+        return class_exists(PDO::class) && in_array('sqlite', PDO::getAvailableDrivers(), true);
+    }
+    return false;
+}
 
 /** @return array{data_dir:string,port:int,timeout:float,lock_held:bool} */
 function preloader_options(array $argv): array
@@ -170,8 +187,8 @@ $emit = static function (string $step, string $status, string $text, array $para
 
 // 1. runtime ------------------------------------------------------------------------------------
 $started = microtime(true);
-$missing = array_values(array_filter(PRELOADER_REQUIRED_EXT, static fn (string $e): bool => !extension_loaded($e)));
-$optional = array_values(array_filter(PRELOADER_RECOMMENDED_EXT, static fn (string $e): bool => !extension_loaded($e)));
+$missing = array_values(array_filter(PRELOADER_REQUIRED_EXT, static fn (string $e): bool => !preloader_has_ext($e)));
+$optional = array_values(array_filter(PRELOADER_RECOMMENDED_EXT, static fn (string $e): bool => !preloader_has_ext($e)));
 if (version_compare(PHP_VERSION, PRELOADER_MIN_PHP, '<')) {
     $emit('php_runtime', 'fail', 'php_too_old', ['version' => PHP_VERSION, 'min' => PRELOADER_MIN_PHP], $started);
 } elseif ($missing !== []) {

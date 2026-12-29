@@ -37,6 +37,7 @@ declare(strict_types=1);
 return [
     'it' => [
         'title' => 'Socly :version — edizione stand-alone',
+        'code_ota' => 'Programma :bundle · in uso la :version installata dall’aggiornamento automatico',
         'code_dir' => 'Codice: :path',
         'data_dir' => 'Cartella dati: :path',
         'sec_update' => 'Aggiornamento',
@@ -122,6 +123,7 @@ return [
         'upd_install_failed' => 'installazione non riuscita: :error',
         'upd_rollback' => 'la versione :version non si avvia: torno alla :fallback',
         'upd_kept' => 'la versione :version non si avvia: resta attiva la :fallback',
+        'upd_manual_only' => 'aggiornamento automatico disattivato (.env): la :version si installa a mano dalla pagina delle release',
         'upd_usage' => 'Uso: php desktop/update.php [--check] [--no-install] [--force] [--data-dir=<cartella>] [--lang=it|de|en] [--text]',
         'launch_already_browser' => 'Socly è già in esecuzione: apro :url',
         'launch_already' => 'Socly è già in esecuzione su :url',
@@ -144,6 +146,7 @@ return [
     ],
     'de' => [
         'title' => 'Socly :version — Stand-Alone-Ausgabe',
+        'code_ota' => 'Programm :bundle · aktiv die :version aus der automatischen Aktualisierung',
         'code_dir' => 'Code: :path',
         'data_dir' => 'Datenordner: :path',
         'sec_update' => 'Aktualisierung',
@@ -229,6 +232,7 @@ return [
         'upd_install_failed' => 'Installation fehlgeschlagen: :error',
         'upd_rollback' => 'Version :version startet nicht: Rückkehr zu :fallback',
         'upd_kept' => 'Version :version startet nicht: :fallback bleibt aktiv',
+        'upd_manual_only' => 'automatische Aktualisierung ausgeschaltet (.env): :version wird von Hand über die Release-Seite installiert',
         'upd_usage' => 'Aufruf: php desktop/update.php [--check] [--no-install] [--force] [--data-dir=<Ordner>] [--lang=it|de|en] [--text]',
         'launch_already_browser' => 'Socly läuft bereits: :url wird geöffnet',
         'launch_already' => 'Socly läuft bereits auf :url',
@@ -251,6 +255,7 @@ return [
     ],
     'en' => [
         'title' => 'Socly :version — stand-alone edition',
+        'code_ota' => 'Program :bundle · running :version installed by the automatic update',
         'code_dir' => 'Code: :path',
         'data_dir' => 'Data folder: :path',
         'sec_update' => 'Update',
@@ -336,6 +341,7 @@ return [
         'upd_install_failed' => 'installation failed: :error',
         'upd_rollback' => 'version :version does not start: back to :fallback',
         'upd_kept' => 'version :version does not start: :fallback stays active',
+        'upd_manual_only' => 'automatic update disabled (.env): install :version by hand from the releases page',
         'upd_usage' => 'Usage: php desktop/update.php [--check] [--no-install] [--force] [--data-dir=<folder>] [--lang=it|de|en] [--text]',
         'launch_already_browser' => 'Socly is already running: opening :url',
         'launch_already' => 'Socly is already running on :url',

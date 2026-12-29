@@ -176,6 +176,36 @@ if (!function_exists('desktop_target')) {
     }
 }
 
+if (!function_exists('desktop_env_read')) {
+    /**
+     * Reads a `.env` file of the instance into an ordered map (same syntax the app parses).
+     *
+     * @return array<string, string>
+     */
+    function desktop_env_read(string $path): array
+    {
+        if (!is_file($path)) {
+            return [];
+        }
+        $out = [];
+        foreach (file($path, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+                continue;
+            }
+            [$key, $value] = explode('=', $line, 2);
+            $value = trim($value);
+            if (strlen($value) > 1 && $value[0] === '"' && $value[strlen($value) - 1] === '"') {
+                $value = str_replace(['\"', '\\\\'], ['"', '\\'], substr($value, 1, -1));
+            } elseif (strlen($value) > 1 && $value[0] === "'" && $value[strlen($value) - 1] === "'") {
+                $value = substr($value, 1, -1);
+            }
+            $out[trim($key)] = $value;
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('desktop_row_json')) {
     /**
      * One NDJSON row: printed by preloader/instance/update, read and rendered by the launcher.
