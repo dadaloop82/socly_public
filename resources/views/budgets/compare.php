@@ -340,6 +340,11 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                     $budgetFilter = $reason === 'excluded'
                         ? '__excluded__'
                         : ($reason === 'prev_year' ? '__prev_year__' : '__none__');
+                    // Income and expense share this table, so the amount carries the sign and the
+                    // colour of its direction: + green for money in, − red for money out.
+                    $rowIsIncome = (string) ($row['direction'] ?? '') === 'income';
+                    $rowAmountText = ($rowIsIncome ? '+' : '−') . $currency->format(abs((float) $row['total']));
+                    $rowAmountClass = $rowIsIncome ? ' is-positive' : ' is-negative';
                     ?>
                     <tr class="clickable-row"
                         data-href="<?= e(ledger_url([
@@ -362,7 +367,7 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                         <td><?= e((string) $row['direction'] === 'income' ? __('budget.direction_income') : __('budget.direction_expense')) ?></td>
                         <td class="muted"><?= e($reasonLabel) ?></td>
                         <td class="budget-th-amount"><?= e((string) $row['movements']) ?></td>
-                        <td class="budget-th-amount"><?= e($currency->format((float) $row['total'])) ?></td>
+                        <td class="budget-th-amount<?= $rowAmountClass ?>"><?= e($rowAmountText) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

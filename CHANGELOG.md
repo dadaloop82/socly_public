@@ -10,6 +10,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Movimenti :year fuori dal preventivo — segni e colori**: la colonna **Effettivo** stampava
+  gli importi senza segno e tutti dello stesso colore, così entrate e uscite fuori dal preventivo
+  si assomigliavano. Ora l’**entrata** porta il «+» in **verde** e l’**uscita** il «−» in **rosso**
+  (gli stessi colori del giornale di cassa): si vede a colpo d’occhio quanto è entrato e quanto è
+  uscito, e i totali con segno tornano con le entrate/uscite fuori dal progetto.
 - **Schede dei preventivi nell’elenco (Preventivo)**: le schede dell’anno sono affiancate ma di
   altezza diversa — quella dell’anno in corso non ha il blocco del decreto — e gli elementi si
   sparpagliavano: le cifre scendevano e i pulsanti in basso si allungavano a tutta la riga. Ora il

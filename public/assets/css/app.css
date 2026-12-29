@@ -16091,8 +16091,9 @@ a.treasury-overview-year-step:focus-visible {
 .budget-compare-category { display: block; font-size: 0.72rem; }
 .budget-th-amount { text-align: right; }
 .budget-th-progress { width: 22%; min-width: 140px; }
-.budget-compare-table .is-negative { color: #b42318; }
-/* Income collected above the plan: good news, shown in green with a leading plus. */
+/* Signed amounts: green with a leading + for money coming in (income collected above the plan,
+   income among the movements outside the budget), red with a leading − for money going out. */
+.budget-compare-table .is-negative { color: #b42318; font-weight: 600; }
 .budget-compare-table .is-positive { color: #067647; font-weight: 600; }
 /* Amount + currency symbol never wrap: the item label gives up the space instead. */
 .budget-compare-table th.budget-th-amount,

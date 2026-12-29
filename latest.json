@@ -1,11 +1,12 @@
 {
-    "version": "1.17.17",
-    "released_at": "2026-12-29T21:20:34+00:00",
+    "version": "1.17.19",
+    "released_at": "2026-12-29T21:29:30+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
     "install_guide_url": "https://github.com/dadaloop82/socly_public/blob/main/README.md#updates",
     "changelog": [
+        "**Movimenti :year fuori dal preventivo — segni e colori**: la colonna **Effettivo** stampava gli importi senza segno e tutti dello stesso colore, così entrate e uscite fuori dal preventivo si assomigliavano. Ora l’**e…",
         "**Schede dei preventivi nell’elenco (Preventivo)**: le schede dell’anno sono affiancate ma di altezza diversa — quella dell’anno in corso non ha il blocco del decreto — e gli elementi si sparpagliavano: le cifre scend…",
         "**«Riferito all’anno precedente» senza anno precedente**: la casella si può spuntare anche quando l’anno prima non ha un preventivo (es. un movimento 2025 e nessun preventivo 2024). Il movimento resta senza centro di …",
         "**Nessuna assegnazione automatica del centro di costo / progetto**: un movimento senza progetto non viene più agganciato da solo a una voce del preventivo in base alla categoria — né salvando, né modificando in blocco…",
@@ -16,7 +17,6 @@
         "**Riconciliazione ordini Amazon** (add-on 1.3.3): stessa causa nella ricerca per articolo/ASIN della Panoramica ordini — la query sugli articoli usava un solo segnaposto per titolo e ASIN e veniva rifiutata, quindi gl…",
         "**«Prestito infruttifero ricevuto da socio»**: la categoria dei movimenti di cassa (gruppo «Rapporti finanziari con i soci») non si chiama più «Finanziamento infruttifero ricevuto da socio»: è un **prestito** del soci…",
         "**Preventivo vs consuntivo — decreto dell’ente**: lo **Scostamento** ora ha il segno giusto — **negativo** quando l’anno ha speso oltre il tetto (prima usciva `+25.610,82 €` anche se erano soldi spesi in più) e positi…",
-        "**Colonne di «Movimenti :year fuori dal preventivo»**: la tabella ora si divide lo spazio fra le cinque colonne — **Tipologia** non si prende più tutto il resto della riga e **Direzione**, **Motivo**, **Movimenti** ed…",
-        "**«Ritenute fiscali» al posto di «F24 e ritenute»**: la sezione si chiama ora **Ritenute fiscali** e non riguarda più solo la ritenuta d’acconto del 20%. Ogni ritenuta ha un **tipo** — ritenuta d’acconto 20% (prestazi…"
+        "**Colonne di «Movimenti :year fuori dal preventivo»**: la tabella ora si divide lo spazio fra le cinque colonne — **Tipologia** non si prende più tutto il resto della riga e **Direzione**, **Motivo**, **Movimenti** ed…"
     ]
 }
