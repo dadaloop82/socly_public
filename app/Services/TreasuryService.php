@@ -7088,6 +7088,7 @@ final class TreasuryService
         $params['like_justification_code'] = $like;
         $params['like_runts_line'] = $like;
         $params['like_superseded'] = $like;
+        $params['like_superseded_account'] = $like;
         $parts = [
             'm.description LIKE :like_desc',
             'm.notes LIKE :like_notes',
@@ -7103,8 +7104,10 @@ final class TreasuryService
             'm.document_type LIKE :like_document_type',
             'm.justification_code LIKE :like_justification_code',
             'm.runts_line LIKE :like_runts_line',
+            // Native prepared statements (PDO::ATTR_EMULATE_PREPARES = false) bind one value per
+            // placeholder: the same name cannot be reused for two columns.
             'm.superseded_note LIKE :like_superseded',
-            'm.superseded_account LIKE :like_superseded',
+            'm.superseded_account LIKE :like_superseded_account',
             // A linked member is the counterparty: searching the person's name must keep finding
             // the movements after the free text is replaced by the member card.
             "EXISTS (SELECT 1 FROM member_field_values mfv
