@@ -71,8 +71,12 @@ it is. Nothing is sent from the machine and the check simply does not answer whe
 - **Installing the installer** over the previous version still works and keeps the data folder;
   the automatic update does not touch the data (database, uploads, settings) at all.
 - The in-app *Update* button only applies to server installations that are a git checkout.
-- The packages are not code-signed yet: the update is verified against the release metadata
-  (integrity), not against a publisher signature.
+- **Signature of the channel**: the release ships `SHA256SUMS` plus `SHA256SUMS.sig`, the OpenSSL
+  SHA-256 signature of that list made with the socly.it key. When the launcher carries the public
+  key (`desktop/ota_key.php`) the signature is mandatory and the update stops before downloading if
+  it does not verify; with no key only the SHA-256 of the download is checked.
+- The installers are not code-signed yet (no Authenticode certificate): Windows SmartScreen may
+  warn on first run, and the authenticity of the package rests on the signature above.
 
 Stop a running Socly with `Ctrl+C` in its window, or with `socly --stop` (`socly.bat --stop` on
 Windows): the launcher stops the server and exits cleanly.

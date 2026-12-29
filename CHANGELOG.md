@@ -123,8 +123,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
   automatico si spegne con `--no-update` (una volta) o con `SOCLY_DESKTOP_AUTO_UPDATE=false` nel
   `.env` della cartella dati; il launcher fa anche una **copia di sicurezza del database** al giorno
   (le ultime 7 restano in `storage/backups`) e si ferma con `socly --stop`. Funziona anche offline
-  (aggiornamenti, invio e-mail, ricerca RUNTS e geocodifica si disattivano da soli). Limiti: un solo
-  operatore per installazione, edizione base senza add-on. Dettagli in `docs/DESKTOP.md`.
+  (aggiornamenti, invio e-mail, ricerca RUNTS e geocodifica si disattivano da soli). Le release
+  pubblicano `SHA256SUMS` e la sua **firma** (`SHA256SUMS.sig`, chiave OpenSSL del canale in
+  `desktop/ota_key.php`): il launcher la verifica prima di scaricare, così il pacchetto è
+  autenticato e non solo «arrivato intero». Limiti: un solo operatore per installazione, edizione
+  base senza add-on. Dettagli in `docs/DESKTOP.md`.
 - **Database SQLite**: lo schema MySQL/MariaDB viene tradotto in una copia SQLite generata
   (`database/migrations_sqlite/`) e le funzioni MySQL usate dall’app (`YEAR`, `DATE_FORMAT`, `IF`,
   `CONCAT_WS`, `FIELD`, …) sono emulate sulla connessione SQLite; il codice applicativo resta uno solo.

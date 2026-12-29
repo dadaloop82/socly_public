@@ -32,8 +32,9 @@ declare(strict_types=1);
  *
  *   1. resolves the newest `desktop-v*` release (GitHub API, no credentials: public repo),
  *   2. compares it with the running `VERSION`,
- *   3. downloads the archive of this machine's target and verifies its SHA-256 (the release
- *      `SHA256SUMS` asset, or the `digest` field GitHub reports for the upload),
+ *   3. resolves the SHA-256 of the archive for this machine's target and downloads it: the
+ *      release `SHA256SUMS` asset (signed by `SHA256SUMS.sig` when `desktop/ota_key.php` carries
+ *      the public key of the channel), the `digest` field GitHub reports for the upload otherwise,
  *   4. unpacks it under `<data>/versions/<version>` and activates it in `<data>/run/active.json`:
  *      the launcher starts the app from that folder from the next start on,
  *   5. caches the release data in `<data>/update/release.json`, where the in-app banner reads it.
@@ -178,15 +179,82 @@ function update_asset_pick(array $release, string $version, string $target): ?ar
 }
 
 /**
+ * Public key of the OTA channel (`desktop/ota_key.php`). Empty when the deployment does not
+ * enforce signatures: the download is then checked against the release checksum only.
+ */
+function update_public_key(): string
+{
+    $file = __DIR__ . '/ota_key.php';
+    if (!is_file($file)) {
+        return '';
+    }
+    $data = include $file;
+    if (!is_array($data)) {
+        return '';
+    }
+    $key = trim((string) ($data['public'] ?? ''));
+    return $key === '' ? '' : $key . "\n";
+}
+
+/**
+ * True when the checksum list is authentic: `SHA256SUMS.sig` of the same release (base64 of the
+ * OpenSSL SHA-256 signature made with the private key of the channel) verifies against the public
+ * key shipped with the launcher. An empty key disables the check and returns true.
+ *
+ * @param array<string,mixed> $release
+ */
+function update_signature_ok(array $release, string $sums, string $publicKey, string $dataDir): bool
+{
+    if ($publicKey === '') {
+        return true;
+    }
+    $assets = is_array($release['assets'] ?? null) ? $release['assets'] : [];
+    $url = '';
+    foreach ($assets as $candidate) {
+        if (is_array($candidate) && (string) ($candidate['name'] ?? '') === 'SHA256SUMS.sig') {
+            $url = (string) ($candidate['browser_download_url'] ?? '');
+            break;
+        }
+    }
+    if ($url === '') {
+        return false;
+    }
+    $response = desktop_http($url, 15.0);
+    if ($response['status'] !== 200 || trim($response['body']) === '') {
+        return false;
+    }
+    // Kept for diagnosis, next to the checksum list it belongs to.
+    if (!is_dir($dataDir . '/update') && !mkdir($dataDir . '/update', 0775, true) && !is_dir($dataDir . '/update')) {
+        return false;
+    }
+    file_put_contents($dataDir . '/update/SHA256SUMS.sig', $response['body']);
+    $raw = base64_decode((string) preg_replace('/\s+/', '', $response['body']), true);
+    if (!is_string($raw) || $raw === '') {
+        return false;
+    }
+    $key = openssl_pkey_get_public($publicKey);
+    if ($key === false) {
+        return false;
+    }
+    return openssl_verify($sums, $raw, $key, OPENSSL_ALGO_SHA256) === 1;
+}
+
+/**
  * SHA-256 of an asset: the `SHA256SUMS` asset of the same release when published, the `digest`
- * field GitHub reports for the upload otherwise. Empty when the release cannot be verified.
+ * field GitHub reports for the upload otherwise. Empty when the release cannot be verified, with
+ * `$error` naming the reason. When the launcher carries an OTA public key the checksum list is
+ * mandatory and has to be signed: the `digest` comes from the same release, so it proves nothing
+ * about who published the file.
  *
  * @param array<string,mixed> $release
  * @param array{name:string,url:string,size:int,digest:string} $asset
  */
-function update_checksum(array $release, array $asset, string $dataDir): string
+function update_checksum(array $release, array $asset, string $dataDir, string &$error = ''): string
 {
+    $error = '';
+    $publicKey = update_public_key();
     $assets = is_array($release['assets'] ?? null) ? $release['assets'] : [];
+    $body = null;
     foreach ($assets as $candidate) {
         if (!is_array($candidate) || (string) ($candidate['name'] ?? '') !== 'SHA256SUMS') {
             continue;
@@ -199,18 +267,33 @@ function update_checksum(array $release, array $asset, string $dataDir): string
         if ($response['status'] !== 200 || $response['body'] === '') {
             break;
         }
+        $body = $response['body'];
+        break;
+    }
+    if ($body !== null) {
         // Kept for diagnosis: the exact list the checksum came from.
         if (!is_dir($dataDir . '/update') && !mkdir($dataDir . '/update', 0775, true) && !is_dir($dataDir . '/update')) {
-            break;
+            $error = 'SHA256SUMS';
+            return '';
         }
-        file_put_contents($dataDir . '/update/SHA256SUMS', $response['body']);
-        foreach (preg_split('/\R/', $response['body']) ?: [] as $line) {
+        file_put_contents($dataDir . '/update/SHA256SUMS', $body);
+        if (!update_signature_ok($release, $body, $publicKey, $dataDir)) {
+            $error = 'SHA256SUMS.sig';
+            return '';
+        }
+        foreach (preg_split('/\R/', $body) ?: [] as $line) {
             if (preg_match('/^([0-9a-fA-F]{64})\s+\*?(.+)$/', trim((string) $line), $match) === 1
                 && basename(trim($match[2])) === $asset['name']) {
                 return strtolower($match[1]);
             }
         }
-        break;
+        if ($publicKey !== '') {
+            $error = 'SHA256SUMS';
+            return '';
+        }
+    } elseif ($publicKey !== '') {
+        $error = 'SHA256SUMS.sig';
+        return '';
     }
     if (preg_match('/^sha256:([0-9a-fA-F]{64})$/', $asset['digest'], $match) === 1) {
         return strtolower($match[1]);
@@ -427,12 +510,19 @@ if ($asset === null) {
     desktop_row_emit('update_download', 'warn', ['text' => 'upd_no_asset', 'params' => ['target' => $target]]);
     exit(0);
 }
-$checksum = update_checksum($release, $asset, $dataDir);
+$checksumError = '';
+$checksum = update_checksum($release, $asset, $dataDir, $checksumError);
 $asset['sha256'] = $checksum;
 if ($checksum === '') {
+    if ($checksumError === 'SHA256SUMS.sig') {
+        // The checksum list is not signed by the OTA key shipped with this launcher: nothing is
+        // downloaded, the release is not authentic.
+        desktop_row_emit('update_verify', 'fail', ['text' => 'upd_sign_bad']);
+        exit(1);
+    }
     desktop_row_emit('update_verify', 'warn', [
         'text' => 'upd_manifest_bad',
-        'params' => ['error' => 'SHA256SUMS'],
+        'params' => ['error' => $checksumError !== '' ? $checksumError : 'SHA256SUMS'],
     ]);
     exit(1);
 }
