@@ -10,6 +10,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Ricerca movimenti per nome del socio**: scrivendo **nome e cognome** («Elena Conti», «Conti
+  Elena», con o senza virgola) il movimento non veniva trovato, perché nome e cognome stanno in due
+  campi separati e la ricerca confrontava l’intera frase con un solo campo. Ora ogni parola digitata
+  deve corrispondere al nome o al cognome dello stesso socio, in qualsiasi ordine: nome e cognome
+  insieme trovano i movimenti del socio, il solo cognome continua a funzionare come prima.
 - **Modello D (RUNTS) e ritenute d’acconto**: una fattura con ritenuta veniva contata due volte —
   l’uscita al netto del pagamento e, in più, il versamento F24 della ritenuta letto come seconda
   uscita. Ora il rendiconto legge i costi **al lordo della ritenuta** e salta le righe F24, quindi

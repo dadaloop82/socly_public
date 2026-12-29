@@ -7082,7 +7082,6 @@ final class TreasuryService
         $params['like_beneficiary'] = $like;
         $params['like_invoice_number'] = $like;
         $params['like_notes'] = $like;
-        $params['like_member'] = $like;
         $params['like_transfer_account'] = $like;
         $params['like_document_type'] = $like;
         $params['like_justification_code'] = $like;
@@ -7108,14 +7107,11 @@ final class TreasuryService
             // placeholder: the same name cannot be reused for two columns.
             'm.superseded_note LIKE :like_superseded',
             'm.superseded_account LIKE :like_superseded_account',
-            // A linked member is the counterparty: searching the person's name must keep finding
-            // the movements after the free text is replaced by the member card.
-            "EXISTS (SELECT 1 FROM member_field_values mfv
-                     INNER JOIN member_field_definitions mfd ON mfd.id = mfv.field_definition_id
-                     WHERE mfv.member_id = m.member_id
-                       AND mfd.`key` IN ('first_name', 'last_name')
-                       AND mfv.value LIKE :like_member)",
         ];
+
+        // A linked member is the counterparty: searching the person's name must keep finding the
+        // movements after the free text is replaced by the member card.
+        $this->appendMemberNameSearch($query, $params, $parts);
 
         // Full-text side: MySQL matches the words (prefix match) on the whole row through the
         // FULLTEXT index, so “mentasti” or “f24” find the movement even when the word sits in the
@@ -7201,6 +7197,44 @@ final class TreasuryService
         }
 
         return '(' . implode(' OR ', $parts) . ')';
+    }
+
+    /**
+     * Movements linked to a member are found by the person's name too. First and last name are two
+     * separate `member_field_values` rows, so the whole query cannot be matched by a single LIKE:
+     * every word typed must hit the first or the last name of the same member, in any order
+     * (“Mario Rossi” and “Rossi Mario” both find him, and so does the surname alone).
+     *
+     * @param array<string,mixed> $params
+     * @param list<string> $parts
+     */
+    private function appendMemberNameSearch(string $query, array &$params, array &$parts): void
+    {
+        $tokens = [];
+        foreach (preg_split('/\s+/u', $query) ?: [] as $token) {
+            // Names are typed with commas, dots, brackets: only letters, digits and the apostrophe
+            // of “D'Amico” belong to a name, everything else is punctuation between words.
+            $token = preg_replace("/[^\\p{L}\\p{N}'’-]+/u", '', $token) ?? '';
+            if ($token !== '') {
+                $tokens[] = $token;
+            }
+        }
+        $tokens = array_values(array_unique($tokens));
+        if ($tokens === []) {
+            return;
+        }
+        $conditions = [];
+        foreach ($tokens as $index => $token) {
+            $param = 'like_member_' . $index;
+            $params[$param] = '%' . $this->escapeLike($token) . '%';
+            $conditions[] = 'MAX(CASE WHEN mfv.value LIKE :' . $param . ' THEN 1 ELSE 0 END) = 1';
+        }
+        $parts[] = "EXISTS (SELECT 1 FROM member_field_values mfv
+                     INNER JOIN member_field_definitions mfd ON mfd.id = mfv.field_definition_id
+                     WHERE mfv.member_id = m.member_id
+                       AND mfd.`key` IN ('first_name', 'last_name')
+                     GROUP BY mfv.member_id
+                     HAVING " . implode(' AND ', $conditions) . ")";
     }
 
     private function toBooleanFulltext(string $query): string

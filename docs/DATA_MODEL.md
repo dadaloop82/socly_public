@@ -128,7 +128,10 @@ keeps a cost centre of the previous year's preventivo (a January invoice that cl
 The two readings live in `TreasuryService`: `BUDGET_AMOUNT_SQL` (gross — budget reading) and
 `BUDGET_ROW_SQL` (drops the F24 rows); wallet balances, opening positions and the cash statement
 keep reading the plain `amount` with the F24 included. Migration `075` adds the FULLTEXT index
-over every text column (`SEARCH_TEXT_COLUMNS`, `buildSearchWhere()`).
+over every text column (`SEARCH_TEXT_COLUMNS`, `buildSearchWhere()`). The ledger search also looks
+at the linked member's name (`appendMemberNameSearch()`): first and last name are two separate
+`member_field_values` rows, so every word typed must hit one of the two names of the same member —
+“Elena Conti” and “Conti Elena” both find the movements, and the surname alone still does.
 
 Treasury categories are the built-in list plus `treasury.custom_categories` in the component config
 (`[{slug, label}]`). New categories can be created on the fly from movements, documents, deadlines
