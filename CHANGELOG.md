@@ -10,6 +10,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **«Riferito all’anno precedente» senza anno precedente**: la casella si può spuntare anche quando
+  l’anno prima non ha un preventivo (es. un movimento 2025 e nessun preventivo 2024). Il movimento
+  resta senza centro di costo e in **Movimenti :year fuori dal preventivo** compare col motivo
+  «Riferito all’anno precedente» — non più «Escluso dal preventivo per scelta» né «Nessuna voce in
+  preventivo» — e non conta come voce mancante. Il motivo porta al registro filtrato
+  (`budget_item_id=__prev_year__`); il filtro «Riferito all’anno precedente» è anche nell’elenco
+  movimenti.
 - **Nessuna assegnazione automatica del centro di costo / progetto**: un movimento senza progetto
   non viene più agganciato da solo a una voce del preventivo in base alla categoria — né salvando,
   né modificando in blocco, né aprendo **Preventivo vs consuntivo**, né scegliendo la categoria nel

@@ -1890,7 +1890,8 @@ final class TreasuryController extends BaseController
             $runtsLine = '__none__';
         }
         $budgetItem = trim((string) $request->input('budget_item_id', ''));
-        if ($budgetItem !== '__none__' && $budgetItem !== '__excluded__' && (int) $budgetItem <= 0) {
+        if ($budgetItem !== '__none__' && $budgetItem !== '__excluded__'
+            && $budgetItem !== '__prev_year__' && (int) $budgetItem <= 0) {
             $budgetItem = '';
         }
         $period = (string) $request->input('period', '');

@@ -591,6 +591,7 @@ if ($filterYear !== '' && !isset($yearFilterOptions[$filterYear])) {
         $budgetNoneGroup = [['label' => (string) __('treasury.filter_none_group'), 'options' => [
             ['value' => '__none__', 'label' => (string) __('treasury.filter_none')],
             ['value' => '__excluded__', 'label' => (string) __('treasury.filter_excluded')],
+            ['value' => '__prev_year__', 'label' => (string) __('treasury.filter_prev_year')],
         ]]];
         $budgetGroupsForFilter = array_merge([], $budgetFilterGroups, $budgetNoneGroup);
         ?>

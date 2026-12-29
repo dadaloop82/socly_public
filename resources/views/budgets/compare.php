@@ -302,15 +302,20 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                 <?php foreach ($unallocated as $row): ?>
                     <?php
                     $reason = (string) ($row['reason'] ?? 'missing_line');
-                    $reasonLabel = $reason === 'excluded'
-                        ? (string) __('budget.unallocated_reason_excluded')
-                        : ($reason === 'ambiguous'
-                            ? (string) __('budget.unallocated_reason_ambiguous')
-                            : ($reason === 'unassigned'
-                                ? (string) __('budget.unallocated_reason_unassigned')
-                                : (string) __('budget.unallocated_reason_missing')));
-                    // “excluded” rows drill down to the movements left out of the budget on purpose.
-                    $budgetFilter = $reason === 'excluded' ? '__excluded__' : '__none__';
+                    $reasonLabel = $reason === 'prev_year'
+                        ? (string) __('budget.unallocated_reason_prev_year')
+                        : ($reason === 'excluded'
+                            ? (string) __('budget.unallocated_reason_excluded')
+                            : ($reason === 'ambiguous'
+                                ? (string) __('budget.unallocated_reason_ambiguous')
+                                : ($reason === 'unassigned'
+                                    ? (string) __('budget.unallocated_reason_unassigned')
+                                    : (string) __('budget.unallocated_reason_missing'))));
+                    // “excluded” rows drill down to the movements left out of the budget on purpose,
+                    // “prev_year” to the ones flagged as referring to the previous year without a line.
+                    $budgetFilter = $reason === 'excluded'
+                        ? '__excluded__'
+                        : ($reason === 'prev_year' ? '__prev_year__' : '__none__');
                     ?>
                     <tr class="clickable-row"
                         data-href="<?= e(ledger_url([

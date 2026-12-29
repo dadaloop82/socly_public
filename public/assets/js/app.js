@@ -20302,10 +20302,10 @@ function initTreasuryBudgetImpute(scope = document) {
   if (!select || !category) return;
   // “Riferito all’anno precedente”: the checkbox swaps the select to last year’s preventivo. Both
   // selects post the same name, so the inactive one is disabled (a disabled select is not sent).
-  const prevActive = () => prevToggle instanceof HTMLInputElement
-    && prevToggle.checked
-    && prevSelect instanceof HTMLSelectElement;
-  const active = () => (prevActive() ? prevSelect : select);
+  // Last year may have no preventivo at all: then there is no select to fill and the checkbox only
+  // flags the movement, which keeps no cost centre of this year.
+  const prevActive = () => prevToggle instanceof HTMLInputElement && prevToggle.checked;
+  const active = () => (prevActive() && prevSelect instanceof HTMLSelectElement ? prevSelect : select);
   const emptyLabelOf = (element) => {
     const first = element.options[0];
     return first && first.value === '' ? String(first.textContent || '').trim() : '';
@@ -20374,6 +20374,8 @@ function initTreasuryBudgetImpute(scope = document) {
     const year = yearOf(dateInput.value);
     if (year === '') return;
     const usePrev = prevActive();
+    // No select for last year’s preventivo: nothing to load, this year’s options stay untouched.
+    if (usePrev && !(prevSelect instanceof HTMLSelectElement)) return;
     const key = `${year}|${usePrev ? '1' : '0'}`;
     if (!force && key === loadedYear) return;
     loadedYear = key;

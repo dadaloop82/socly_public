@@ -574,9 +574,12 @@ if (array_key_exists('has_document', $values)) {
         $budgetPrevItemOptions = $buildBudgetItemOptions($budget_items_prev ?? []);
         $budgetMovementYear = (int) substr((string) ($values['movement_date'] ?? date('Y-m-d')), 0, 4);
         $budgetPrevYear = $budgetMovementYear > 1 ? $budgetMovementYear - 1 : 0;
+        // “Riferito all’anno precedente” also survives with no line: last year may have no preventivo
+        // at all (the checkbox still flags the movement), or the line has not been chosen yet.
         $budgetPrevYearSelected = !empty($values['budget_prev_year'])
-            && $budgetPrevItemOptions !== []
-            && in_array((string) ($values['budget_item_id'] ?? ''), array_column($budgetPrevItemOptions, 'value'), true);
+            && ($budgetPrevItemOptions === []
+                || trim((string) ($values['budget_item_id'] ?? '')) === ''
+                || in_array((string) ($values['budget_item_id'] ?? ''), array_column($budgetPrevItemOptions, 'value'), true));
         ?>
         <?php if ($budgetItemOptions !== [] || $budgetPrevItemOptions !== []): ?>
             <?php $budgetPrevAvailable = $budgetPrevItemOptions !== []; ?>
@@ -591,7 +594,6 @@ if (array_key_exists('has_document', $values)) {
                             : (string) __('treasury.budget_item_prev_year_none', ['year' => (string) $budgetPrevYear]),
                         'value' => $budgetPrevYearSelected ? '1' : '',
                         'check_value' => '1',
-                        'disabled' => !$budgetPrevAvailable,
                         'label_class' => 'checkbox-row-lg',
                         'attrs' => ['data-treasury-budget-prev-toggle' => true],
                     ]) ?>

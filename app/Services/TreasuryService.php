@@ -987,6 +987,9 @@ final class TreasuryService
         } elseif ((string) $budgetFilter === '__excluded__') {
             // “Nessun progetto specifico — gestione ordinaria”: left out of the budget on purpose.
             $where[] = 'm.budget_item_id IS NULL AND m.budget_item_none = 1';
+        } elseif ((string) $budgetFilter === '__prev_year__') {
+            // “Riferito all’anno precedente” with no line of last year’s preventivo to attach.
+            $where[] = 'm.budget_item_id IS NULL AND m.budget_item_prev_year = 1';
         } elseif ((int) $budgetFilter > 0) {
             $where[] = 'm.budget_item_id = :filter_budget_item';
             $params['filter_budget_item'] = (int) $budgetFilter;
@@ -6977,6 +6980,13 @@ final class TreasuryService
                     $direction
                 );
             }
+        } elseif ($wantsPrevYear) {
+            // “Riferito all’anno precedente” with no line of last year’s preventivo to pick (that
+            // year may have no preventivo at all): the flag stays — the movement keeps no cost
+            // centre and is listed under “Movimenti :year fuori dal preventivo” with the reason
+            // “Riferito all’anno precedente”, never as “Escluso dal preventivo per scelta”.
+            $budgetItemPrevYear = 1;
+            $budgetItemNone = false;
         }
         // No cost centre chosen: the movement keeps none. The category never assigns one — not in
         // the form, not here — so it stays in “Movimenti :year fuori dal preventivo” until the

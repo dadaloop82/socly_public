@@ -981,15 +981,16 @@ final class BudgetService
         }
 
         // Movements of the year still outside every preventivo chapter: no cost centre on the
-        // movement (the line may be missing, ambiguous, or simply not chosen) or taken out of the
-        // budget on purpose (“Nessun progetto specifico — gestione ordinaria”). They are all listed
-        // here, so the cash book of the year always reconciles with the chapters; only “no line at
-        // all” is a gap to chase.
+        // movement (the line may be missing, ambiguous, or simply not chosen), taken out of the
+        // budget on purpose (“Nessun progetto specifico — gestione ordinaria”) or flagged as
+        // “Riferito all’anno precedente” without a line of last year’s preventivo to attach (that
+        // year may have no preventivo at all). They are all listed here, so the cash book of the
+        // year always reconciles with the chapters; only “no line at all” is a gap to chase.
         $unallocated = [];
         $missingIncomeLines = 0;
         $missingExpenseLines = 0;
         foreach ($this->db->fetchAll(
-            "SELECT direction, category, budget_item_none, COUNT(*) AS movements,
+            "SELECT direction, category, budget_item_none, budget_item_prev_year, COUNT(*) AS movements,
                     COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
              FROM treasury_movements
              WHERE budget_item_id IS NULL
@@ -997,14 +998,17 @@ final class BudgetService
                AND " . TreasuryService::BUDGET_ROW_SQL . "
                AND YEAR(movement_date) = :y
                AND direction IN ('income', 'expense')
-             GROUP BY direction, category, budget_item_none
-             ORDER BY direction ASC, budget_item_none ASC, total DESC",
+             GROUP BY direction, category, budget_item_none, budget_item_prev_year
+             ORDER BY direction ASC, budget_item_prev_year ASC, budget_item_none ASC, total DESC",
             ['y' => $fiscalYear]
         ) as $row) {
             $direction = (string) $row['direction'];
             $category = trim((string) ($row['category'] ?? ''));
             $total = (float) ($row['total'] ?? 0);
             $excluded = (int) ($row['budget_item_none'] ?? 0) === 1;
+            // “Riferito all’anno precedente” with no line: the movement says it belongs to the
+            // exercise before, so it is neither a gap of this year nor “excluded by choice”.
+            $prevYear = (int) ($row['budget_item_prev_year'] ?? 0) === 1;
             // How many preventivo lines of this year share the category + direction.
             $lineCount = $category !== '' ? count($uniqueByCategory[$direction . '|' . $category] ?? []) : 0;
             $unallocated[] = [
@@ -1013,21 +1017,24 @@ final class BudgetService
                 'label' => $category !== '' ? $this->treasury->categoryLabel($category) : (string) __('treasury.category_other'),
                 'movements' => (int) ($row['movements'] ?? 0),
                 'total' => $total,
-                // Excluded = taken out of the budget on purpose; missing = no line with that
-                // category; ambiguous = several lines share it; unassigned = one line exists but
-                // the movement has no cost centre (nobody assigns one automatically).
-                'reason' => $excluded
-                    ? 'excluded'
-                    : ($lineCount === 0 ? 'missing_line' : ($lineCount > 1 ? 'ambiguous' : 'unassigned')),
+                // Prev year = flagged “Riferito all’anno precedente” without a line; excluded =
+                // taken out of the budget on purpose; missing = no line with that category;
+                // ambiguous = several lines share it; unassigned = one line exists but the movement
+                // has no cost centre (nobody assigns one automatically).
+                'reason' => $prevYear
+                    ? 'prev_year'
+                    : ($excluded
+                        ? 'excluded'
+                        : ($lineCount === 0 ? 'missing_line' : ($lineCount > 1 ? 'ambiguous' : 'unassigned'))),
             ];
             if ($direction === 'income') {
                 $totals['unallocated_income'] += $total;
-                if (!$excluded && $lineCount === 0) {
+                if (!$excluded && !$prevYear && $lineCount === 0) {
                     $missingIncomeLines++;
                 }
             } else {
                 $totals['unallocated_expense'] += $total;
-                if (!$excluded && $lineCount === 0) {
+                if (!$excluded && !$prevYear && $lineCount === 0) {
                     $missingExpenseLines++;
                 }
             }

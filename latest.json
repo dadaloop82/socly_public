@@ -1,11 +1,12 @@
 {
-    "version": "1.17.1",
-    "released_at": "2026-12-29T19:13:01+00:00",
+    "version": "1.17.3",
+    "released_at": "2026-12-29T19:17:40+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
     "install_guide_url": "https://github.com/dadaloop82/socly_public/blob/main/README.md#updates",
     "changelog": [
+        "**«Riferito all’anno precedente» senza anno precedente**: la casella si può spuntare anche quando l’anno prima non ha un preventivo (es. un movimento 2025 e nessun preventivo 2024). Il movimento resta senza centro di …",
         "**Nessuna assegnazione automatica del centro di costo / progetto**: un movimento senza progetto non viene più agganciato da solo a una voce del preventivo in base alla categoria — né salvando, né modificando in blocco…",
         "**Movimenti tolti dal preventivo** (centro di costo / progetto): togliendo il centro di costo/progetto da un movimento — «Nessun progetto specifico — gestione ordinaria» — il movimento usciva dai capitoli del preventi…",
         "**Ricerca movimenti per nome del socio**: scrivendo **nome e cognome** («Elena Conti», «Conti Elena», con o senza virgola) il movimento non veniva trovato, perché nome e cognome stanno in due campi separati e la ricer…",
@@ -16,7 +17,6 @@
         "**Scadenza F24 più precisa**: il versamento è dovuto il 16 del mese successivo al pagamento, ma ad agosto si va al 20 e se il 16 cade di sabato o domenica si slitta al lunedì successivo.",
         "**Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows e Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web server né configurazione…",
         "**Database SQLite**: lo schema MySQL/MariaDB viene tradotto in una copia SQLite generata (`database/migrations_sqlite/`) e le funzioni MySQL usate dall’app (`YEAR`, `DATE_FORMAT`, `IF`, `CONCAT_WS`, `FIELD`, …) sono e…",
-        "**Installazione VPS con un comando**: `bin/install/vps.sh` su una Debian/Ubuntu pulita scarica il repository in `/opt/socly`, prepara PHP, MariaDB, Composer, database, `.env` e migrazioni e attiva il servizio `socly.s…",
-        "**Installer pubblicati sulle release di questo repository**: ogni versione pubblica gli eseguibili `SoclySetup-<ver>-windows-x64.exe`, `socly_<ver>_amd64.deb` e gli archivi portatili (`socly-desktop-<ver>-windows-x86_…"
+        "**Installazione VPS con un comando**: `bin/install/vps.sh` su una Debian/Ubuntu pulita scarica il repository in `/opt/socly`, prepara PHP, MariaDB, Composer, database, `.env` e migrazioni e attiva il servizio `socly.s…"
     ]
 }
