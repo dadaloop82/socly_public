@@ -302,22 +302,26 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                 <?php foreach ($unallocated as $row): ?>
                     <?php
                     $reason = (string) ($row['reason'] ?? 'missing_line');
-                    $reasonLabel = $reason === 'ambiguous'
-                        ? (string) __('budget.unallocated_reason_ambiguous')
-                        : (string) __('budget.unallocated_reason_missing');
+                    $reasonLabel = $reason === 'excluded'
+                        ? (string) __('budget.unallocated_reason_excluded')
+                        : ($reason === 'ambiguous'
+                            ? (string) __('budget.unallocated_reason_ambiguous')
+                            : (string) __('budget.unallocated_reason_missing'));
+                    // “excluded” rows drill down to the movements left out of the budget on purpose.
+                    $budgetFilter = $reason === 'excluded' ? '__excluded__' : '__none__';
                     ?>
                     <tr class="clickable-row"
                         data-href="<?= e(ledger_url([
                             'category' => (string) ($row['category'] ?? '') !== '' ? (string) $row['category'] : '__none__',
                             'direction' => (string) ($row['direction'] ?? ''),
-                            'budget_item_id' => '__none__',
+                            'budget_item_id' => $budgetFilter,
                             'year' => $fiscalYear,
                         ])) ?>"
                         data-movements-popup
                         data-movements-url="<?= e(movements_url([
                             'category' => (string) ($row['category'] ?? '') !== '' ? (string) $row['category'] : '__none__',
                             'direction' => (string) ($row['direction'] ?? ''),
-                            'budget_item_id' => '__none__',
+                            'budget_item_id' => $budgetFilter,
                             'year' => $fiscalYear,
                             'label' => (string) $row['label'],
                         ])) ?>"

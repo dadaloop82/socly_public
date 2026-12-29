@@ -1014,28 +1014,33 @@ final class BudgetService
             $totals['actual_income'] += $actualIncome;
         }
 
-        // Movements of the year still outside every preventivo chapter (no matching line / ambiguous).
-        // A deliberate “Nessun progetto specifico — gestione ordinaria” is not a gap to chase.
+        // Movements of the year still outside every preventivo chapter: no matching line, ambiguous
+        // category, or taken out of the budget on purpose (“Nessun progetto specifico — gestione
+        // ordinaria”). The deliberate ones are listed too, so the cash book of the year always
+        // reconciles with the chapters; only the first two are a gap to chase.
         $unallocated = [];
         $missingIncomeLines = 0;
         $missingExpenseLines = 0;
         foreach ($this->db->fetchAll(
-            "SELECT direction, category, COUNT(*) AS movements, COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
+            "SELECT direction, category, budget_item_none, COUNT(*) AS movements,
+                    COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
              FROM treasury_movements
              WHERE budget_item_id IS NULL
-               AND budget_item_none = 0
                AND approved_at IS NOT NULL AND superseded_at IS NULL
                AND " . TreasuryService::BUDGET_ROW_SQL . "
                AND YEAR(movement_date) = :y
                AND direction IN ('income', 'expense')
-             GROUP BY direction, category
-             ORDER BY direction ASC, total DESC",
+             GROUP BY direction, category, budget_item_none
+             ORDER BY direction ASC, budget_item_none ASC, total DESC",
             ['y' => $fiscalYear]
         ) as $row) {
             $direction = (string) $row['direction'];
             $category = trim((string) ($row['category'] ?? ''));
             $total = (float) ($row['total'] ?? 0);
-            if ($category !== '' && isset($uniqueMap[$direction . '|' . $category])) {
+            $excluded = (int) ($row['budget_item_none'] ?? 0) === 1;
+            // The category fallback above counts only movements not marked as “no cost centre”:
+            // the excluded ones stay in this list even when the category has a unique line.
+            if (!$excluded && $category !== '' && isset($uniqueMap[$direction . '|' . $category])) {
                 continue;
             }
             $hasBudgetLine = $category !== '' && isset($uniqueByCategory[$direction . '|' . $category]);
@@ -1045,17 +1050,18 @@ final class BudgetService
                 'label' => $category !== '' ? $this->treasury->categoryLabel($category) : (string) __('treasury.category_other'),
                 'movements' => (int) ($row['movements'] ?? 0),
                 'total' => $total,
-                // Ambiguous = several preventivo lines share the category; missing = no line at all.
-                'reason' => $hasBudgetLine ? 'ambiguous' : 'missing_line',
+                // Excluded = the operator took it out of the budget on purpose; otherwise ambiguous
+                // (several preventivo lines share the category) or missing (no line at all).
+                'reason' => $excluded ? 'excluded' : ($hasBudgetLine ? 'ambiguous' : 'missing_line'),
             ];
             if ($direction === 'income') {
                 $totals['unallocated_income'] += $total;
-                if (!$hasBudgetLine) {
+                if (!$excluded && !$hasBudgetLine) {
                     $missingIncomeLines++;
                 }
             } else {
                 $totals['unallocated_expense'] += $total;
-                if (!$hasBudgetLine) {
+                if (!$excluded && !$hasBudgetLine) {
                     $missingExpenseLines++;
                 }
             }

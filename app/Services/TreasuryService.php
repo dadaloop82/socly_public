@@ -984,6 +984,9 @@ final class TreasuryService
         $budgetFilter = $filters['budget_item_id'] ?? '';
         if ((string) $budgetFilter === '__none__') {
             $where[] = 'm.budget_item_id IS NULL';
+        } elseif ((string) $budgetFilter === '__excluded__') {
+            // “Nessun progetto specifico — gestione ordinaria”: left out of the budget on purpose.
+            $where[] = 'm.budget_item_id IS NULL AND m.budget_item_none = 1';
         } elseif ((int) $budgetFilter > 0) {
             $where[] = 'm.budget_item_id = :filter_budget_item';
             $params['filter_budget_item'] = (int) $budgetFilter;

@@ -10,6 +10,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Movimenti tolti dal preventivo** (centro di costo / progetto): togliendo il centro di
+  costo/progetto da un movimento — «Nessun progetto specifico — gestione ordinaria» — il movimento
+  usciva dai capitoli del preventivo ma spariva anche da **Movimenti :year fuori dal preventivo**,
+  e la cassa dell’anno non tornava più con i capitoli. Ora è elencato lì con il motivo «Escluso dal
+  preventivo per scelta», resta fuori dai capitoli (nessuna reimputazione automatica per categoria)
+  e non conta come «voce mancante»: il consuntivo sommato ai movimenti fuori dal preventivo torna
+  con la prima cassa dell’anno.
 - **Ricerca movimenti per nome del socio**: scrivendo **nome e cognome** («Elena Conti», «Conti
   Elena», con o senza virgola) il movimento non veniva trovato, perché nome e cognome stanno in due
   campi separati e la ricerca confrontava l’intera frase con un solo campo. Ora ogni parola digitata

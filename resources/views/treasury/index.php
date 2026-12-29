@@ -588,7 +588,10 @@ if ($filterYear !== '' && !isset($yearFilterOptions[$filterYear])) {
                 }
             ));
         }
-        $budgetNoneGroup = [['label' => (string) __('treasury.filter_none_group'), 'options' => [['value' => '__none__', 'label' => (string) __('treasury.filter_none')]]]];
+        $budgetNoneGroup = [['label' => (string) __('treasury.filter_none_group'), 'options' => [
+            ['value' => '__none__', 'label' => (string) __('treasury.filter_none')],
+            ['value' => '__excluded__', 'label' => (string) __('treasury.filter_excluded')],
+        ]]];
         $budgetGroupsForFilter = array_merge([], $budgetFilterGroups, $budgetNoneGroup);
         ?>
         <?= field('select', [
