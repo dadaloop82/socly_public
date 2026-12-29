@@ -14,6 +14,26 @@ Scripts that turn a fresh machine into a working Socly instance:
 | Linux (Debian/Ubuntu, Fedora/RHEL, Arch, openSUSE, Alpine) | `sudo bash bin/install/linux.sh` |
 | macOS (Homebrew) | `bash bin/install/macos.sh` |
 | Windows 10/11 (PowerShell as Administrator) | `powershell -ExecutionPolicy Bypass -File bin\install\windows.ps1` |
+| A fresh Debian/Ubuntu **VPS** (systemd) | `curl -fsSL https://raw.githubusercontent.com/dadaloop82/socly_public/main/bin/install/vps.sh \| sudo bash` |
+
+### VPS in one command
+
+`bin/install/vps.sh` is the whole journey for a bare server: it installs `git`/`curl`, clones this
+repository into `/opt/socly`, creates the `socly` system user, runs `bin/install/linux.sh --no-serve`
+(PHP, MariaDB, Composer, database, `.env`, migrations) and installs a `socly.service` systemd unit
+that keeps the app running with PHP's built-in server (`PHP_CLI_SERVER_WORKERS=4`) across reboots and
+SSH sessions. It finishes with the wizard URL and verifies that `/install` answers before printing it.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dadaloop82/socly_public/main/bin/install/vps.sh | sudo bash
+# options: --dir=/opt/socly --port=8080 --url=http://myhost --user=socly --branch=main
+#          --with-ocr --no-service --check --plan
+sudo bash bin/install/vps.sh --plan     # what would be done, no changes (also from a clone)
+```
+
+Then open `http://<public ip>:8080/install`, open the port in the firewall (or put Socly behind an
+Nginx/Apache reverse proxy with HTTPS — recommended) and follow the wizard. Updates:
+`sudo -u socly php /opt/socly/bin/update.php --apply`. Service: `systemctl status socly`.
 
 Then open **http://127.0.0.1:8080/install**: the installers already created the database and wrote
 `.env`, so this page only confirms the connection (nothing to type) and drops you **straight into the

@@ -4,12 +4,27 @@ Self-hosted membership management for associations.
 
 **Socly** is a self-hosted, modular membership management platform for associations.
 
-The **base edition is free** to download and run on your own server. Professional installation,
+The **base edition is free**: all of this repository is the product. Professional installation,
 configuration, dedicated support, and optional paid add-ons are available separately from
 [socly.it](https://socly.it).
 
+## Install
+
+| Where | How |
+|---|---|
+| **Your PC** (Windows, macOS, Linux) | Download the installer from [releases/latest](https://github.com/dadaloop82/socly_public/releases/latest): `SoclySetup-…-windows-x64.exe`, `Socly-…-macos-{aarch64,x86_64}.dmg`, `socly_…_amd64.deb` or the Linux `.tar.gz`. Bundled PHP + SQLite, no server, no configuration — details in [docs/DESKTOP.md](docs/DESKTOP.md) |
+| **A fresh VPS** (Debian/Ubuntu) | One command: `curl -fsSL https://raw.githubusercontent.com/dadaloop82/socly_public/main/bin/install/vps.sh \| sudo bash` — clones this repo, prepares PHP/MariaDB, database, `.env`, migrations and a `socly.service` systemd unit |
+| **Any machine you administer** | `sudo bash bin/install/linux.sh` · `bash bin/install/macos.sh` · `powershell -ExecutionPolicy Bypass -File bin\install\windows.ps1` |
+| **Your own web server** | `git clone`, `composer install --no-dev`, database, Apache/Nginx document root on `public/` — see [docs/INSTALLATION.md](docs/INSTALLATION.md) |
+
+Every installer writes the database, `.env` and the migrations for you; you only complete the
+guided setup wizard, whose last step creates the association **Admin** account.
+
 ## Features
 
+- **Desktop edition**: Windows, macOS and Linux installers with the PHP runtime and a **SQLite**
+  database bundled — double-click, no server, works offline, data in your user folder
+- **Server edition** on MariaDB/MySQL, with a one-click installer for a VPS or a local machine
 - Member archive with configurable profile fields
 - Membership types and periods, payments (paid / partial / due)
 - Multi-language UI (Italian, German, English)
@@ -27,14 +42,18 @@ configuration, dedicated support, and optional paid add-ons are available separa
 
 ## Requirements
 
+Server edition:
+
 - PHP 8.2+
-- MariaDB / MySQL 8+
+- MariaDB / MySQL 8+ (SQLite is supported only by the desktop edition)
 - Apache or Nginx with document root pointing to `public/`
 - PHP extensions: `pdo_mysql`, `openssl`, `mbstring`, `json`
 - Composer
 - OCR (optional): `poppler-utils`, `tesseract-ocr`, `tesseract-ocr-ita`
 
-## Quick start
+Desktop edition: nothing — the installer brings the PHP runtime and the database.
+
+## Manual installation
 
 ```bash
 git clone https://github.com/dadaloop82/socly_public.git socly
@@ -45,17 +64,11 @@ cp .env.example .env
 # Open the site and complete the installation wizard
 ```
 
-Full guide (Apache, Nginx, permissions, database, OCR, updates and troubleshooting) in
-[docs/INSTALLATION.md](docs/INSTALLATION.md). Alternatively, the one-click scripts in `bin/install/`
-install the environment, database and application and start the wizard:
+Full guides: [docs/INSTALLATION.md](docs/INSTALLATION.md) (Apache, Nginx, permissions, database,
+OCR, updates, troubleshooting) and [docs/DESKTOP.md](docs/DESKTOP.md) (desktop edition: installers,
+data folder, backup, limits). The one-click scripts also live in [`bin/install/`](bin/install/README.md).
 
-```bash
-sudo bash bin/install/linux.sh   # Linux
-bash bin/install/macos.sh        # macOS
-powershell -ExecutionPolicy Bypass -File bin\install\windows.ps1   # Windows
-```
-
-During the wizard you configure the database, association branding, membership period and finally the
+During the wizard you configure the association branding, membership period and finally the
 association **Admin** account. Fresh installations start with the maintenance master login disabled.
 A maintenance SuperAdmin credential is accepted only when `.env` carries the Argon2id hash **and** an
 Ed25519 signature bound to this installation's `APP_KEY`, issued with the platform owner's signing key
@@ -66,6 +79,7 @@ association Admin exists.
 ## Documentation
 
 - [Installation](docs/INSTALLATION.md)
+- [Desktop edition](docs/DESKTOP.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Requirements](docs/REQUIREMENTS.md)
 - [Data model](docs/DATA_MODEL.md)
@@ -73,9 +87,7 @@ association Admin exists.
 - [Internationalization](docs/I18N.md)
 - [Design system](docs/DESIGN.md)
 - [Security](docs/SECURITY.md)
-- [Risks](docs/RISKS.md)
 - [Roadmap](docs/ROADMAP.md)
-- [Lessons learned](docs/LESSONS_LEARNED.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 
@@ -83,6 +95,8 @@ association Admin exists.
 
 Installed instances read the public release manifest (`latest.json`, HTTPS, no credentials) and notify
 administrators when a newer version is published; every release also ships a curated
+[CHANGELOG](CHANGELOG.md). The **desktop edition** is updated by installing the new release over the
+previous one: the user data folder is never touched ([docs/DESKTOP.md](docs/DESKTOP.md)).
 [CHANGELOG](CHANGELOG.md).
 
 **One-click / automatic update** — when the app is a **git checkout** whose `origin` remote is
@@ -121,9 +135,12 @@ the backup path.
 | `app/` | Application code |
 | `plugins/` | Drop-in plugin PHP files |
 | `lang/` | Translations (`it`, `de`, `en`) |
-| `database/migrations/` | Schema migrations |
+| `database/migrations/` | Schema migrations (MariaDB/MySQL) |
+| `database/migrations_sqlite/` | Generated mirror of the migrations for the desktop edition |
 | `public/` | Web document root |
 | `resources/views/` | Server-rendered templates |
+| `desktop/` | Desktop edition launcher, pre-flight checks and per-user instance setup |
+| `bin/` | CLI tools (`update.php`, `maintenance.php`, …) and the one-click installers in `bin/install/` |
 | `storage/` | Logs, cache, sessions, install lock |
 | `docs/` | Architecture, installation and contributor docs |
 

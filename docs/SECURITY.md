@@ -135,4 +135,5 @@ Treat plugin code as trusted. Disable unused plugins; disabling does not delete 
 
 ## Explicitly forbidden (legacy anti-patterns)
 
-See [LESSONS_LEARNED.md](LESSONS_LEARNED.md) and [RISKS.md](RISKS.md).
+Every legacy anti-pattern is rejected in favour of the practice described in this guide: keep those
+rules when adding routes, forms or destructive actions.

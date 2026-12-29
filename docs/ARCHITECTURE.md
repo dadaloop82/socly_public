@@ -29,6 +29,26 @@ Socly is a lightweight custom MVC application on PHP 8.2+ with Composer PSR-4 au
 - Sensitive values are encrypted at rest with `APP_KEY` (see [SECURITY.md](SECURITY.md)).
 - Branding (name, colors, logo path) is stored as settings and exposed as CSS variables in the layout.
 
+## Database drivers (MariaDB/MySQL and SQLite)
+
+The application SQL is written once, against MariaDB/MySQL, and runs unchanged on both drivers
+(`Socly\Core\Database`, `Socly\Core\Sqlite\…`, `Socly\Support\Sql`):
+
+- **Server edition** — `DB_DRIVER=mysql` (default), schema from `database/migrations/`.
+- **Desktop edition** — `DB_DRIVER=sqlite`, file `<data folder>/storage/socly.sqlite` (or
+  `DB_SQLITE_PATH`), schema from `database/migrations_sqlite/`: a generated mirror of the MySQL
+  migrations (`tools/sqlite/translate-migrations.php` in the full repository; the mirror ships with
+  the sources, so the desktop build needs no generator).
+- The MySQL functions the app relies on (`YEAR`, `MONTH`, `DAY`, `DAYOFWEEK`, `DATE_FORMAT`, `NOW`,
+  `CURDATE`, `CURTIME`, `CONCAT`, `CONCAT_WS`, `IF`, `FIELD`, `GREATEST`, `LEAST`, `LPAD`, `RPAD`,
+  `SUBSTRING_INDEX`, `UNIX_TIMESTAMP`, `FROM_UNIXTIME`) are registered on the SQLite connection with
+  MySQL semantics (`app/Core/SqliteFunctions.php`).
+- What cannot be shimmed is syntax: date arithmetic and `ON DUPLICATE KEY` are computed in PHP or
+  written through the driver-aware helpers in `Socly\Support\Sql` (`insertIgnore()`,
+  `groupConcat()`, upserts), never as raw MySQL-only SQL.
+- Money: `DECIMAL(10,2)` columns are floats on SQLite, so every aggregate the app exposes is
+  `ROUND()`ed and no statement compares an unrounded `SUM()` with `=`.
+
 ## Document text extraction (RUNTS)
 
 The setup wizard can prefill the association statute and privacy notice from the PDFs downloaded
@@ -207,7 +227,7 @@ the conflict banner instead of overwriting.
 
 ## Paid add-ons
 
-`app/Core/Addon` implements the licence layer (see `docs/ADDONS.md` for the full contract):
+`app/Core/Addon` implements the licence layer (paid add-ons are a separate product, not part of the base edition):
 
 - `Entitlement` verifies `SOCLY-ENT1.<payload>.<signature>` tokens with the public licence key embedded
   in `bootstrap/addons_keys.php`; `LicenseService` stores the token (encrypted settings), activates

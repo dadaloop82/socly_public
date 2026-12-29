@@ -47,6 +47,26 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows, macOS
+  e Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web
+  server né configurazione: doppio clic, si apre il browser, si compila il wizard. I dati stanno in
+  una cartella dell’utente (`%APPDATA%\Socly`, `~/Library/Application Support/Socly`,
+  `~/.local/share/socly`), il codice resta in sola lettura e gli aggiornamenti si fanno reinstallando
+  la versione nuova. Funziona anche offline (aggiornamenti, invio e-mail, ricerca RUNTS e geocodifica
+  si disattivano da soli). Limiti: un solo operatore per installazione, edizione base senza add-on.
+  Dettagli in `docs/DESKTOP.md`.
+- **Database SQLite**: lo schema MySQL/MariaDB viene tradotto in una copia SQLite generata
+  (`database/migrations_sqlite/`) e le funzioni MySQL usate dall’app (`YEAR`, `DATE_FORMAT`, `IF`,
+  `CONCAT_WS`, `FIELD`, …) sono emulate sulla connessione SQLite; il codice applicativo resta uno solo.
+- **Installazione VPS con un comando**: `bin/install/vps.sh` su una Debian/Ubuntu pulita scarica il
+  repository in `/opt/socly`, prepara PHP, MariaDB, Composer, database, `.env` e migrazioni e attiva
+  il servizio `socly.service` (systemd) con il server PHP integrato; stampa l’indirizzo del wizard e
+  verifica che risponda. Opzioni `--dir`, `--port`, `--url`, `--user`, `--branch`, `--with-ocr`,
+  `--no-service`, `--check`, `--plan`.
+- **Installer pubblicati sulle release di questo repository**: ogni versione pubblica gli eseguibili
+  `SoclySetup-<ver>-windows-x64.exe`, `Socly-<ver>-macos-{aarch64,x86_64}.dmg`,
+  `socly_<ver>_amd64.deb` e gli archivi portatili, scaricabili senza account GitHub dalla pagina
+  delle release.
 - **Le scadenze fiscali entrano nello Scadenzario**: ogni gruppo di ritenute da versare compare
   come scadenza alla data del suo F24 (tipo **Versare ritenute con F24**, importo e tipi di ritenuta
   nelle note) e sparisce da sola quando colleghi l’F24 in Ritenute fiscali; il calendario annuale

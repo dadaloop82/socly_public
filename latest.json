@@ -1,6 +1,6 @@
 {
-    "version": "1.16.79",
-    "released_at": "2026-12-29T16:46:39+00:00",
+    "version": "1.16.81",
+    "released_at": "2026-12-29T17:39:28+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -12,11 +12,11 @@
         "**Riconciliazione ordini Amazon** (add-on 1.3.3): stessa causa nella ricerca per articolo/ASIN della Panoramica ordini — la query sugli articoli usava un solo segnaposto per titolo e ASIN e veniva rifiutata, quindi gl…",
         "**«Ritenute fiscali» al posto di «F24 e ritenute»**: la sezione si chiama ora **Ritenute fiscali** e non riguarda più solo la ritenuta d’acconto del 20%. Ogni ritenuta ha un **tipo** — ritenuta d’acconto 20% (prestazi…",
         "**Scadenza F24 più precisa**: il versamento è dovuto il 16 del mese successivo al pagamento, ma ad agosto si va al 20 e se il 16 cade di sabato o domenica si slitta al lunedì successivo.",
+        "**Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows, macOS e Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web server né configu…",
+        "**Database SQLite**: lo schema MySQL/MariaDB viene tradotto in una copia SQLite generata (`database/migrations_sqlite/`) e le funzioni MySQL usate dall’app (`YEAR`, `DATE_FORMAT`, `IF`, `CONCAT_WS`, `FIELD`, …) sono e…",
+        "**Installazione VPS con un comando**: `bin/install/vps.sh` su una Debian/Ubuntu pulita scarica il repository in `/opt/socly`, prepara PHP, MariaDB, Composer, database, `.env` e migrazioni e attiva il servizio `socly.s…",
+        "**Installer pubblicati sulle release di questo repository**: ogni versione pubblica gli eseguibili `SoclySetup-<ver>-windows-x64.exe`, `Socly-<ver>-macos-{aarch64,x86_64}.dmg`, `socly_<ver>_amd64.deb` e gli archivi po…",
         "**Le scadenze fiscali entrano nello Scadenzario**: ogni gruppo di ritenute da versare compare come scadenza alla data del suo F24 (tipo **Versare ritenute con F24**, importo e tipi di ritenuta nelle note) e sparisce d…",
-        "**«Decreto ente pubblico» nel preventivo**: il box del preventivo ospita ora i dati del contributo pubblico — ente di riferimento, data, **spesa ammessa** (l’importo riconosciuto a preventivo), il **contributo concess…",
-        "**Ritenuta d’acconto sui movimenti in uscita**: la scheda del movimento ha un nuovo riquadro «Ritenuta d’acconto» (sopra «Documento») con la casella *«Per questo movimento è stata fatta una ritenuta d’acconto»*. Attiv…",
-        "**«Riferito all’anno precedente» nei centri di costo / progetti**: nella scheda del movimento la casella accanto al menù dei centri di costo / progetti fa comparire il preventivo dell’anno precedente, così una spesa d…",
-        "**Prima cassa**: sotto «Liquidità disponibile oggi» ci sono ora le **card compatte di tutti i conti** (saldo e movimenti dell’anno, clic per filtrare), al posto dei due riquadri «Cassa contanti» e «Banche e altri conti».",
-        "**Bilancio annuale grafico**: ogni scheda anno di «Preventivi e bilanci» ha un pulsante **“Bilancio”** che apre la scheda *Bilancio annuale* di quell'anno (`/budgets?tab=bilancio&year=YYYY#bil-bilancio`). La scheda ha…"
+        "**«Decreto ente pubblico» nel preventivo**: il box del preventivo ospita ora i dati del contributo pubblico — ente di riferimento, data, **spesa ammessa** (l’importo riconosciuto a preventivo), il **contributo concess…"
     ]
 }

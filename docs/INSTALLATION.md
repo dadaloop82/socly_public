@@ -2,13 +2,22 @@
 
 Step-by-step self-hosted installation guide for Socly.
 
+## Ways to install
+
+| I want… | Path |
+|---|---|
+| Socly on my PC, nothing to configure | **Desktop edition**: download the installer from [releases/latest](https://github.com/dadaloop82/socly_public/releases/latest) — Windows `.exe`, macOS `.dmg`, Linux `.deb`/`.tar.gz`. Bundled PHP + SQLite, no server. Details: [DESKTOP.md](DESKTOP.md) |
+| Socly on a fresh Debian/Ubuntu VPS | One command: `curl -fsSL https://raw.githubusercontent.com/dadaloop82/socly_public/main/bin/install/vps.sh \| sudo bash` |
+| Socly on a machine I administer | One-click scripts in `bin/install/`: `linux.sh`, `macos.sh`, `windows.ps1` (section below) |
+| Full control (Apache/Nginx, manual database) | Steps 1–7 in this guide |
+
 ## Requirements
 
 | Component | Version / notes |
 |-----------|-----------------|
-| PHP | 8.2+ with `pdo_mysql`, `openssl`, `mbstring`, `json`, `fileinfo` |
-| Database | MariaDB 10.4+ / MySQL 8+ (`utf8mb4`) |
-| Web server | Apache 2.4+ with `mod_rewrite`, or Nginx + PHP-FPM |
+| PHP | 8.2+ with `pdo_mysql`, `openssl`, `mbstring`, `json`, `fileinfo` (desktop edition: bundled, with `pdo_sqlite`) |
+| Database | MariaDB 10.4+ / MySQL 8+ (`utf8mb4`); **SQLite** (`DB_DRIVER=sqlite`) only for the desktop edition |
+| Web server | Apache 2.4+ with `mod_rewrite`, or Nginx + PHP-FPM (desktop edition: built-in PHP server on 127.0.0.1) |
 | Composer | 2.x (install and updates only) |
 | Permissions | `storage/` and `.env` writable by the web server user |
 | HTTPS | recommended (`Secure` session cookie, HSTS) |
@@ -23,7 +32,22 @@ sudo apt install poppler-utils tesseract-ocr tesseract-ocr-ita
 the background via `nohup`). When `exec()` is disabled, Socly falls back to a short inline OCR and
 warns in the UI when the extracted text is partial.
 
-## One-click installation (Linux, macOS, Windows)
+## One-click installation (VPS, Linux, macOS, Windows)
+
+**A bare Debian/Ubuntu VPS in one command** — `bin/install/vps.sh` installs `git`/`curl`, clones
+this repository into `/opt/socly`, creates the `socly` system user, runs the Linux installer
+(PHP, MariaDB, Composer, database, `.env`, migrations) and enables a `socly.service` systemd unit
+that keeps Socly running across reboots and SSH sessions:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dadaloop82/socly_public/main/bin/install/vps.sh | sudo bash
+# options: --dir=/opt/socly --port=8080 --url=http://myhost --user=socly --branch=main
+#          --with-ocr --no-service --check --plan
+```
+
+Then open `http://<public ip>:8080/install`; open the port in the firewall, or better put Socly
+behind an Nginx/Apache reverse proxy with HTTPS as described below. Updates:
+`sudo -u socly php /opt/socly/bin/update.php --apply`. Service: `systemctl status socly`.
 
 The scripts in `bin/install/` verify the environment, install PHP 8.4/8.3 (preferred) or 8.2 with
 the required extensions, MariaDB/MySQL, Composer and optional OCR tools, create the database and
