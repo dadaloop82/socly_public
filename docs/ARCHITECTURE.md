@@ -186,8 +186,10 @@ never enters the cash book. The figures surface in three places: the per-card ba
 (`.budget-card-decree`, with a pencil that jumps to the block), the block on the budget page (which
 also prints `Spesa ammessa − preventivo`, i.e. what the body did not recognise), and the KPI band of
 the comparison on `/budgets/{id}/compare?quota=0|1` (preventivo + that difference · ammesso + contributo
-and its share of the admitted expense · quota volontari with its own amount and whether it is counted
-· consuntivo di cassa, i.e. every expense of the year, project or not · scarto), where the “scarto” is
+and its share of the admitted expense · tetto di cassa — `admitted_net` when the volunteer quota is
+counted, `admitted_expense` when not — with the quota itself as small print below it
+(`decree_compare_ceiling`, `…_in_meta` / `…_out_meta`) · consuntivo di cassa, i.e. every expense of
+the year, project or not · scarto), where the “scarto” is
 the expense to cover minus the year's cash expense (`yearCashTotals()`, `amount` with the F24
 included): negative when the year went past the ceiling, positive when documented expense is still
 missing. A badge next to the quota toggle (`.budget-decree-quota-state`) says whether the volunteer

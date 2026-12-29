@@ -173,13 +173,17 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                 </span>
             </div>
             <?php if ($decreeQuotaEnabled): ?>
+                <?php // The ceiling is the figure that matters: the volunteer quota is the small print. ?>
                 <div class="budget-kpi budget-kpi-quota">
-                    <span class="budget-kpi-label"><?= e(__('budget.decree_compare_quota_box', ['rate' => $decreePercent($decreeQuotaRate)])) ?></span>
-                    <strong><?= e($currency->format($decreeQuota)) ?></strong>
+                    <span class="budget-kpi-label"><?= e(__('budget.decree_compare_ceiling')) ?></span>
+                    <strong><?= e($currency->format($decreeTarget)) ?></strong>
                     <span class="budget-kpi-meta">
-                        <?= e($decreeQuotaApplied
-                            ? __('budget.decree_compare_quota_in_meta', ['net' => $currency->format($decreeTarget)])
-                            : __('budget.decree_compare_quota_out_meta', ['admitted' => $currency->format($decreeAdmitted)])) ?>
+                        <?= e(__($decreeQuotaApplied
+                            ? 'budget.decree_compare_ceiling_in_meta'
+                            : 'budget.decree_compare_ceiling_out_meta', [
+                                'rate' => $decreePercent($decreeQuotaRate),
+                                'quota' => $currency->format($decreeQuota),
+                            ])) ?>
                     </span>
                 </div>
             <?php endif; ?>
