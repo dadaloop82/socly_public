@@ -52,6 +52,9 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Colonne di «Movimenti :year fuori dal preventivo»**: la tabella ora si divide lo spazio fra le
+  cinque colonne — **Tipologia** non si prende più tutto il resto della riga e **Direzione**,
+  **Motivo**, **Movimenti** ed **Effettivo** non vengono più schiacciate a una parola per riga.
 - **«Ritenute fiscali» al posto di «F24 e ritenute»**: la sezione si chiama ora **Ritenute fiscali**
   e non riguarda più solo la ritenuta d’acconto del 20%. Ogni ritenuta ha un **tipo** — ritenuta
   d’acconto 20% (prestazioni occasionali e autonomi), IRPEF e addizionali (dipendenti e co.co.co.),

@@ -16070,6 +16070,19 @@ a.treasury-overview-year-step:focus-visible {
 .budget-compare-table td.budget-th-amount { white-space: nowrap; }
 .budget-compare-table thead th:first-child,
 .budget-compare-table tbody td:first-child { width: 100%; }
+/* “Movimenti <year> fuori dal preventivo”: five short columns of comparable weight.
+   The width:100% above let the type label swallow the row and squeezed reason, movements
+   and amount into stacked single words — here every column gets its own share. */
+.budget-compare-table.budget-unallocated-table thead th:first-child,
+.budget-compare-table.budget-unallocated-table tbody td:first-child { width: 30%; }
+.budget-unallocated-table th:nth-child(2),
+.budget-unallocated-table td:nth-child(2) { width: 12%; white-space: nowrap; }
+.budget-unallocated-table th:nth-child(3),
+.budget-unallocated-table td:nth-child(3) { width: 30%; }
+.budget-unallocated-table th:nth-child(4),
+.budget-unallocated-table td:nth-child(4) { width: 11%; }
+.budget-unallocated-table th:nth-child(5),
+.budget-unallocated-table td:nth-child(5) { width: 17%; }
 .budget-model-d-toolbar { padding: 0.75rem 0.9rem; margin-bottom: 0.85rem; }
 .budget-model-d-toolbar .filter-bar {
   display: flex;

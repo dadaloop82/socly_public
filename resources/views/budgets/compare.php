@@ -288,7 +288,7 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
             <p class="section-lede"><?= e(__('budget.unallocated_lede')) ?></p>
         </header>
         <div class="table-wrap embedded">
-            <table class="budget-compare-table">
+            <table class="budget-compare-table budget-unallocated-table">
                 <thead>
                 <tr>
                     <th><?= e(__('treasury.category')) ?></th>
