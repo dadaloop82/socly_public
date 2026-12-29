@@ -61,11 +61,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
-- **Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows, macOS
-  e Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web
+- **Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows e
+  Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web
   server né configurazione: doppio clic, si apre il browser, si compila il wizard. I dati stanno in
-  una cartella dell’utente (`%APPDATA%\Socly`, `~/Library/Application Support/Socly`,
-  `~/.local/share/socly`), il codice resta in sola lettura e gli aggiornamenti si fanno reinstallando
+  una cartella dell’utente (`%APPDATA%\Socly`, `~/.local/share/socly`), il codice resta in sola
+  lettura e gli aggiornamenti si fanno reinstallando
   la versione nuova. Funziona anche offline (aggiornamenti, invio e-mail, ricerca RUNTS e geocodifica
   si disattivano da soli). Limiti: un solo operatore per installazione, edizione base senza add-on.
   Dettagli in `docs/DESKTOP.md`.
@@ -78,9 +78,9 @@ every 100 patches bump the series, and each bump is published to this rep come o
   verifica che risponda. Opzioni `--dir`, `--port`, `--url`, `--user`, `--branch`, `--with-ocr`,
   `--no-service`, `--check`, `--plan`.
 - **Installer pubblicati sulle release di questo repository**: ogni versione pubblica gli eseguibili
-  `SoclySetup-<ver>-windows-x64.exe`, `Socly-<ver>-macos-{aarch64,x86_64}.dmg`,
-  `socly_<ver>_amd64.deb` e gli archivi portatili, scaricabili senza account GitHub dalla pagina
-  delle release.
+  `SoclySetup-<ver>-windows-x64.exe`, `socly_<ver>_amd64.deb` e gli archivi portatili
+  (`socly-desktop-<ver>-windows-x86_64.zip`, `socly-desktop-<ver>-linux-x86_64.tar.gz`),
+  scaricabili senza account GitHub dalla pagina delle release.
 - **Le scadenze fiscali entrano nello Scadenzario**: ogni gruppo di ritenute da versare compare
   come scadenza alla data del suo F24 (tipo **Versare ritenute con F24**, importo e tipi di ritenuta
   nelle note) e sparisce da sola quando colleghi l’F24 in Ritenute fiscali; il calendario annuale

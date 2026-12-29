@@ -12,7 +12,7 @@ configuration, dedicated support, and optional paid add-ons are available separa
 
 | Where | How |
 |---|---|
-| **Your PC** (Windows, macOS, Linux) | Download the installer from [releases/latest](https://github.com/dadaloop82/socly_public/releases/latest): `SoclySetup-…-windows-x64.exe`, `Socly-…-macos-{aarch64,x86_64}.dmg`, `socly_…_amd64.deb` or the Linux `.tar.gz`. Bundled PHP + SQLite, no server, no configuration — details in [docs/DESKTOP.md](docs/DESKTOP.md) |
+| **Your PC** (Windows, Linux) | Download the installer from [releases/latest](https://github.com/dadaloop82/socly_public/releases/latest): `SoclySetup-…-windows-x64.exe`, `socly_…_amd64.deb` or the Linux `.tar.gz`. Bundled PHP + SQLite, no server, no configuration — details in [docs/DESKTOP.md](docs/DESKTOP.md) |
 | **A fresh VPS** (Debian/Ubuntu) | One command: `curl -fsSL https://raw.githubusercontent.com/dadaloop82/socly_public/main/bin/install/vps.sh \| sudo bash` — clones this repo, prepares PHP/MariaDB, database, `.env`, migrations and a `socly.service` systemd unit |
 | **Any machine you administer** | `sudo bash bin/install/linux.sh` · `bash bin/install/macos.sh` · `powershell -ExecutionPolicy Bypass -File bin\install\windows.ps1` |
 | **Your own web server** | `git clone`, `composer install --no-dev`, database, Apache/Nginx document root on `public/` — see [docs/INSTALLATION.md](docs/INSTALLATION.md) |
@@ -22,7 +22,7 @@ guided setup wizard, whose last step creates the association **Admin** account.
 
 ## Features
 
-- **Desktop edition**: Windows, macOS and Linux installers with the PHP runtime and a **SQLite**
+- **Desktop edition**: Windows and Linux installers with the PHP runtime and a **SQLite**
   database bundled — double-click, no server, works offline, data in your user folder
 - **Server edition** on MariaDB/MySQL, with a one-click installer for a VPS or a local machine
 - Member archive with configurable profile fields

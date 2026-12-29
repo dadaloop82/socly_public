@@ -14,14 +14,12 @@ needed:
 | System | File | Install |
 |---|---|---|
 | Windows 10/11 x64 | `SoclySetup-<ver>-windows-x64.exe` | Run it: no administrator rights, app in `%LOCALAPPDATA%\Programs\Socly`, Start Menu entry and uninstaller in *Apps* |
-| macOS (Apple silicon) | `Socly-<ver>-macos-aarch64.dmg` | Open the `.dmg` and drag `Socly.app` to *Applications* |
-| macOS (Intel) | `Socly-<ver>-macos-x86_64.dmg` | Same as above |
 | Linux x86_64 | `socly_<ver>_amd64.deb` | `sudo apt install ./socly_<ver>_amd64.deb` (installs `/opt/socly` + launcher `socly`) |
 | Linux x86_64 (portable) | `socly-desktop-<ver>-linux-x86_64.tar.gz` | Extract anywhere and run `./socly.sh` |
 
-macOS and Windows builds are unsigned (no paid certificates yet): on first start macOS asks you to
-allow it in *System Settings → Privacy & Security*, and Windows may show a SmartScreen warning
-(“More info → Run anyway”).
+The Windows build is unsigned (no paid certificate yet): Windows may show a SmartScreen warning
+(“More info → Run anyway”). On macOS there is no desktop installer yet: use the one-click script
+`bin/install/macos.sh` (Homebrew PHP + SQLite, see [INSTALLATION.md](INSTALLATION.md)).
 
 ## How it works
 
@@ -41,7 +39,6 @@ delivery, RUNTS lookup, geocoding on the map) simply degrade when the computer i
 | OS | Data folder |
 |---|---|
 | Windows | `%APPDATA%\Socly` |
-| macOS | `~/Library/Application Support/Socly` |
 | Linux | `$XDG_DATA_HOME/socly` or `~/.local/share/socly` |
 
 Inside: `storage/socly.sqlite` (database), `storage/uploads`, `storage/documents`, `storage/logs`,

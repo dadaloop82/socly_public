@@ -6,7 +6,7 @@ Step-by-step self-hosted installation guide for Socly.
 
 | I want… | Path |
 |---|---|
-| Socly on my PC, nothing to configure | **Desktop edition**: download the installer from [releases/latest](https://github.com/dadaloop82/socly_public/releases/latest) — Windows `.exe`, macOS `.dmg`, Linux `.deb`/`.tar.gz`. Bundled PHP + SQLite, no server. Details: [DESKTOP.md](DESKTOP.md) |
+| Socly on my PC, nothing to configure | **Desktop edition**: download the installer from [releases/latest](https://github.com/dadaloop82/socly_public/releases/latest) — Windows `.exe`, Linux `.deb`/`.tar.gz`. Bundled PHP + SQLite, no server. Details: [DESKTOP.md](DESKTOP.md) |
 | Socly on a fresh Debian/Ubuntu VPS | One command: `curl -fsSL https://raw.githubusercontent.com/dadaloop82/socly_public/main/bin/install/vps.sh \| sudo bash` |
 | Socly on a machine I administer | One-click scripts in `bin/install/`: `linux.sh`, `macos.sh`, `windows.ps1` (section below) |
 | Full control (Apache/Nginx, manual database) | Steps 1–7 in this guide |
