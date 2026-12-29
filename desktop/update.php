@@ -30,7 +30,8 @@ declare(strict_types=1);
  * asset of the public repository (`desktop-v<version>` tag, `socly-desktop-<version>-<target>`
  * archive). This script
  *
- *   1. resolves the newest `desktop-v*` release (GitHub API, no credentials: public repo),
+ *   1. resolves the newest `desktop-v*` release (GitHub API, no credentials: public repo; the
+ *      pages are merged because the list is ordered by tag name, not by version),
  *   2. compares it with the running `VERSION`,
  *   3. resolves the SHA-256 of the archive for this machine's target and downloads it: the
  *      release `SHA256SUMS` asset (signed by `SHA256SUMS.sig` when `desktop/ota_key.php` carries
@@ -52,7 +53,9 @@ require_once __DIR__ . '/support.php';
 
 /** Public repository holding the desktop releases (assets are downloadable without an account). */
 const UPDATE_REPO = 'dadaloop82/socly_public';
-const UPDATE_PAGE_SIZE = 30;
+const UPDATE_PAGE_SIZE = 100;
+/** Pages read at most when a page comes back full (GitHub caps `per_page` at 100). */
+const UPDATE_MAX_PAGES = 3;
 /** Code trees kept under `<data>/versions`: the active one and the rollback target. */
 const UPDATE_KEEP_VERSIONS = 2;
 const UPDATE_DISK_FACTOR = 3;
@@ -176,6 +179,42 @@ function update_asset_pick(array $release, string $version, string $target): ?ar
         ];
     }
     return null;
+}
+
+/**
+ * Remaining pages of the releases endpoint (page 1 is already loaded).
+ *
+ * The endpoint lists the releases by tag name, not by version — `desktop-v1.17.9` comes before
+ * `desktop-v1.17.31` and a new series (`desktop-v1.18.1`) sorts below every `1.17.x`. A full page
+ * therefore does not mean the whole channel has been seen: the following pages are merged until
+ * one comes back short, an error is ignored (what has been read is still usable).
+ *
+ * @param list<array<string,mixed>> $first
+ * @return list<array<string,mixed>>
+ */
+function update_releases_more(array $first, string $url): array
+{
+    $all = $first;
+    $separator = str_contains($url, '?') ? '&' : '?';
+    for ($page = 2; $page <= UPDATE_MAX_PAGES; $page++) {
+        $response = desktop_http($url . $separator . 'page=' . $page, 15.0);
+        if ($response['status'] !== 200) {
+            break;
+        }
+        $batch = json_decode($response['body'], true);
+        if (!is_array($batch)) {
+            break;
+        }
+        foreach ($batch as $release) {
+            if (is_array($release)) {
+                $all[] = $release;
+            }
+        }
+        if (count($batch) < UPDATE_PAGE_SIZE) {
+            break;
+        }
+    }
+    return $all;
 }
 
 /**
@@ -469,6 +508,11 @@ $releases = json_decode($response['body'], true);
 if (!is_array($releases)) {
     desktop_row_emit('update_check', 'fail', ['text' => 'upd_manifest_bad', 'params' => ['error' => 'JSON']], $started);
     exit(1);
+}
+if (count($releases) >= UPDATE_PAGE_SIZE) {
+    // The list is not ordered by version: a full page means the newest release may be on a
+    // following page.
+    $releases = update_releases_more($releases, update_releases_url());
 }
 $release = update_release_pick($releases, $target);
 if ($release === null) {
