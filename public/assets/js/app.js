@@ -20560,6 +20560,24 @@ function initTreasuryWithholding(scope = document) {
     if (previewNetEl) previewNetEl.textContent = formatMoney(net);
     if (previewGrossEl) previewGrossEl.textContent = formatMoney(gross);
   };
+  // Kind of withholding: switching it proposes its usual rate (20% professional, 4% INPS/INAIL)
+  // only while the operator has not typed a rate of their own.
+  const kindSelect = card.querySelector('[data-treasury-withholding-kind]');
+  const kindSuggestedRate = () => {
+    if (!(kindSelect instanceof HTMLSelectElement)) return '';
+    const option = kindSelect.options[kindSelect.selectedIndex];
+    return option instanceof HTMLOptionElement ? (option.dataset.rate || '') : '';
+  };
+  let lastSuggestedRate = kindSuggestedRate();
+  kindSelect?.addEventListener('change', () => {
+    const next = kindSuggestedRate();
+    const current = rateInput instanceof HTMLInputElement ? rateInput.value.trim() : '';
+    if (next !== '' && (current === '' || current === lastSuggestedRate) && rateInput instanceof HTMLInputElement) {
+      rateInput.value = next;
+    }
+    lastSuggestedRate = next;
+    recalc();
+  });
   toggle?.addEventListener('change', () => {
     if (fields instanceof HTMLElement) fields.hidden = !(toggle instanceof HTMLInputElement && toggle.checked);
     recalc();

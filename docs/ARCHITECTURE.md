@@ -273,6 +273,23 @@ page), so a click (or Enter) opens exactly that member / movement / budget / lis
 path, no link for the own badge, for idle sessions, for unknown paths or when the viewer could not open
 the page anyway. Switching tab or section inside a page (hash change) publishes the new screen at once.
 
+## Tax withholdings (Ritenute fiscali)
+
+`GET /treasury/f24` (permission `treasury.view`, opened by the button in the cash book) is the
+“Ritenute fiscali” section: `TreasuryService::f24Section()` feeds four blocks — the totals of the
+exercise (`withholdingOverview()`), the year broken down by kind of withholding (`withholding_kind`,
+migration `078`: professional 20%, IRPEF, INPS/INAIL, prizes, other), the withholdings still waiting
+for an F24 grouped by due day (`withholdingDueDate()`: the 16th of the next month, the 20th in
+August, the Monday after a weekend) with the movements that may settle them
+(`withholdingF24Candidates()`), and the F24 already paid with the withholding each one settles.
+`withholdingCalendar()` lists the annual tax deadlines (Certificazione Unica 16 March, RUNTS balance
+sheet 30 June, Redditi ENC 30 September, Modello 770 31 October) and marks the ones the previous
+exercise's withholdings make relevant. Linking (`linkWithholdingF24()` / `unlinkWithholdingF24()`)
+writes `f24_for_movement_id` and is audited, so the gross counts once in the budget while both
+debits stay in the cash book. In the movement form the kind selector (`data-treasury-withholding-kind`)
+proposes the usual rate of the chosen nature (20% professional, 4% INPS/INAIL) until the operator
+types one of their own.
+
 ## Budgets
 
 `/budgets` (menu **Bilanci**) hosts three tabs — `data-budget-tabs` in the markup, active tab kept in

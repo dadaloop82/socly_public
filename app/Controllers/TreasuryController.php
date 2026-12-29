@@ -1306,9 +1306,9 @@ final class TreasuryController extends BaseController
     }
 
     /**
-     * “F24 e ritenute”: the page the button at the top of the cash book opens. Withholdings still
-     * waiting for their F24 (grouped by the due day, with the payments that may settle them) and
-     * the F24 already paid in the exercise, each with the withholding it pays.
+     * “Ritenute fiscali”: the page the button at the top of the cash book opens. The year by kind
+     * of withholding, the withholdings still waiting for their F24 (grouped by the due day, with
+     * the payments that may settle them), the F24 already paid and the annual tax deadlines.
      */
     public function f24(Request $request): void
     {

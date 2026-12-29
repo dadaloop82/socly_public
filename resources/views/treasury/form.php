@@ -78,6 +78,7 @@ if ($old !== []) {
             ? (string) (float) $movement['withholding_rate']
             : '',
         'withholding_base' => (string) ($movement['withholding_base'] ?? '') === 'gross' ? 'gross' : 'net',
+        'withholding_kind' => (string) ($movement['withholding_kind'] ?? ''),
         'payment_method' => (string) ($movement['payment_method'] ?? ''),
         'account' => (string) ($movement['account'] ?? ''),
         'transfer_account' => (string) ($movement['transfer_account'] ?? ''),
@@ -110,6 +111,8 @@ if ($old !== []) {
         // professional withholding (the operator still types whatever applies, e.g. 4%).
         'withholding_rate' => '20',
         'withholding_base' => 'net',
+        // The usual professional withholding: the kind proposes its 20% as soon as the box is ticked.
+        'withholding_kind' => \Socly\Services\TreasuryService::WITHHOLDING_KIND_DEFAULT,
         'payment_method' => '',
         'account' => '',
         'transfer_account' => '',

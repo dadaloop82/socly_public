@@ -29,6 +29,22 @@ every 100 patches bump the series, and each bump is published to this rep come o
   della Panoramica ordini — la query sugli articoli usava un solo segnaposto per titolo e ASIN e
   veniva rifiutata, quindi gli ordini trovati per articolo restavano fuori dal filtro.
 
+### Changed
+
+- **«Ritenute fiscali» al posto di «F24 e ritenute»**: la sezione si chiama ora **Ritenute fiscali**
+  e non riguarda più solo la ritenuta d’acconto del 20%. Ogni ritenuta ha un **tipo** — ritenuta
+  d’acconto 20% (prestazioni occasionali e autonomi), IRPEF e addizionali (dipendenti e co.co.co.),
+  contributi INPS/INAIL, ritenuta su premi e vincite, altra ritenuta — scelto nel movimento e
+  proposto con l’aliquota abituale (20% o 4%). La pagina mostra i totali dell’esercizio, il peso di
+  ogni tipo con quanto resta da versare, i versamenti da fare raggruppati per scadenza con il
+  conto alla rovescia («tra 5 giorni», «scaduta da 3 giorni»), gli F24 già collegati e le
+  **scadenze fiscali dell’anno** (Certificazione Unica 16 marzo, deposito bilancio RUNTS 30 giugno,
+  Modello Redditi ENC 30 settembre, Modello 770 31 ottobre, con l’indicazione di quali ti
+  riguardano in base alle ritenute dell’anno prima), più un riepilogo delle altre imposte dell’APS
+  (IRES, IRAP, IVA, bolli/registro/IMU/TARI/SIAE).
+- **Scadenza F24 più precisa**: il versamento è dovuto il 16 del mese successivo al pagamento, ma
+  ad agosto si va al 20 e se il 16 cade di sabato o domenica si slitta al lunedì successivo.
+
 ### Added
 
 - **«Decreto ente pubblico» nel preventivo**: il box del preventivo ospita ora i dati del contributo

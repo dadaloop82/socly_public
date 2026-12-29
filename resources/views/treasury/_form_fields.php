@@ -668,6 +668,23 @@ if ($withholdingRate === '') {
     // none, shows the usual 20% straight away (what gets typed is still what gets saved).
     $withholdingRate = '20';
 }
+// Kind of withholding (professional 20%, IRPEF, INPS/INAIL, prizes, other): the slug list lives in
+// the service, the labels in the translations. The two kinds with a fixed usual rate carry it on
+// the option (`data-rate`), so the form JS can propose it when the operator switches kind.
+$withholdingKind = \Socly\Services\TreasuryService::withholdingKind((string) ($values['withholding_kind'] ?? ''));
+$withholdingKindOptions = [];
+foreach (\Socly\Services\TreasuryService::WITHHOLDING_KINDS as $withholdingKindSlug) {
+    $withholdingKindOption = [
+        'value' => $withholdingKindSlug,
+        'label' => (string) __('treasury.withholding_kind_' . $withholdingKindSlug),
+    ];
+    if ($withholdingKindSlug === 'professionista') {
+        $withholdingKindOption['attrs'] = ['data-rate' => '20'];
+    } elseif ($withholdingKindSlug === 'contributi') {
+        $withholdingKindOption['attrs'] = ['data-rate' => '4'];
+    }
+    $withholdingKindOptions[] = $withholdingKindOption;
+}
 ?>
 <section class="tmf-card" data-treasury-withholding-card data-treasury-expense-fields
     data-msg-withholding-formula="<?= e(__('treasury.withholding_formula', ['net' => ':net', 'tax' => ':tax', 'gross' => ':gross'])) ?>"
@@ -689,6 +706,16 @@ if ($withholdingRate === '') {
         ]) ?>
     </div>
     <div class="treasury-invoice-block" data-treasury-withholding-fields <?= $hasWithholding ? '' : 'hidden' ?>>
+        <?= field('select', [
+            'name' => 'withholding_kind',
+            'id' => 'withholding-kind',
+            'label' => (string) __('treasury.withholding_kind_label'),
+            'value' => $withholdingKind,
+            'hint' => (string) __('treasury.withholding_kind_hint'),
+            'include_empty' => false,
+            'options' => $withholdingKindOptions,
+            'attrs' => ['data-treasury-withholding-kind' => true],
+        ]) ?>
         <div class="tmf-grid tmf-grid--2 tmf-grid--top">
             <?= field('radio_cards', [
                 'name' => 'withholding_base',

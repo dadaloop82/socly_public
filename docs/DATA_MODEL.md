@@ -121,17 +121,24 @@ Cash book rows: `movement_date`, `direction` (`income` / `expense` / `transfer`)
 
 Withholding tax and F24: `withholding` + `withholding_rate` + `withholding_base` (`net` / `gross`)
 with `withholding_amount` and `gross_amount` mark an outgoing movement whose wallet payment is the
-**net** `amount` while the cost the budget counts is the **gross**; `f24_for_movement_id`
-(migration `076`, unique so one F24 settles one withholding) points the F24 payment row at the
-movement whose tax it pays, so the same expense is never counted twice. `budget_item_prev_year`
-keeps a cost centre of the previous year's preventivo (a January invoice that closes last year).
-The two readings live in `TreasuryService`: `BUDGET_AMOUNT_SQL` (gross — budget reading) and
-`BUDGET_ROW_SQL` (drops the F24 rows); wallet balances, opening positions and the cash statement
-keep reading the plain `amount` with the F24 included. Migration `075` adds the FULLTEXT index
-over every text column (`SEARCH_TEXT_COLUMNS`, `buildSearchWhere()`). The ledger search also looks
-at the linked member's name (`appendMemberNameSearch()`): first and last name are two separate
-`member_field_values` rows, so every word typed must hit one of the two names of the same member —
-“Elena Conti” and “Conti Elena” both find the movements, and the surname alone still does.
+**net** `amount` while the cost the budget counts is the **gross**; `withholding_kind` (migration
+`078`) is the nature of the withheld tax — `professionista` (20% on services and professionals),
+`dipendenti` (IRPEF and surcharges on wages), `contributi` (INPS/INAIL), `premi` (prizes and
+winnings), `altro`; the slugs live in `TreasuryService::WITHHOLDING_KINDS` and the labels in the
+translations (`treasury.withholding_kind_<slug>`), an unknown value falls back to the professional
+one (`withholdingKind()`). `f24_for_movement_id` (migration `076`, unique so one F24 settles one
+withholding) points the F24 payment row at the movement whose tax it pays, so the same expense is
+never counted twice. `budget_item_prev_year` keeps a cost centre of the previous year's preventivo
+(a January invoice that closes last year). The two readings live in `TreasuryService`:
+`BUDGET_AMOUNT_SQL` (gross — budget reading) and `BUDGET_ROW_SQL` (drops the F24 rows); wallet
+balances, opening positions and the cash statement keep reading the plain `amount` with the F24
+included. The due day of the F24 is `withholdingDueDate()`: the 16th of the month after the
+payment, the 20th in August, the Monday after when that day falls on a weekend. Migration `075`
+adds the FULLTEXT index over every text column (`SEARCH_TEXT_COLUMNS`, `buildSearchWhere()`). The
+ledger search also looks at the linked member's name (`appendMemberNameSearch()`): first and last
+name are two separate `member_field_values` rows, so every word typed must hit one of the two
+names of the same member — “Elena Conti” and “Conti Elena” both find the movements, and the
+surname alone still does.
 
 Treasury categories are the built-in list plus `treasury.custom_categories` in the component config
 (`[{slug, label}]`). New categories can be created on the fly from movements, documents, deadlines

@@ -95,6 +95,17 @@ final class TreasuryService
     public const BUDGET_AMOUNT_SQL = 'CASE WHEN withholding = 1 AND gross_amount IS NOT NULL THEN gross_amount ELSE amount END';
 
     /**
+     * Nature of the tax withheld on a payment (`withholding_kind`). Not every withholding is the
+     * 20% on a professional's invoice: wages carry IRPEF, collaborators carry INPS/INAIL, prize
+     * draws carry their own withholding. Slugs only — the label lives in the translations
+     * (`treasury.withholding_kind_<slug>`), the order here is the order of the breakdown.
+     */
+    public const WITHHOLDING_KINDS = ['professionista', 'dipendenti', 'contributi', 'premi', 'altro'];
+
+    /** Kind a withholding takes when nothing else is said: the usual 20% professional rate. */
+    public const WITHHOLDING_KIND_DEFAULT = 'professionista';
+
+    /**
      * Rows that count as a cost or a revenue of their own. The movement that pays the F24 of a
      * withholding (`f24_for_movement_id`) is money leaving the wallet (cash book: yes) but not a
      * second cost: the gross of the movement it settles already carries the tax.
@@ -3950,6 +3961,8 @@ final class TreasuryService
      *
      * @return array{
      *   rows:list<array<string,mixed>>,
+     *   count:int,
+     *   by_kind:list<array{kind:string,count:int,amount:float}>,
      *   tax_total:float,
      *   f24_paid_total:float,
      *   outstanding_total:float,
@@ -3964,7 +3977,7 @@ final class TreasuryService
             $fetched = $this->db->fetchAll(
                 "SELECT m.id, m.movement_date, m.description, m.notes, m.beneficiary, m.member_id,
                         m.amount, m.gross_amount, m.withholding_rate, m.withholding_amount,
-                        m.account, m.category
+                        m.withholding_kind, m.account, m.category
                    FROM treasury_movements m
                   WHERE m.withholding = 1
                     AND m.direction = 'expense'
@@ -3998,6 +4011,10 @@ final class TreasuryService
         }
         $taxTotal = 0.0;
         $rows = [];
+        $byKind = [];
+        foreach (self::WITHHOLDING_KINDS as $kind) {
+            $byKind[$kind] = ['kind' => $kind, 'count' => 0, 'amount' => 0.0];
+        }
         foreach ($fetched as $row) {
             $tax = round((float) ($row['withholding_amount'] ?? 0), 2);
             $net = round((float) ($row['amount'] ?? 0), 2);
@@ -4005,12 +4022,25 @@ final class TreasuryService
             $row['tax'] = $tax;
             $row['net'] = $net;
             $row['gross'] = round((float) ($row['gross_amount'] ?? ($tax + $net)), 2);
+            $row['kind'] = self::withholdingKind((string) ($row['withholding_kind'] ?? ''));
+            $byKind[$row['kind']]['count']++;
+            $byKind[$row['kind']]['amount'] += $tax;
             $row['due_date'] = self::withholdingDueDate((string) ($row['movement_date'] ?? ''));
             $row['f24'] = $links[(int) $row['id']] ?? null;
             // Same-amount outgoing movements around the due day: what the “collega F24” select
             // proposes before the operator has to go hunting for the movement id.
             $row['f24_candidates'] = $row['f24'] === null ? $this->withholdingF24Candidates((int) $row['id']) : [];
             $rows[] = $row;
+        }
+        // Breakdown of the exercise by kind of withholding (professional 20%, IRPEF, INPS/INAIL,
+        // prizes, other): the page shows the weight of each nature and what is still to pay.
+        $kindTotals = [];
+        foreach ($byKind as $entry) {
+            if ($entry['count'] < 1) {
+                continue;
+            }
+            $entry['amount'] = round((float) $entry['amount'], 2);
+            $kindTotals[] = $entry;
         }
 
         $unpaid = $this->unpaidWithholdingGroups();
@@ -4026,6 +4056,8 @@ final class TreasuryService
 
         return [
             'rows' => $rows,
+            'count' => count($rows),
+            'by_kind' => $kindTotals,
             'tax_total' => round($taxTotal, 2),
             'f24_paid_total' => round($f24PaidTotal, 2),
             'outstanding_total' => round(array_sum(array_column($unpaid, 'amount')), 2),
@@ -4035,19 +4067,24 @@ final class TreasuryService
     }
 
     /**
-     * “F24 e ritenute”: the section opened by the button at the top of the cash book. It answers
-     * two questions: which F24 are still to be paid — every withholding without a payment, grouped
-     * by the day the form is due, oldest first, with the movements that may pay it — and which F24
-     * have already been paid in the exercise, each with the withholding it settles.
+     * “Ritenute fiscali”: the section opened by the button at the top of the cash book. It answers
+     * three questions: how much each kind of withholding weighs in the exercise and what is still
+     * to pay, which F24 are still due — every withholding without a payment, grouped by the day
+     * the form is due, oldest first, with the movements that may pay it — and which F24 have
+     * already been paid, each with the withholding it settles. The annual tax deadlines that come
+     * with the withholdings close the page.
      *
      * @param int $year exercise the paid F24 are read for (the payable list is always complete)
      * @return array{
      *   year:int,
+     *   today:string,
      *   overview:array<string,mixed>,
-     *   payable:list<array{due_date:string,amount:float,count:int,overdue:bool,rows:list<array<string,mixed>>}>,
+     *   kinds:list<array{kind:string,count:int,amount:float,outstanding:float,outstanding_count:int}>,
+     *   payable:list<array{due_date:string,amount:float,count:int,overdue:bool,days:int,rows:list<array<string,mixed>>}>,
      *   payable_total:float,
      *   paid:list<array<string,mixed>>,
-     *   paid_total:float
+     *   paid_total:float,
+     *   calendar:list<array{key:string,date:string,applies:bool,count:int}>
      * }
      */
     public function f24Section(int $year): array
@@ -4058,7 +4095,7 @@ final class TreasuryService
             $unpaid = $this->db->fetchAll(
                 "SELECT m.id, m.movement_date, m.description, m.beneficiary, m.notes, m.member_id,
                         m.amount, m.gross_amount, m.withholding_rate, m.withholding_amount,
-                        m.account, m.category
+                        m.withholding_kind, m.account, m.category
                    FROM treasury_movements m
                   WHERE m.withholding = 1
                     AND m.direction = 'expense'
@@ -4075,16 +4112,19 @@ final class TreasuryService
         }
         $today = date('Y-m-d');
         $groups = [];
+        $kindPending = [];
         foreach ($unpaid as $row) {
             $tax = round((float) ($row['withholding_amount'] ?? 0), 2);
             $net = round((float) ($row['amount'] ?? 0), 2);
             $dueDate = self::withholdingDueDate((string) ($row['movement_date'] ?? ''));
             $groupKey = $dueDate !== '' ? $dueDate : '9999-12-31';
+            $days = $dueDate !== '' ? (int) round((strtotime($dueDate) - strtotime($today)) / 86400) : 0;
             if (!isset($groups[$groupKey])) {
                 $groups[$groupKey] = [
                     'due_date' => $dueDate,
                     'amount' => 0.0,
                     'count' => 0,
+                    'days' => $days,
                     'overdue' => $dueDate !== '' && $dueDate < $today,
                     'rows' => [],
                 ];
@@ -4094,8 +4134,11 @@ final class TreasuryService
             $row['tax'] = $tax;
             $row['net'] = $net;
             $row['gross'] = round((float) ($row['gross_amount'] ?? ($tax + $net)), 2);
+            $row['kind'] = self::withholdingKind((string) ($row['withholding_kind'] ?? ''));
             $row['due_date'] = $dueDate;
             $row['overdue'] = $dueDate !== '' && $dueDate < $today;
+            $kindPending[$row['kind']]['amount'] = ($kindPending[$row['kind']]['amount'] ?? 0.0) + $tax;
+            $kindPending[$row['kind']]['count'] = ($kindPending[$row['kind']]['count'] ?? 0) + 1;
             // Same-amount outgoing movements around the due day: what the “Collega F24” select
             // proposes before the operator has to go hunting for the movement id.
             $row['f24_candidates'] = $this->withholdingF24Candidates((int) $row['id']);
@@ -4107,6 +4150,30 @@ final class TreasuryService
             $group['amount'] = round((float) $group['amount'], 2);
             $payable[] = $group;
         }
+        // One row per kind of withholding: the weight in the exercise (the year's withholdings,
+        // paid or not) and what still waits for its F24 (the pending list may span exercises, the
+        // December withholdings are paid in January).
+        $kinds = [];
+        foreach (self::WITHHOLDING_KINDS as $kind) {
+            $yearEntry = ['count' => 0, 'amount' => 0.0];
+            foreach ($overview['by_kind'] as $entry) {
+                if ((string) ($entry['kind'] ?? '') === $kind) {
+                    $yearEntry = ['count' => (int) ($entry['count'] ?? 0), 'amount' => (float) ($entry['amount'] ?? 0)];
+                    break;
+                }
+            }
+            $pendingEntry = $kindPending[$kind] ?? ['count' => 0, 'amount' => 0.0];
+            if ($yearEntry['count'] < 1 && (int) $pendingEntry['count'] < 1) {
+                continue;
+            }
+            $kinds[] = [
+                'kind' => $kind,
+                'count' => $yearEntry['count'],
+                'amount' => round((float) $yearEntry['amount'], 2),
+                'outstanding' => round((float) $pendingEntry['amount'], 2),
+                'outstanding_count' => (int) $pendingEntry['count'],
+            ];
+        }
         // F24 paid during the exercise, whichever exercise the withholding belongs to (the December
         // withholdings are paid in January).
         try {
@@ -4115,7 +4182,7 @@ final class TreasuryService
                         p.id AS parent_id, p.movement_date AS parent_date,
                         p.description AS parent_description, p.beneficiary AS parent_beneficiary,
                         p.amount AS parent_net, p.withholding_amount AS parent_tax,
-                        p.withholding_rate AS parent_rate
+                        p.withholding_rate AS parent_rate, p.withholding_kind AS parent_kind
                    FROM treasury_movements f
                    LEFT JOIN treasury_movements p ON p.id = f.f24_for_movement_id
                   WHERE f.f24_for_movement_id IS NOT NULL
@@ -4134,6 +4201,7 @@ final class TreasuryService
             $tax = round((float) ($row['parent_tax'] ?? 0), 2);
             $row['amount'] = $amount;
             $row['parent_tax'] = $tax;
+            $row['parent_kind'] = self::withholdingKind((string) ($row['parent_kind'] ?? ''));
             $row['account_label'] = $this->accountLabel((string) ($row['account'] ?? ''));
             // The form should pay exactly the withheld tax: flag the rows that do not, the link is
             // still kept (partial payments and roundings happen).
@@ -4144,11 +4212,49 @@ final class TreasuryService
 
         return [
             'year' => $year,
+            'today' => $today,
             'overview' => $overview,
+            'kinds' => $kinds,
             'payable' => $payable,
             'payable_total' => round(array_sum(array_column($payable, 'amount')), 2),
             'paid' => $paid,
             'paid_total' => round($paidTotal, 2),
+            'calendar' => $this->withholdingCalendar($year),
+        ];
+    }
+
+    /**
+     * The annual deadlines that come with a withholding, for the exercise: the Certificazione
+     * Unica and the Modello 770 only concern a year whose previous exercise had at least one
+     * withholding, the RUNTS balance sheet comes back every year, while the Redditi ENC depends
+     * on a commercial activity the cash book cannot know — it stays as a reminder.
+     *
+     * @return list<array{key:string,date:string,applies:bool,count:int}>
+     */
+    public function withholdingCalendar(int $year): array
+    {
+        $previous = 0;
+        [$from, $to] = $this->yearBounds($year - 1);
+        try {
+            $previous = (int) ($this->db->fetch(
+                "SELECT COUNT(*) AS total
+                   FROM treasury_movements
+                  WHERE withholding = 1
+                    AND direction = 'expense'
+                    AND superseded_at IS NULL
+                    AND movement_date >= :year_from AND movement_date < :year_to",
+                ['year_from' => $from, 'year_to' => $to]
+            )['total'] ?? 0);
+        } catch (\Throwable) {
+            // Column missing (migration not applied yet): no withholding can be counted.
+            $previous = 0;
+        }
+
+        return [
+            ['key' => 'cu', 'date' => sprintf('%04d-03-16', $year), 'applies' => $previous > 0, 'count' => $previous],
+            ['key' => 'bilancio_runts', 'date' => sprintf('%04d-06-30', $year), 'applies' => true, 'count' => 0],
+            ['key' => 'redditi_enc', 'date' => sprintf('%04d-09-30', $year), 'applies' => false, 'count' => 0],
+            ['key' => 'model_770', 'date' => sprintf('%04d-10-31', $year), 'applies' => $previous > 0, 'count' => $previous],
         ];
     }
 
@@ -4190,7 +4296,10 @@ final class TreasuryService
 
     /**
      * Day an F24 paying the withholding of a movement is due: the 16th of the following month
-     * (month + 1, same convention for every month; December falls on 16 January of the next year).
+     * (month + 1, same convention for every month; December falls on 16 January of the next
+     * year). Two rules move it: in August the deadline slides to the 20th, and a 16th (or a 20th)
+     * falling on a Saturday or a Sunday moves to the Monday after — the same calendar the
+     * Agenzia delle Entrate publishes, so the countdown the page shows is never a day early.
      */
     public static function withholdingDueDate(string $movementDate): string
     {
@@ -4204,7 +4313,27 @@ final class TreasuryService
             $month = 1;
             $year++;
         }
-        return sprintf('%04d-%02d-16', $year, $month);
+        $day = $month === 8 ? 20 : 16;
+        $due = sprintf('%04d-%02d-%02d', $year, $month, $day);
+        $timestamp = strtotime($due);
+        if ($timestamp === false) {
+            return $due;
+        }
+        $weekday = (int) date('N', $timestamp);
+        if ($weekday >= 6) {
+            $timestamp = (int) strtotime('+' . (8 - $weekday) . ' days', $timestamp);
+        }
+        return date('Y-m-d', $timestamp);
+    }
+
+    /**
+     * The kind a withholding belongs to: an unknown slug falls back to the usual professional
+     * withholding, so the breakdown of the page never shows a blank row.
+     */
+    public static function withholdingKind(string $kind): string
+    {
+        $kind = strtolower(trim($kind));
+        return in_array($kind, self::WITHHOLDING_KINDS, true) ? $kind : self::WITHHOLDING_KIND_DEFAULT;
     }
 
     /**
@@ -6697,9 +6826,13 @@ final class TreasuryService
         $withholding = !$isTransfer && $direction === 'expense' && !empty($input['has_withholding']);
         $withholdingRate = null;
         $withholdingBase = null;
+        $withholdingKind = null;
         $withholdingAmount = null;
         $grossAmount = null;
         if ($withholding) {
+            // The kind is the nature of the tax (professional 20%, IRPEF, INPS/INAIL, prizes):
+            // an unknown or missing value falls back to the usual professional withholding.
+            $withholdingKind = self::withholdingKind((string) ($input['withholding_kind'] ?? ''));
             $rateRaw = str_replace(',', '.', trim((string) ($input['withholding_rate'] ?? '')));
             $withholdingRate = is_numeric($rateRaw) ? round((float) $rateRaw, 2) : 0.0;
             if ($withholdingRate <= 0 || $withholdingRate >= 100) {
@@ -6917,6 +7050,7 @@ final class TreasuryService
                 'withholding' => $withholding ? 1 : 0,
                 'withholding_rate' => $withholding ? $withholdingRate : null,
                 'withholding_base' => $withholding ? $withholdingBase : null,
+                'withholding_kind' => $withholding ? $withholdingKind : null,
                 'withholding_amount' => $withholding ? $withholdingAmount : null,
                 'gross_amount' => $withholding ? $grossAmount : null,
                 'description' => $description,
