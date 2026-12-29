@@ -184,13 +184,17 @@ awarded, grant share, optional volunteer quota (rate + base `admitted` / `planne
 cover in cash (`admitted_expense − quota`, `decreeFigures()['admitted_net']`) but
 never enters the cash book. The figures surface in three places: the per-card band of `/budgets`
 (`.budget-card-decree`, with a pencil that jumps to the block), the block on the budget page (which
-also prints `Spesa ammessa − preventivo`, i.e. what the body did not recognise), and the 4-KPI
-comparison on `/budgets/{id}/compare?quota=0|1` (preventivo + that difference · ammesso + contributo
-and its share of the admitted expense · consuntivo di cassa · scarto), where the “scarto” is the
-year's cash expense (`yearCashTotals()`, `amount` with the F24 included) minus the expense to cover.
-The comparison closes with one plain sentence (`.budget-decree-gap-hint`, `decree_compare_gap_under`
-/ `…_over`): how much documented expense is still missing to reach the ceiling, or how much was spent
-above it and therefore stays with the association.
+also prints `Spesa ammessa − preventivo`, i.e. what the body did not recognise), and the KPI band of
+the comparison on `/budgets/{id}/compare?quota=0|1` (preventivo + that difference · ammesso + contributo
+and its share of the admitted expense · quota volontari with its own amount and whether it is counted
+· consuntivo di cassa, i.e. every expense of the year, project or not · scarto), where the “scarto” is
+the expense to cover minus the year's cash expense (`yearCashTotals()`, `amount` with the F24
+included): negative when the year went past the ceiling, positive when documented expense is still
+missing. A badge next to the quota toggle (`.budget-decree-quota-state`) says whether the volunteer
+quota is counted, so the ceiling on show is never ambiguous. The comparison closes with one plain
+sentence (`.budget-decree-gap-hint`, `decree_compare_gap_under` / `…_over`): how much documented
+expense is still missing to reach the ceiling, or how much was spent above it and therefore stays
+with the association.
 
 Cash vs budget reading: cost figures read `TreasuryService::BUDGET_AMOUNT_SQL` (gross of the
 withholding) and skip the F24 rows with `BUDGET_ROW_SQL`; balances, opening positions and the cash

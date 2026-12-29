@@ -222,7 +222,8 @@ volunteer quota is a **figurative** cost — it lowers the expense still to be c
 money (`admitted_expense − quota`, `admitted_net`) and never enters the cash book; the grant is the
 funding side of the same decree, shown next to the admitted expense. Read by
 `BudgetService::decreeFigures()` / `saveDecree()` / `yearCashTotals()`, used by the budget cards,
-the budget page and the comparison (“scarto” = consuntivo cash expense − expense to cover).
+the budget page and the comparison (“scarto” = expense to cover − consuntivo cash expense, negative
+when the year went past the ceiling).
 
 ### user_widget_layouts
 Per-user chart layout for the dashboard, statistics and treasury card grids: `user_id`, `context`
