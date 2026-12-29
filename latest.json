@@ -1,11 +1,12 @@
 {
-    "version": "1.16.91",
-    "released_at": "2026-12-29T18:43:56+00:00",
+    "version": "1.16.93",
+    "released_at": "2026-12-29T18:52:13+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
     "install_guide_url": "https://github.com/dadaloop82/socly_public/blob/main/README.md#updates",
     "changelog": [
+        "**Nessuna assegnazione automatica del centro di costo / progetto**: un movimento senza progetto non viene più agganciato da solo a una voce del preventivo in base alla categoria — né salvando, né modificando in blocco…",
         "**Movimenti tolti dal preventivo** (centro di costo / progetto): togliendo il centro di costo/progetto da un movimento — «Nessun progetto specifico — gestione ordinaria» — il movimento usciva dai capitoli del preventi…",
         "**Ricerca movimenti per nome del socio**: scrivendo **nome e cognome** («Elena Conti», «Conti Elena», con o senza virgola) il movimento non veniva trovato, perché nome e cognome stanno in due campi separati e la ricer…",
         "**Modello D (RUNTS) e ritenute d’acconto**: una fattura con ritenuta veniva contata due volte — l’uscita al netto del pagamento e, in più, il versamento F24 della ritenuta letto come seconda uscita. Ora il rendiconto …",
@@ -16,7 +17,6 @@
         "**Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows, macOS e Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web server né configu…",
         "**Database SQLite**: lo schema MySQL/MariaDB viene tradotto in una copia SQLite generata (`database/migrations_sqlite/`) e le funzioni MySQL usate dall’app (`YEAR`, `DATE_FORMAT`, `IF`, `CONCAT_WS`, `FIELD`, …) sono e…",
         "**Installazione VPS con un comando**: `bin/install/vps.sh` su una Debian/Ubuntu pulita scarica il repository in `/opt/socly`, prepara PHP, MariaDB, Composer, database, `.env` e migrazioni e attiva il servizio `socly.s…",
-        "**Installer pubblicati sulle release di questo repository**: ogni versione pubblica gli eseguibili `SoclySetup-<ver>-windows-x64.exe`, `Socly-<ver>-macos-{aarch64,x86_64}.dmg`, `socly_<ver>_amd64.deb` e gli archivi po…",
-        "**Le scadenze fiscali entrano nello Scadenzario**: ogni gruppo di ritenute da versare compare come scadenza alla data del suo F24 (tipo **Versare ritenute con F24**, importo e tipi di ritenuta nelle note) e sparisce d…"
+        "**Installer pubblicati sulle release di questo repository**: ogni versione pubblica gli eseguibili `SoclySetup-<ver>-windows-x64.exe`, `Socly-<ver>-macos-{aarch64,x86_64}.dmg`, `socly_<ver>_amd64.deb` e gli archivi po…"
     ]
 }

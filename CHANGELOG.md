@@ -10,6 +10,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Nessuna assegnazione automatica del centro di costo / progetto**: un movimento senza progetto
+  non viene più agganciato da solo a una voce del preventivo in base alla categoria — né salvando,
+  né modificando in blocco, né aprendo **Preventivo vs consuntivo**, né scegliendo la categoria nel
+  modulo. Resta fuori dai capitoli e compare in **Movimenti :year fuori dal preventivo** con il
+  motivo corrispondente («Nessun centro di costo assegnato», «Più voci con la stessa categoria»,
+  «Nessuna voce in preventivo» oppure «Escluso dal preventivo per scelta»); il centro di costo lo
+  assegna solo chi compila il movimento.
 - **Movimenti tolti dal preventivo** (centro di costo / progetto): togliendo il centro di
   costo/progetto da un movimento — «Nessun progetto specifico — gestione ordinaria» — il movimento
   usciva dai capitoli del preventivo ma spariva anche da **Movimenti :year fuori dal preventivo**,

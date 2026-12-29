@@ -20311,8 +20311,8 @@ function initTreasuryBudgetImpute(scope = document) {
     return first && first.value === '' ? String(first.textContent || '').trim() : '';
   };
   let loadedYear = '';
-  // The empty option means “Nessun progetto specifico — gestione ordinaria”: when the operator picks
-  // it, the category must not re-propose a line and the server must be told it was a deliberate choice.
+  // The empty option means “Nessun progetto specifico — gestione ordinaria”: picking it is a
+  // deliberate choice, so the server is told so (reason “Escluso dal preventivo per scelta”).
   let manualNone = String(select.value || '') === ''
     && explicitInput instanceof HTMLInputElement
     && explicitInput.value === '1';
@@ -20336,28 +20336,9 @@ function initTreasuryBudgetImpute(scope = document) {
     const checked = directionRadios.find((radio) => radio instanceof HTMLInputElement && radio.checked);
     return checked instanceof HTMLInputElement ? checked.value : '';
   };
+  // A cost centre is only ever what the operator picks: changing the category never fills the
+  // select by itself, the movement stays in “Movimenti :year fuori dal preventivo” until then.
   const proposeFromCategory = () => {
-    const target = active();
-    if (manualNone) {
-      // The operator chose “Nessun progetto”: keep it, whatever the category suggests.
-      syncTitle();
-      return;
-    }
-    const current = target.options[target.selectedIndex];
-    const currentCat = current ? String(current.dataset.category || '') : '';
-    // Keep a manual cost centre only when it already matches this category; otherwise propose again.
-    if (target.value && currentCat && currentCat === category.value) {
-      syncTitle();
-      return;
-    }
-    const matches = Array.from(target.options).filter(
-      (option) => option.dataset.category && option.dataset.category === category.value
-    );
-    if (matches.length === 1) {
-      target.value = matches[0].value;
-    } else if (!target.value || (currentCat && currentCat !== category.value)) {
-      target.value = '';
-    }
     syncTitle();
   };
   const rebuildOptions = (options, selected) => {

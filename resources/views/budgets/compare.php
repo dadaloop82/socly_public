@@ -306,7 +306,9 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                         ? (string) __('budget.unallocated_reason_excluded')
                         : ($reason === 'ambiguous'
                             ? (string) __('budget.unallocated_reason_ambiguous')
-                            : (string) __('budget.unallocated_reason_missing'));
+                            : ($reason === 'unassigned'
+                                ? (string) __('budget.unallocated_reason_unassigned')
+                                : (string) __('budget.unallocated_reason_missing')));
                     // “excluded” rows drill down to the movements left out of the budget on purpose.
                     $budgetFilter = $reason === 'excluded' ? '__excluded__' : '__none__';
                     ?>

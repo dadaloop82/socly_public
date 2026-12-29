@@ -2529,54 +2529,6 @@ final class TreasuryService
     }
 
     /**
-     * Link approved unallocated movements to the unique matching budget line for that year.
-     * Called when opening preventivo vs consuntivo so the actuals refresh without a manual re-save.
-     */
-    public function imputeUnallocatedByCategory(int $fiscalYear): int
-    {
-        if ($fiscalYear < 2000) {
-            return 0;
-        }
-        try {
-            $rows = $this->db->fetchAll(
-                "SELECT id, direction, category, movement_date
-                 FROM treasury_movements
-                 WHERE budget_item_id IS NULL
-                   AND budget_item_none = 0
-                   AND approved_at IS NOT NULL AND superseded_at IS NULL
-                   AND YEAR(movement_date) = :y
-                   AND direction IN ('income', 'expense')
-                   AND category IS NOT NULL AND TRIM(category) <> ''
-                 ORDER BY id ASC
-                 LIMIT 5000",
-                ['y' => $fiscalYear]
-            );
-        } catch (\Throwable) {
-            return 0;
-        }
-        $updated = 0;
-        foreach ($rows as $row) {
-            $resolved = $this->resolveBudgetItemId(
-                (string) ($row['category'] ?? ''),
-                (string) ($row['direction'] ?? ''),
-                (string) ($row['movement_date'] ?? '')
-            );
-            if ($resolved === null) {
-                continue;
-            }
-            $this->db->update(
-                'treasury_movements',
-                ['budget_item_id' => $resolved],
-                'id = :id AND budget_item_id IS NULL AND budget_item_none = 0',
-                ['id' => (int) ($row['id'] ?? 0)]
-            );
-            $updated++;
-        }
-
-        return $updated;
-    }
-
-    /**
      * “year · section · line” label of a budget line (summaries, movement card, similar changes):
      * the section always precedes the line, so two sections repeating a wording stay distinguishable.
      */
@@ -5356,22 +5308,10 @@ final class TreasuryService
                     $update['budget_item_none'] = 0;
                 }
             }
-            // Changing the category (or leaving the cost centre empty) should still feed the
-            // consuntivo when that category uniquely maps to one budget line for the year.
-            // A movement explicitly marked “Nessun progetto” is left alone.
+            // A cost centre is only ever a deliberate choice: a movement left without one is not
+            // imputed by category here — it stays in “Movimenti :year fuori dal preventivo”.
             $nextBudget = (int) ($update['budget_item_id'] ?? ($row['budget_item_id'] ?? 0));
-            $budgetNone = (int) ($update['budget_item_none'] ?? ($row['budget_item_none'] ?? 0)) === 1;
-            if ($nextBudget < 1 && !$budgetNone && (string) ($row['direction'] ?? '') !== 'transfer') {
-                $nextCategory = trim((string) ($update['category'] ?? ($row['category'] ?? '')));
-                $resolved = $this->resolveBudgetItemId(
-                    $nextCategory,
-                    (string) ($row['direction'] ?? 'expense'),
-                    (string) ($row['movement_date'] ?? '')
-                );
-                if ($resolved !== null) {
-                    $update['budget_item_id'] = $resolved;
-                }
-            } elseif ($nextBudget > 0 && (string) ($row['direction'] ?? '') !== 'transfer') {
+            if ($nextBudget > 0 && (string) ($row['direction'] ?? '') !== 'transfer') {
                 $nextCategory = trim((string) ($update['category'] ?? ($row['category'] ?? '')));
                 $movementDate = (string) ($row['movement_date'] ?? '');
                 $prevYearItem = $this->isPrevYearBudgetItem($nextBudget, $movementDate);
@@ -6584,20 +6524,10 @@ final class TreasuryService
                         $update['budget_item_prev_year'] = $prevYearItem ? 1 : 0;
                     }
                 } else {
+                    // No cost centre on the movement: nothing to align, and nothing imputed by
+                    // category — it stays outside the chapters until the operator picks a line.
                     $nextBudget = (int) ($row['budget_item_id'] ?? 0);
-                    if ($nextBudget < 1) {
-                        // A movement explicitly left without a cost centre stays that way.
-                        if ((int) ($row['budget_item_none'] ?? 0) !== 1) {
-                            $resolved = $this->resolveBudgetItemId(
-                                $nextCategory,
-                                (string) ($row['direction'] ?? 'expense'),
-                                $movementDate
-                            );
-                            if ($resolved !== null) {
-                                $update['budget_item_id'] = $resolved;
-                            }
-                        }
-                    } else {
+                    if ($nextBudget > 0) {
                         $prevYearItem = $this->isPrevYearBudgetItem($nextBudget, $movementDate);
                         $aligned = $this->coerceBudgetItemForDate(
                             $nextBudget,
@@ -7022,7 +6952,7 @@ final class TreasuryService
         $budgetItemRaw = trim((string) ($input['budget_item_id'] ?? ''));
         // “Nessun progetto specifico — gestione ordinaria” is an explicit choice: an empty select
         // posts the same value as a missing field, so the form marks the choice and the bulk sheet
-        // sends `__none__`. Both must beat the automatic imputation by category below.
+        // sends `__none__`; the flag keeps it recognisable (“Escluso dal preventivo per scelta”).
         $budgetItemNone = $budgetItemRaw === '__none__'
             || ((string) ($input['budget_item_explicit'] ?? '') === '1' && ($budgetItemRaw === '' || $budgetItemRaw === '0'));
         if ($budgetItemNone) {
@@ -7048,14 +6978,9 @@ final class TreasuryService
                 );
             }
         }
-        // Category alone should drive the consuntivo when it uniquely identifies a budget line
-        // for that year (the form JS does the same; the server must not rely on it).
-        if (!$isTransfer && $budgetItemId < 1 && !$budgetItemNone) {
-            $resolved = $this->resolveBudgetItemId((string) $categoryResult['key'], $direction, $date);
-            if ($resolved !== null) {
-                $budgetItemId = $resolved;
-            }
-        }
+        // No cost centre chosen: the movement keeps none. The category never assigns one — not in
+        // the form, not here — so it stays in “Movimenti :year fuori dal preventivo” until the
+        // operator picks a line or marks it “Nessun progetto specifico — gestione ordinaria”.
         return [
             'ok' => true,
             'data' => [
