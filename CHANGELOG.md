@@ -73,8 +73,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 - **Quota volontari inclusa / esclusa — due bottoni**: nel riquadro del decreto (confronto
   preventivo/consuntivo) l’etichetta e il pulsante «Escludi quota volontari» diventano **due
-  bottoni uguali**: quello **attivo è verde pieno** («Quota volontari inclusa» o «Quota volontari
-  esclusa», a seconda di come è letto il tetto), l’altro è il bottone che cambia lettura.
+  bottoni uguali**: quello **attivo è verde pieno** e mostra la lettura in corso, l’altro è il
+  bottone che la cambia. Cambia anche il significato, che prima era rovesciato: **«Quota volontari
+  inclusa»** vuol dire quota **dentro** il tetto (tetto = spesa ammessa intera, es. 60.250,00 €),
+  **«Quota volontari esclusa»** vuol dire quota **fuori** dal tetto (tetto = quanto resta da coprire
+  in cassa, es. 45.187,50 €).
 - **«Prestito infruttifero ricevuto da socio»**: la categoria dei movimenti di cassa (gruppo
   «Rapporti finanziari con i soci») non si chiama più «Finanziamento infruttifero ricevuto da
   socio»: è un **prestito** del socio all’associazione da restituire, non un contributo. Stessa
@@ -83,12 +86,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 - **Preventivo vs consuntivo — decreto dell’ente**: lo **Scostamento** ora ha il segno giusto —
   **negativo** quando l’anno ha speso oltre il tetto (prima usciva `+25.610,82 €` anche se erano
   soldi spesi in più) e positivo solo quando mancano spese documentate per arrivare al tetto. Il
-  box del decreto dice a chiare lettere se la **quota volontari** è **inclusa** o **esclusa**
-  (etichetta accanto al pulsante) e mostra il **Tetto di cassa** in grande — 45.187,50 € con la
-  quota inclusa, la spesa ammessa intera (60.250,00 €) se esclusa — con la **quota volontari** in
-  piccolo sotto (es. 25% = 15.062,50 € inclusa). Il **Consuntivo prima cassa** dichiara di essere
-  «tutte le uscite dell’anno, anche fuori dal progetto»: è il motivo per cui lo scostamento può
-  essere molto ampio. Tolto il box **Fabbisogno residuo** dalla testata della pagina.
+  box del decreto dice a chiare lettere se la **quota volontari** è **inclusa** o **esclusa** e
+  mostra il **Tetto di cassa** in grande: la spesa ammessa intera (es. 60.250,00 €) con la quota
+  **inclusa** nel tetto, quanto resta da coprire in cassa (es. 45.187,50 € = ammessa − quota) con la
+  quota **esclusa** — con la **quota volontari** in piccolo sotto (es. 25% = 15.062,50 €). Il
+  **Consuntivo prima cassa** dichiara di essere «tutte le uscite dell’anno, anche fuori dal
+  progetto»: è il motivo per cui lo scostamento può essere molto ampio. Tolto il box **Fabbisogno
+  residuo** dalla testata della pagina.
 - **Colonne di «Movimenti :year fuori dal preventivo»**: la tabella ora si divide lo spazio fra le
   cinque colonne — **Tipologia** non si prende più tutto il resto della riga e **Direzione**,
   **Motivo**, **Movimenti** ed **Effettivo** non vengono più schiacciate a una parola per riga.

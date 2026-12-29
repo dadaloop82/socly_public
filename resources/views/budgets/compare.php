@@ -115,10 +115,11 @@ $decreeQuota = (float) ($decree['volunteer_quota'] ?? 0);
 $decreeQuotaRate = (float) ($decree['volunteer_quota_rate'] ?? 0);
 $decreeCash = (float) ($totals['cash_expense'] ?? 0);
 $includeQuota = !isset($include_volunteer_quota) || (bool) $include_volunteer_quota;
-// The volunteer quota is a notional cost: only when it is counted does the gap shrink to the
-// expense still to be covered with real money.
+// The volunteer quota is a notional cost inside the admitted expense: with the quota "included"
+// the ceiling is the whole admitted expense, with it "excluded" the ceiling drops to the part to
+// cover in cash (admitted expense net of the quota).
 $decreeQuotaApplied = $decreeQuotaEnabled && $includeQuota;
-$decreeTarget = $decreeQuotaApplied ? (float) ($decree['admitted_net'] ?? 0) : $decreeAdmitted;
+$decreeTarget = $decreeQuotaApplied ? $decreeAdmitted : (float) ($decree['admitted_net'] ?? 0);
 // Gap = ceiling − cash: negative when the year went past the ceiling, positive when documented
 // expense is still missing to reach it.
 $decreeGap = round($decreeTarget - $decreeCash, 2);
@@ -200,7 +201,7 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                 <strong><?= e(($decreeGap > 0 ? '+' : '') . $currency->format($decreeGap)) ?></strong>
                 <span class="budget-kpi-meta">
                     <?= e(__($decreeQuotaEnabled
-                        ? ($decreeQuotaApplied ? 'budget.decree_compare_target_net' : 'budget.decree_compare_target_admitted')
+                        ? ($decreeQuotaApplied ? 'budget.decree_compare_target_admitted' : 'budget.decree_compare_target_net')
                         : 'budget.decree_compare_target', ['target' => $currency->format($decreeTarget)])) ?>
                 </span>
             </div>
