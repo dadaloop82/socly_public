@@ -218,7 +218,36 @@ final class BudgetController extends BaseController
             'category_groups' => $this->treasury->categorySelectGroups(false),
             'currency' => $this->currency,
             'canManage' => can('treasury.manage'),
+            'decree' => BudgetService::decreeFigures($budget),
         ]);
+    }
+
+    /**
+     * “Decreto ente pubblico”: admitted expense, grant awarded and the volunteer quota of the year.
+     * The decree arrives after the estimate is approved, so it saves on any budget status.
+     */
+    public function saveDecree(Request $request, string $id): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $budget = $this->budgets->find((int) $id);
+        if ($budget === null) {
+            http_response_code(404);
+            $this->render('errors/404');
+            return;
+        }
+        $result = $this->budgets->saveDecree((int) $id, $request->all(), $request->ip());
+        if (!empty($result['ok'])) {
+            $this->flash('success', __('budget.decree_saved'));
+        } else {
+            $message = (string) ($result['error'] ?? '');
+            $this->flash('errors', ['decree' => $message !== '' ? $message : (string) __('budget.decree_error_amount')]);
+        }
+        redirect('/budgets/' . (int) $id . '#budget-decree');
     }
 
     public function save(Request $request, string $id): void
@@ -345,6 +374,8 @@ final class BudgetController extends BaseController
             'comparison' => $comparison,
             'category_labels' => $this->treasury->categoryMap(),
             'currency' => $this->currency,
+            // Volunteer quota: counted on the admitted expense unless the user asks to leave it out.
+            'include_volunteer_quota' => (string) $request->input('quota', '') !== '0',
         ]);
     }
 

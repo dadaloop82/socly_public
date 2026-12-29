@@ -53,6 +53,14 @@ final class BudgetService
     /** @var list<string> */
     private const DIRECTIONS = ['income', 'expense'];
 
+    /**
+     * What the volunteer quota of a public-grant decree is computed on: the admitted expense
+     * (the usual case) or the year's planned expense.
+     *
+     * @var list<string>
+     */
+    private const DECREE_VOLUNTEER_BASES = ['admitted', 'planned'];
+
     public function __construct(
         private readonly Database $db,
         private readonly AuditService $audit,
@@ -74,7 +82,11 @@ final class BudgetService
                     COALESCE((SELECT SUM(i.amount) FROM budget_items i
                               WHERE i.budget_id = b.id AND i.direction = 'expense'), 0) AS planned_expense,
                     COALESCE((SELECT SUM(i.amount) FROM budget_items i
-                              WHERE i.budget_id = b.id AND i.direction = 'income'), 0) AS planned_income
+                              WHERE i.budget_id = b.id AND i.direction = 'income'), 0) AS planned_income,
+                    COALESCE((SELECT SUM(m.amount) FROM treasury_movements m
+                              WHERE m.approved_at IS NOT NULL AND m.superseded_at IS NULL
+                                AND m.direction = 'expense'
+                                AND YEAR(m.movement_date) = b.fiscal_year), 0) AS cash_expense
              FROM budgets b
              LEFT JOIN users u ON u.id = b.approved_by
              ORDER BY b.fiscal_year ASC, b.id ASC"
@@ -83,6 +95,9 @@ final class BudgetService
             $row['planned_expense'] = (float) ($row['planned_expense'] ?? 0);
             $row['planned_income'] = (float) ($row['planned_income'] ?? 0);
             $row['planned_need'] = $row['planned_expense'] - $row['planned_income'];
+            // Real money out of the year (F24 payments included): what the decree's admitted
+            // expense is measured against on the card.
+            $row['cash_expense'] = (float) ($row['cash_expense'] ?? 0);
         }
         unset($row);
         return $rows;
@@ -702,6 +717,158 @@ final class BudgetService
 
 
     /**
+     * Public-grant decree of the year, read as figures: admitted expense, grant awarded, and the
+     * volunteer quota -- the share of the admitted expense covered by volunteering, a figurative
+     * cost that lowers the expense still to be paid with real money.
+     *
+     * @param array<string,mixed> $budget Row from find()/listDocuments(); `planned_expense` feeds
+     *                                      the 'planned' quota base.
+     * @return array{
+     *   has_decree:bool,
+     *   reference:string,
+     *   date:string,
+     *   admitted_expense:float,
+     *   grant_awarded:float,
+     *   grant_share:float,
+     *   volunteer_quota_enabled:bool,
+     *   volunteer_quota_rate:float,
+     *   volunteer_quota_base:string,
+     *   volunteer_quota_base_amount:float,
+     *   volunteer_quota:float,
+     *   admitted_net:float
+     * }
+     */
+    public static function decreeFigures(array $budget): array
+    {
+        $admitted = round((float) ($budget['admitted_expense'] ?? 0), 2);
+        $grant = round((float) ($budget['grant_awarded'] ?? 0), 2);
+        $enabled = !empty($budget['volunteer_quota_enabled']);
+        $rate = round((float) ($budget['volunteer_quota_rate'] ?? 0), 2);
+        $base = (string) ($budget['volunteer_quota_base'] ?? 'admitted');
+        if (!in_array($base, self::DECREE_VOLUNTEER_BASES, true)) {
+            $base = 'admitted';
+        }
+        $baseAmount = $base === 'planned'
+            ? round((float) ($budget['planned_expense'] ?? 0), 2)
+            : $admitted;
+        $quota = ($enabled && $rate > 0 && $baseAmount > 0)
+            ? round($baseAmount * min(100.0, $rate) / 100, 2)
+            : 0.0;
+        // Volunteering cannot cover more than the admitted expense: the cash target stays >= 0.
+        return [
+            'has_decree' => $admitted > 0 || $grant > 0,
+            'reference' => trim((string) ($budget['decree_reference'] ?? '')),
+            'date' => trim((string) ($budget['decree_date'] ?? '')),
+            'admitted_expense' => $admitted,
+            'grant_awarded' => $grant,
+            'grant_share' => $admitted > 0 ? round(($grant / $admitted) * 100, 1) : 0.0,
+            'volunteer_quota_enabled' => $enabled && $rate > 0,
+            'volunteer_quota_rate' => $rate,
+            'volunteer_quota_base' => $base,
+            'volunteer_quota_base_amount' => $baseAmount,
+            'volunteer_quota' => $quota,
+            'admitted_net' => round(max(0.0, $admitted - $quota), 2),
+        ];
+    }
+
+    /**
+     * Save the public-grant decree. The decree usually arrives after the estimate was approved, so
+     * this stays editable on approved budgets (the estimate lines themselves stay locked).
+     *
+     * @param array<string,mixed> $input
+     * @return array{ok:bool,error?:string}
+     */
+    public function saveDecree(int $id, array $input, string $ip): array
+    {
+        $budget = $this->find($id);
+        if ($budget === null) {
+            return ['ok' => false, 'error' => 'not_found'];
+        }
+        $reference = trim((string) ($input['decree_reference'] ?? ''));
+        if (mb_strlen($reference) > 190) {
+            $reference = mb_substr($reference, 0, 190);
+        }
+        $date = trim((string) ($input['decree_date'] ?? ''));
+        if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return ['ok' => false, 'error' => (string) __('budget.decree_error_date')];
+        }
+        $admitted = self::parseAmount((string) ($input['admitted_expense'] ?? ''));
+        $grant = self::parseAmount((string) ($input['grant_awarded'] ?? ''));
+        if ($admitted < 0 || $grant < 0) {
+            return ['ok' => false, 'error' => (string) __('budget.decree_error_amount')];
+        }
+        $rate = self::parseAmount((string) ($input['volunteer_quota_rate'] ?? ''));
+        $enabled = !empty($input['volunteer_quota_enabled']);
+        if ($rate < 0 || $rate > 100 || ($enabled && $rate <= 0)) {
+            return ['ok' => false, 'error' => (string) __('budget.decree_error_rate')];
+        }
+        $base = (string) ($input['volunteer_quota_base'] ?? 'admitted');
+        if (!in_array($base, self::DECREE_VOLUNTEER_BASES, true)) {
+            $base = 'admitted';
+        }
+        $before = self::decreeFigures($budget);
+        $values = [
+            'decree_reference' => $reference !== '' ? $reference : null,
+            'decree_date' => $date !== '' ? $date : null,
+            'admitted_expense' => $admitted > 0 ? $admitted : null,
+            'grant_awarded' => $grant > 0 ? $grant : null,
+            'volunteer_quota_enabled' => ($enabled && $rate > 0) ? 1 : 0,
+            'volunteer_quota_rate' => $rate > 0 ? $rate : null,
+            'volunteer_quota_base' => $base,
+        ];
+        $this->db->update('budgets', $values, 'id = :id', ['id' => $id]);
+        $this->audit->log(
+            'budget.decree_saved',
+            'budget',
+            (string) $id,
+            [
+                'admitted_expense' => $before['admitted_expense'],
+                'grant_awarded' => $before['grant_awarded'],
+                'volunteer_quota_enabled' => $before['volunteer_quota_enabled'],
+                'volunteer_quota_rate' => $before['volunteer_quota_rate'],
+            ],
+            [
+                'admitted_expense' => $values['admitted_expense'],
+                'grant_awarded' => $values['grant_awarded'],
+                'volunteer_quota_enabled' => (bool) $values['volunteer_quota_enabled'],
+                'volunteer_quota_rate' => $values['volunteer_quota_rate'],
+            ],
+            $ip
+        );
+        return ['ok' => true];
+    }
+
+    /**
+     * Cash book of a whole exercise: what really entered and left the bank, whatever the chapter.
+     * Amounts are the movement figures (withholding paid net, F24 payments included) — the reading
+     * a reconciled statement shows, different from the budget one that keeps the gross.
+     *
+     * @return array{income:float,expense:float}
+     */
+    public function yearCashTotals(int $year): array
+    {
+        $totals = ['income' => 0.0, 'expense' => 0.0];
+        if ($year < 2000 || $year > 2100) {
+            return $totals;
+        }
+        foreach ($this->db->fetchAll(
+            "SELECT direction, COALESCE(SUM(amount), 0) AS total
+             FROM treasury_movements
+             WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+               AND YEAR(movement_date) = :y
+               AND direction IN ('income', 'expense')
+             GROUP BY direction",
+            ['y' => $year]
+        ) as $row) {
+            $direction = (string) ($row['direction'] ?? '');
+            if (isset($totals[$direction])) {
+                $totals[$direction] = round((float) ($row['total'] ?? 0), 2);
+            }
+        }
+        return $totals;
+    }
+
+    /**
      * Budget vs actuals: per item, per section and global totals.
      * `actual` counts only movements explicitly imputed to the item (any date: a 2026 invoice paid
      * in 2027 still belongs to the 2026 plan). Movements of the fiscal year without attribution are
@@ -911,6 +1078,11 @@ final class BudgetService
             : ($totals['actual_income'] > 0 ? 100.0 : 0.0);
         $totals['missing_income_lines'] = $missingIncomeLines;
         $totals['missing_expense_lines'] = $missingExpenseLines;
+        // Real cash of the year (net of withholding, F24 payments included, every chapter):
+        // the figure the funding body's decree is measured against.
+        $cash = $this->yearCashTotals($fiscalYear);
+        $totals['cash_expense'] = $cash['expense'];
+        $totals['cash_income'] = $cash['income'];
 
         return [
             'budget' => $budget,
@@ -918,6 +1090,7 @@ final class BudgetService
             'unallocated' => $unallocated,
             'totals' => $totals,
             'alerts' => $this->overBudgetAlerts($sections),
+            'decree' => self::decreeFigures($budget),
         ];
     }
 

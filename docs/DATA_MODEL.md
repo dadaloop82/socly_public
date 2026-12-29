@@ -119,6 +119,17 @@ Traceability of CSV member imports. `member_import_runs`: `user_id`, `source_nam
 ### treasury_movements
 Cash book rows: `movement_date`, `direction` (`income` / `expense` / `transfer`), `category`, `runts_line` (line of the RUNTS cash report — Model D — recognised automatically from what was entered for manually entered movements: words of the movement, treasury category, movements of the same counterparty already classified (`TreasuryService::guessRuntsLine()`), and overridable per movement; the CSV import leaves it empty unless the file, the value map or the “Intuisci” guess provides it), `budget_item_id` (nullable cost centre), `amount`, `description` (the short “causale” used by reports and exports — stored capitalised, first letter upper case and the rest lower case, `TreasuryService::normalizeDescription()`, whatever the operator typed), `notes` (free-text internal memo, searchable and carried by the CSV export/import — never a replacement for the description), `payment_method`, `account`, `transfer_account`, invoice fields, `document_type` (kind of document: invoice, receipt, quittance, contract, insurance premium, credit/debit note, statement, other — `TreasuryService::DOCUMENT_TYPES`, nullable and independent from the invoice flag, never set on transfers), `attachment_path`, `member_id`, `payment_id`, `created_by`.
 
+Withholding tax and F24: `withholding` + `withholding_rate` + `withholding_base` (`net` / `gross`)
+with `withholding_amount` and `gross_amount` mark an outgoing movement whose wallet payment is the
+**net** `amount` while the cost the budget counts is the **gross**; `f24_for_movement_id`
+(migration `076`, unique so one F24 settles one withholding) points the F24 payment row at the
+movement whose tax it pays, so the same expense is never counted twice. `budget_item_prev_year`
+keeps a cost centre of the previous year's preventivo (a January invoice that closes last year).
+The two readings live in `TreasuryService`: `BUDGET_AMOUNT_SQL` (gross — budget reading) and
+`BUDGET_ROW_SQL` (drops the F24 rows); wallet balances, opening positions and the cash statement
+keep reading the plain `amount` with the F24 included. Migration `075` adds the FULLTEXT index
+over every text column (`SEARCH_TEXT_COLUMNS`, `buildSearchWhere()`).
+
 Treasury categories are the built-in list plus `treasury.custom_categories` in the component config
 (`[{slug, label}]`). New categories can be created on the fly from movements, documents, deadlines
 and budget lines; the label is shared by every feature that offers the same picker.
@@ -176,6 +187,18 @@ grant stays income, while every total keeps reading `direction` only. `BudgetSer
 from the type (`expense` / `investment` / `project` → expense, `income` / `grant` → income).
 
 The actuals are **derived**: `SUM(treasury_movements.amount)` grouped by `budget_item_id`. No duplicated actuals table; movements without imputation are reported separately as “not imputed”.
+
+**“Decreto ente pubblico”** (migration `077`) keeps the funding body's award decree on the budget
+row of the year: `decree_reference`, `decree_date`, `admitted_expense` (expense the body
+recognises), `grant_awarded` (grant it awards on that expense) and the volunteer quota
+(`volunteer_quota_enabled`, `volunteer_quota_rate`, `volunteer_quota_base` = `admitted` /
+`planned`). The decree arrives after the estimate is approved, so it has its own form
+(`POST /budgets/{id}/decree`) that saves on any status while the estimate lines stay locked. The
+volunteer quota is a **figurative** cost — it lowers the expense still to be covered with real
+money (`admitted_expense − quota`, `admitted_net`) and never enters the cash book; the grant is the
+funding side of the same decree, shown next to the admitted expense. Read by
+`BudgetService::decreeFigures()` / `saveDecree()` / `yearCashTotals()`, used by the budget cards,
+the budget page and the comparison (“scarto” = consuntivo cash expense − expense to cover).
 
 ### user_widget_layouts
 Per-user chart layout for the dashboard, statistics and treasury card grids: `user_id`, `context`

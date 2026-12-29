@@ -693,14 +693,16 @@ final class RuntsReportService
     }
 
     /**
-     * Revenue for the year on a cash basis (excluding internal movements).
+     * Revenue for the year, internal movements excluded. Same reading as the report: budget amount
+     * (gross of the withholding) and no link row of the F24 payments.
      */
     public function totalIncome(int $year): float
     {
         $row = $this->db->fetch(
-            "SELECT COALESCE(SUM(amount), 0) AS total
+            "SELECT COALESCE(SUM(" . TreasuryService::BUDGET_AMOUNT_SQL . "), 0) AS total
              FROM treasury_movements
              WHERE approved_at IS NOT NULL AND superseded_at IS NULL
+               AND " . TreasuryService::BUDGET_ROW_SQL . "
                AND direction = 'income'
                AND YEAR(movement_date) = :y
                AND (runts_line IS NULL OR UPPER(runts_line) <> 'X1')
@@ -725,10 +727,15 @@ final class RuntsReportService
      */
     public function report(int $year): array
     {
+        // Same reading as the budget: the movement weighs the gross of the withholding (the tax
+        // withheld is a cost even before the F24 is paid) and the F24 payment row is not a second
+        // cost, it only moves the withheld money out of the wallet.
         $movements = $this->db->fetchAll(
-            'SELECT direction, category, runts_line, account, transfer_account, amount, movement_date
+            'SELECT direction, category, runts_line, account, transfer_account, movement_date,
+                    ' . TreasuryService::BUDGET_AMOUNT_SQL . ' AS amount
              FROM treasury_movements
              WHERE approved_at IS NOT NULL AND superseded_at IS NULL AND YEAR(movement_date) = :y
+               AND ' . TreasuryService::BUDGET_ROW_SQL . '
              ORDER BY movement_date ASC, id ASC',
             ['y' => $year]
         );

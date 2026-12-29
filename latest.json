@@ -1,11 +1,13 @@
 {
-    "version": "1.16.59",
-    "released_at": "2026-12-29T08:09:01+00:00",
+    "version": "1.16.63",
+    "released_at": "2026-12-29T08:55:58+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
     "install_guide_url": "https://github.com/dadaloop82/socly_public/blob/main/README.md#updates",
     "changelog": [
+        "**Fatture Agenzia delle Entrate** (`agenzia_entrate_invoices` 2.0.7): la ricerca libera dell'elenco fatture e la ricerca dei movimenti da abbinare andavano in errore su MariaDB («Invalid parameter number»), perché lo …",
+        "**Riconciliazione ordini Amazon** (add-on 1.3.3): stessa causa nella ricerca per articolo/ASIN della Panoramica ordini — la query sugli articoli usava un solo segnaposto per titolo e ASIN e veniva rifiutata, quindi gl…",
         "**Ritenuta d’acconto sui movimenti in uscita**: la scheda del movimento ha un nuovo riquadro «Ritenuta d’acconto» (sopra «Documento») con la casella *«Per questo movimento è stata fatta una ritenuta d’acconto»*. Attiv…",
         "**«Riferito all’anno precedente» nei centri di costo / progetti**: nella scheda del movimento la casella accanto al menù dei centri di costo / progetti fa comparire il preventivo dell’anno precedente, così una spesa d…",
         "**Prima cassa**: sotto «Liquidità disponibile oggi» ci sono ora le **card compatte di tutti i conti** (saldo e movimenti dell’anno, clic per filtrare), al posto dei due riquadri «Cassa contanti» e «Banche e altri conti».",
@@ -15,8 +17,6 @@
         "**Riconciliazione ordini Amazon** (add-on 1.2.3): il passo “Verifica & Fatture” mostra ora **i campi fattura** di ogni movimento abbinato — tipo di documento, oggetto, scadenza pagamento, flag “pagamento fattura” e pr…",
         "**Riconciliazione ordini Amazon** (add-on 1.2.2): il passo “Matching & Note” ha **due schede**, **“Da abbinare”** (proposte del matcher, movimenti senza candidato e movimenti ignorati) e **“Abbinati”** (confermati dal…",
         "**Riconciliazione ordini Amazon** (add-on 1.2.1): rifinito il passo “Matching & Note”. La **nota** scritta nel movimento dichiara sempre lo **stato della fattura**: numero e data quando il movimento la porta già, altr…",
-        "**Riconciliazione ordini Amazon** (add-on 1.2.0): le **foto dei prodotti** degli ordini abbinati. In “Matching & Note” ogni ordine mostra le miniature dei primi articoli (`ASIN` → copertina Amazon, oppure l'URL di imm…",
-        "**Riconciliazione ordini Amazon** (add-on 1.1.1): in “Matching & Note” ogni riga dei “Movimenti con controparte Amazon” mostra sotto l'ordine anche il **movimento di Prima cassa** trovato dal matcher o scelto a mano (…",
-        "**Riconciliazione ordini Amazon** (add-on 1.1.0): il caricamento legge il **report “Items” completo** di Amazon Business, esportato con tutte le colonne — l'**importo netto dell'articolo** (`Totale netto dell'articolo…"
+        "**Riconciliazione ordini Amazon** (add-on 1.2.0): le **foto dei prodotti** degli ordini abbinati. In “Matching & Note” ogni ordine mostra le miniature dei primi articoli (`ASIN` → copertina Amazon, oppure l'URL di imm…"
     ]
 }

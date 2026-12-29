@@ -146,6 +146,13 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                         <span class="budget-badge <?= $isApproved ? 'is-approved' : 'is-draft' ?>">
                             <?= e($isApproved ? __('budget.status_approved') : __('budget.status_draft')) ?>
                         </span>
+                        <?php if ($canManage): ?>
+                            <?= page_action_icon([
+                                'icon' => 'edit',
+                                'label' => (string) __('budget.decree_add'),
+                                'href' => url('/budgets/' . $budgetId) . '#budget-decree',
+                            ]) ?>
+                        <?php endif; ?>
                     </div>
                 </header>
                 <dl class="budget-card-kpis">
@@ -162,6 +169,42 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                         <dd><?= e($currency->format((float) ($row['planned_need'] ?? 0))) ?></dd>
                     </div>
                 </dl>
+                <?php
+                $decree = \Socly\Services\BudgetService::decreeFigures($row);
+                // Scarto = cash of the year against the expense still to be covered in cash
+                // (admitted expense less the share carried by volunteering).
+                $decreeTarget = $decree['volunteer_quota_enabled'] ? $decree['admitted_net'] : $decree['admitted_expense'];
+                $decreeCash = (float) ($row['cash_expense'] ?? 0);
+                $decreeGap = round($decreeCash - $decreeTarget, 2);
+                ?>
+                <?php if ($decree['has_decree']): ?>
+                    <dl class="budget-card-decree" data-budget-decree-card>
+                        <div>
+                            <dt><?= e(__('budget.decree_admitted')) ?></dt>
+                            <dd><?= e($currency->format($decree['admitted_expense'])) ?></dd>
+                        </div>
+                        <div>
+                            <dt><?= e(__('budget.decree_grant')) ?></dt>
+                            <dd><?= e($currency->format($decree['grant_awarded'])) ?></dd>
+                        </div>
+                        <div>
+                            <dt><?= e(__('budget.decree_compare_cash')) ?></dt>
+                            <dd><?= e($currency->format($decreeCash)) ?></dd>
+                        </div>
+                        <div class="<?= $decreeGap > 0 ? 'is-over' : 'is-under' ?>">
+                            <dt><?= e(__('budget.decree_scarto')) ?></dt>
+                            <dd><?= e(($decreeGap > 0 ? '+' : '') . $currency->format($decreeGap)) ?></dd>
+                        </div>
+                    </dl>
+                    <?php if ($decree['volunteer_quota_enabled']): ?>
+                        <p class="budget-card-decree-meta muted">
+                            <?= e(__('budget.decree_card_meta', [
+                                'quota' => $currency->format($decree['volunteer_quota']),
+                                'net' => $currency->format($decree['admitted_net']),
+                            ])) ?>
+                        </p>
+                    <?php endif; ?>
+                <?php endif; ?>
                 <footer class="budget-card-actions">
                     <a class="btn btn-sm" href="<?= e(url('/budgets/' . $budgetId)) ?>"><?= e(__('budget.open')) ?></a>
                     <a class="btn btn-ghost btn-sm" href="<?= e(url('/budgets') . '?tab=bilancio&year=' . $fiscalYear . '#bil-bilancio') ?>"><?= e(__('budget.annual_button')) ?></a>

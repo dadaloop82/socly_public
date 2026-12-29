@@ -15982,6 +15982,55 @@ a.treasury-overview-year-step:focus-visible {
 .budget-kpi-meta { font-size: 0.76rem; color: var(--muted, #667085); }
 .budget-kpi-need { border-color: color-mix(in srgb, var(--brand-primary, #2563eb) 40%, transparent); }
 .budget-kpi-need strong { color: var(--brand-primary, #2563eb); }
+.budget-kpi-over { border-color: color-mix(in srgb, var(--danger, #b42318) 40%, transparent); }
+.budget-kpi-over strong { color: var(--danger, #b42318); }
+/* Public-grant decree: admitted expense, grant awarded, volunteer quota */
+.budget-decree { padding: 0.95rem 1.1rem 1.05rem; margin-bottom: 0.85rem; }
+.budget-decree-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+}
+.budget-decree-figures dt { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted, #667085); }
+.budget-decree-figures dd {
+  margin: 0.15rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  /* The € symbol never wraps alone */
+  white-space: nowrap;
+}
+.budget-decree-meta { display: block; margin-top: 0.1rem; font-size: 0.74rem; font-weight: 500; white-space: normal; color: var(--muted, #667085); }
+.budget-decree-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.budget-decree-volunteer { align-items: end; }
+.budget-decree-actions { display: flex; justify-content: flex-end; }
+.budget-card-decree {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.5rem 0.75rem;
+  margin: 0.6rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px dashed color-mix(in srgb, var(--ink, #16181d) 12%, transparent);
+}
+.budget-card-decree dt { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted, #667085); }
+.budget-card-decree dd {
+  margin: 0.15rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.budget-card-decree .is-over dd { color: var(--danger, #b42318); }
+.budget-card-decree-meta { margin: 0.4rem 0 0; font-size: 0.76rem; }
+.budget-decree-compare { padding: 0.95rem 1.1rem 1.05rem; margin-bottom: 0.85rem; }
+.budget-decree-compare .budget-kpis { margin-bottom: 0; }
+.budget-decree-gap-hint { margin: 0.55rem 0 0; font-size: 0.84rem; font-weight: 600; }
+.budget-decree-gap-hint.is-under { color: var(--muted, #667085); font-weight: 500; }
+.budget-decree-gap-hint.is-over { color: var(--danger, #b42318); }
 .budget-compare-section { padding: 0.95rem 1.1rem 1.05rem; margin-bottom: 0.85rem; }
 .budget-compare-head {
   display: flex;

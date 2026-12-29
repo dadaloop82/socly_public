@@ -8,6 +8,16 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ## [Unreleased]
 
+### Fixed
+
+- **Fatture Agenzia delle Entrate** (`agenzia_entrate_invoices` 2.0.7): la ricerca libera
+  dell'elenco fatture e la ricerca dei movimenti da abbinare andavano in errore su MariaDB
+  («Invalid parameter number»), perché lo stesso segnaposto era usato per più colonne; ora ogni
+  colonna ha il proprio.
+- **Riconciliazione ordini Amazon** (add-on 1.3.3): stessa causa nella ricerca per articolo/ASIN
+  della Panoramica ordini — la query sugli articoli usava un solo segnaposto per titolo e ASIN e
+  veniva rifiutata, quindi gli ordini trovati per articolo restavano fuori dal filtro.
+
 ### Added
 
 - **Ritenuta d’acconto sui movimenti in uscita**: la scheda del movimento ha un nuovo riquadro

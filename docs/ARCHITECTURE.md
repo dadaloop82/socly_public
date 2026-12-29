@@ -156,6 +156,27 @@ inactivity (and flushes with `keepalive` when leaving mid-edit):
 - one document per year and one open draft at a time are enforced by the controller: the create form
   lists only the free years and links the open draft until it is approved or deleted.
 
+**“Decreto ente pubblico”** (`#budget-decree` on `budgets/show`): the award decree of the funding
+body arrives *after* the estimate is approved, so it is a block of its own — admitted expense, grant
+awarded, grant share, optional volunteer quota (rate + base `admitted` / `planned`) — saved by
+`POST /budgets/{id}/decree` on any status, without unlocking the estimate lines
+(`BudgetService::saveDecree()`). The volunteer quota is figurative: it lowers the expense still to
+cover in cash (`admitted_expense − quota`, `decreeFigures()['admitted_net']`) but
+never enters the cash book. The figures surface in three places: the per-card band of `/budgets`
+(`.budget-card-decree`, with a pencil that jumps to the block), the block on the budget page (which
+also prints `Spesa ammessa − preventivo`, i.e. what the body did not recognise), and the 4-KPI
+comparison on `/budgets/{id}/compare?quota=0|1` (preventivo + that difference · ammesso + contributo
+and its share of the admitted expense · consuntivo di cassa · scarto), where the “scarto” is the
+year's cash expense (`yearCashTotals()`, `amount` with the F24 included) minus the expense to cover.
+The comparison closes with one plain sentence (`.budget-decree-gap-hint`, `decree_compare_gap_under`
+/ `…_over`): how much documented expense is still missing to reach the ceiling, or how much was spent
+above it and therefore stays with the association.
+
+Cash vs budget reading: cost figures read `TreasuryService::BUDGET_AMOUNT_SQL` (gross of the
+withholding) and skip the F24 rows with `BUDGET_ROW_SQL`; balances, opening positions and the cash
+statement read the plain `amount`, F24 included. `BudgetService::comparison()` exposes both
+(`totals.cash_income` / `totals.cash_expense` alongside the budget figures).
+
 ## Similar movements (bulk classification)
 
 `POST /treasury/similar` takes the direction, description (or beneficiary) and the classification the
@@ -279,6 +300,10 @@ printed with the browser (legal header, place/date and signature line).
   in the form; CSV-imported rows without an explicit line stay unclassified unless the “Intuisci”
   guess is enabled); internal movements (transfers, deposits/withdrawals) are excluded from the
   statements but still count in the cash balances.
+- Amounts are read like the budget does: `TreasuryService::BUDGET_AMOUNT_SQL` (gross of the
+  withholding tax, so an expense paid net of the ritenuta shows the real cost) and `BUDGET_ROW_SQL` (the F24
+  payment row only moves the withheld money out of the wallet and is skipped, so the same expense is
+  never counted twice); the cash and bank statement still reconciles the real money, F24 included.
 - The “Pezze giustificative” column of the printed sheet lists only the movements that carry a
   document (invoice/receipt number or a document type), one line each — date · number · amount; a cost
   centre without documented movements shows “—”.
