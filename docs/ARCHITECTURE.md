@@ -192,8 +192,10 @@ counted, `admitted_expense` when not — with the quota itself as small print be
 the year, project or not · scarto), where the “scarto” is
 the expense to cover minus the year's cash expense (`yearCashTotals()`, `amount` with the F24
 included): negative when the year went past the ceiling, positive when documented expense is still
-missing. A badge next to the quota toggle (`.budget-decree-quota-state`) says whether the volunteer
-quota is counted, so the ceiling on show is never ambiguous. The comparison closes with one plain
+missing. Two switch buttons (`.budget-decree-quota-state`, `decree_compare_quota_included` /
+`…_excluded`) say which reading is on show: the one in force is filled green (`is-active`,
+`aria-current`), the other is the link that flips it, so the ceiling on show is never ambiguous.
+The comparison closes with one plain
 sentence (`.budget-decree-gap-hint`, `decree_compare_gap_under` / `…_over`): how much documented
 expense is still missing to reach the ceiling, or how much was spent above it and therefore stays
 with the association.

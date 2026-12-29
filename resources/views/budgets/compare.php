@@ -123,8 +123,8 @@ $decreeTarget = $decreeQuotaApplied ? (float) ($decree['admitted_net'] ?? 0) : $
 // expense is still missing to reach it.
 $decreeGap = round($decreeTarget - $decreeCash, 2);
 $decreeOver = $decreeGap < -0.004;
-$decreeQuotaToggleUrl = url('/budgets/' . $budgetId . '/compare')
-    . '?quota=' . ($includeQuota ? '0' : '1')
+$decreeQuotaUrl = static fn (bool $include): string => url('/budgets/' . $budgetId . '/compare')
+    . '?quota=' . ($include ? '1' : '0')
     . '#budget-decree-compare';
 $decreePlanned = (float) ($totals['planned_expense'] ?? 0);
 // How much of the estimate the body did not recognise (negative when the decree cuts it).
@@ -141,11 +141,14 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
             </div>
             <div class="budget-decree-quota-state">
                 <?php if ($decreeQuotaEnabled): ?>
-                    <span class="badge <?= $decreeQuotaApplied ? 'badge-ok' : 'badge-muted' ?>">
-                        <?= e($decreeQuotaApplied ? __('budget.decree_compare_quota_included') : __('budget.decree_compare_quota_excluded')) ?>
-                    </span>
-                    <a class="btn btn-ghost btn-sm" href="<?= e($decreeQuotaToggleUrl) ?>">
-                        <?= e($includeQuota ? __('budget.decree_compare_exclude_quota') : __('budget.decree_compare_include_quota')) ?>
+                    <?php // Two state buttons: the one in force is filled green (aria-current), the other is the switch. ?>
+                    <a class="btn btn-sm<?= $includeQuota ? ' is-active' : ' btn-ghost' ?>"
+                       href="<?= e($decreeQuotaUrl(true)) ?>"<?= $includeQuota ? ' aria-current="true"' : '' ?>>
+                        <?= e(__('budget.decree_compare_quota_included')) ?>
+                    </a>
+                    <a class="btn btn-sm<?= $includeQuota ? ' btn-ghost' : ' is-active' ?>"
+                       href="<?= e($decreeQuotaUrl(false)) ?>"<?= $includeQuota ? '' : ' aria-current="true"' ?>>
+                        <?= e(__('budget.decree_compare_quota_excluded')) ?>
                     </a>
                 <?php else: ?>
                     <span class="badge badge-muted"><?= e(__('budget.decree_compare_quota_none')) ?></span>

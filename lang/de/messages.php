@@ -3184,8 +3184,6 @@ return [
         'decree_compare_grant_share' => ':percent % der zuschussfähigen Ausgabe',
         'decree_compare_gap_over' => 'Du hast :amount über der anerkannten Grenze von :target ausgegeben: dieser Unterschied geht zu Lasten des Vereins.',
         'decree_compare_gap_under' => 'Es fehlen noch :amount an belegten Ausgaben, um die anerkannte Grenze von :target zu erreichen.',
-        'decree_compare_include_quota' => 'Ehrenamt-Anteil einrechnen',
-        'decree_compare_exclude_quota' => 'Ehrenamt-Anteil nicht einrechnen',
         'decree_compare_quota_note' => 'Ehrenamt-Anteil :rate %: :amount laufen nicht über die Barkasse.',
         'decree_compare_ceiling' => 'Bargrenze',
         'decree_compare_ceiling_in_meta' => 'Ehrenamt-Anteil (:rate %) :quota eingerechnet',

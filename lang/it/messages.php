@@ -4791,8 +4791,6 @@ return [
         'decree_compare_grant_share' => ':percent% dell’ammessa',
         'decree_compare_gap_over' => 'Hai speso :amount oltre il tetto di :target: quella differenza resta a carico dell’associazione.',
         'decree_compare_gap_under' => 'Mancano :amount di spese documentate per raggiungere il tetto di :target.',
-        'decree_compare_include_quota' => 'Includi quota volontari',
-        'decree_compare_exclude_quota' => 'Escludi quota volontari',
         'decree_compare_quota_note' => 'Quota volontari :rate%: :amount non passano dalla cassa.',
         'decree_compare_ceiling' => 'Tetto di cassa',
         'decree_compare_ceiling_in_meta' => 'quota volontari (:rate%) :quota inclusa',

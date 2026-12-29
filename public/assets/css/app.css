@@ -16092,6 +16092,21 @@ a.treasury-overview-year-step:focus-visible {
 .budget-decree-gap-hint.is-under { color: var(--muted, #667085); font-weight: 500; }
 .budget-decree-gap-hint.is-over { color: var(--danger, #b42318); }
 .budget-decree-quota-state { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+/* Volunteer-quota switch: two state buttons of the same size, the one in force filled green.
+   Both carry a 1px border so the active pill and the ghost one keep the same height. */
+.budget-decree-quota-state .btn { border: 1px solid transparent; }
+.budget-decree-quota-state .btn-ghost { border-color: var(--line); }
+.budget-decree-quota-state .btn.is-active,
+.budget-decree-quota-state .btn.is-active:hover {
+  background: var(--ok, #0F6B4C);
+  border-color: transparent;
+  color: #fff;
+  transform: none;
+  box-shadow: none;
+}
+.budget-decree-quota-state .btn.is-active:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ok, #0F6B4C) 45%, white);
+}
 .budget-kpi-quota { border-color: color-mix(in srgb, var(--ok, #0F6B4C) 35%, transparent); }
 .budget-kpi-quota strong { color: var(--ok, #0F6B4C); }
 .budget-compare-section { padding: 0.95rem 1.1rem 1.05rem; margin-bottom: 0.85rem; }

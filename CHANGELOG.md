@@ -71,6 +71,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Quota volontari inclusa / esclusa — due bottoni**: nel riquadro del decreto (confronto
+  preventivo/consuntivo) l’etichetta e il pulsante «Escludi quota volontari» diventano **due
+  bottoni uguali**: quello **attivo è verde pieno** («Quota volontari inclusa» o «Quota volontari
+  esclusa», a seconda di come è letto il tetto), l’altro è il bottone che cambia lettura.
 - **«Prestito infruttifero ricevuto da socio»**: la categoria dei movimenti di cassa (gruppo
   «Rapporti finanziari con i soci») non si chiama più «Finanziamento infruttifero ricevuto da
   socio»: è un **prestito** del socio all’associazione da restituire, non un contributo. Stessa
