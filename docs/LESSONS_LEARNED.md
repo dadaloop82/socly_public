@@ -65,6 +65,8 @@ This document captures mistakes and costly fixes from the previous membership co
 | Running a public geocoder inside the request | A slow provider hangs the page. Queue the lookups after the response (`fastcgi_finish_request()`) and retry missed places later, instead of asking the administrator to run a CLI script |
 | Background work after `fastcgi_finish_request()` | The PHP session file stays locked for the whole request, so the user's next click (save, navigation) waits for the background job — minutes with a slow geocoder. Call `session_write_close()` and `ignore_user_abort(true)` before starting the pass |
 | Hiding the grid while moving cards | Users cannot see where a card will land: show the slots while dragging/resizing (and while the manage panel is open) and preview the new order live before the drop |
+| Reading a cost from the amount that left the bank and adding the F24 payment on top | A withheld invoice is one cost, not two: read costs **gross** of the withholding (`TreasuryService::BUDGET_AMOUNT_SQL`) and skip the F24 rows (`BUDGET_ROW_SQL`) in the budget, the comparison and the RUNTS Model D, while balances, opening positions and the cash statement keep reading the plain `amount` (F24 included). Two readings, never mixed: the cash balances, the report does not double count |
+| Letting a notional figure (volunteer quota, in-kind share) flow through the cash book | Keep it on the document that defines it (the award decree on the `budgets` row): it is subtracted only from the target the year's cash is compared with, never becomes a movement and never reaches the Model D |
 
 ## Geocoding (addresses)
 

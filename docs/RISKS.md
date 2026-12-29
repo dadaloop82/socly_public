@@ -21,7 +21,7 @@ Living risk register for Socly. Update when incidents or near-misses happen. See
 | Public geocoder (Photon/Nominatim) slow or unavailable | Med | Low | Lookups run **after** the response, stop after repeated misses, coordinates cached on disk; failed places are retried later, and the map degrades without blocking any page |
 | Presence exposes another operator's draft (possibly personal data) to connected operators | Med | Low | Only authenticated operators, behind the record permission; allowlisted field name + 300-character draft, never password/file/checkbox values, released after 45 s; “open where they are working” links are built server-side |
 | Treasury dashboard slower on very large cash books | Low | Med | Aggregate SQL (`GROUP BY` month / account / beneficiary), 12-month window and top-5 limits; no per-row loop and no extra query per card |
-| Self-hosted DB loss | High | Med | Host backups; document restore under authenticated ops only |
+| Two money readings mixed (cost gross of the withholding vs cash with the F24 included) | Med | Med | Budget, comparison and RUNTS Model D read the cost gross (`BUDGET_AMOUNT_SQL`) and skip the F24 rows (`BUDGET_ROW_SQL`); cash statement, balances and opening positions keep the plain `amount`. Known gap: the `BudgetService::statistics()` aggregates are still cash-based, and the volunteer quota of the award decree stays outside both the cash book and the Model D |
 
 ## Explicitly rejected patterns
 

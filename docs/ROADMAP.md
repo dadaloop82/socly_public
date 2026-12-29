@@ -29,6 +29,10 @@
       click on their badge opens exactly the record they have open
 - [x] Cash-book polish: cost centres read “section · line” in every list, the description is stored
       capitalised and the document block sits behind a per-movement flag
+- [x] Public body award decree on the budget (admitted expense, grant awarded, notional volunteer
+      quota) with the gap against the year's cash actuals and the “what's still missing” guidance
+- [x] Withholdings and F24 in the cash book: withheld tax on movements, F24 section and the link to
+      the withheld invoice, read gross in the budget and the RUNTS Model D so an invoice counts once
 
 ## Planned plugins (sold separately)
 

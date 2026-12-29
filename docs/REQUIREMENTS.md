@@ -26,7 +26,7 @@
     Model D line filter), the description (“causale”) is stored capitalised and the document block of a
     movement sits behind a per-movement flag. The ledger selection can be reclassified in bulk
     (account, type, Model D line, cost centre, notes) with an explicit confirmation and per-row audit.
-15. **Forecast budget** — one document per fiscal year, inline grid with autosave, expense/income types, custom categories, comparison with the cash actuals and a printable rendiconto; the year-end RUNTS report and the budget statistics live in the same **Bilanci** page (Preventivo / Consuntivo / Statistiche tabs).
+15. **Forecast budget** — one document per fiscal year, inline grid with autosave, expense/income types, custom categories, comparison with the cash actuals and a printable rendiconto; the year-end RUNTS report and the budget statistics live in the same **Bilanci** page (Preventivo / Consuntivo / Statistiche tabs). The budget also carries the funding body's **award decree** (admitted expense, grant awarded and, when the decree requires it, a notional volunteer quota) with the gap against the year's cash actuals; costs are read gross of the withholding and the F24 payments are skipped, so a withheld invoice counts once.
 16. **Concurrent editing & presence** — optimistic locking on every versioned record; the field another
     operator is working in is locked and their draft is shown live; a click on their presence badge
     opens exactly the record they have open (server-side link, same permission); a stale save is

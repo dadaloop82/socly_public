@@ -10,6 +10,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Modello D (RUNTS) e ritenute d’acconto**: una fattura con ritenuta veniva contata due volte —
+  l’uscita al netto del pagamento e, in più, il versamento F24 della ritenuta letto come seconda
+  uscita. Ora il rendiconto legge i costi **al lordo della ritenuta** e salta le righe F24, quindi
+  la fattura pesa una volta sola (per intero) e l’F24 non aggiunge nulla; Prima cassa, saldi e
+  apertura dei conti continuano a leggere il denaro realmente uscito (F24 compreso), così il conto
+  resta in pareggio.
 - **Fatture Agenzia delle Entrate** (`agenzia_entrate_invoices` 2.0.7): la ricerca libera
   dell'elenco fatture e la ricerca dei movimenti da abbinare andavano in errore su MariaDB
   («Invalid parameter number»), perché lo stesso segnaposto era usato per più colonne; ora ogni
@@ -20,6 +26,17 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **«Decreto ente pubblico» nel preventivo**: il box del preventivo ospita ora i dati del contributo
+  pubblico — ente di riferimento, data, **spesa ammessa** (l’importo riconosciuto a preventivo), il
+  **contributo concesso** con la sua percentuale sull’ammessa e, se l’ente lo prevede, la **quota dei
+  volontari**: un importo figurativo, calcolato come percentuale della spesa ammessa, che il decreto
+  imputa al lavoro volontario. Serve a sapere subito se il tetto del contributo copre il consuntivo:
+  nel **confronto** il preventivo mostra quanto la spesa ammessa si è scostata dal preventivato, la
+  spesa ammessa mostra che percentuale copre il contributo e sotto i KPI una riga dice quanto
+  **manca di spese documentate** per arrivare al tetto — oppure quanto è stato speso **oltre** il
+  tetto, che resta a carico dell’associazione. La quota dei volontari non è denaro: si accende e si
+  spegne nel confronto (`?quota=1`) e non entra mai in Prima cassa né nel Modello D. Il blocco si
+  compila e si modifica in qualsiasi stato del preventivo, senza sbloccare le voci preventivate.
 - **Ritenuta d’acconto sui movimenti in uscita**: la scheda del movimento ha un nuovo riquadro
   «Ritenuta d’acconto» (sopra «Documento») con la casella *«Per questo movimento è stata fatta una
   ritenuta d’acconto»*. Attivandola si indica l’aliquota e se l’importo inserito è **netto** o
