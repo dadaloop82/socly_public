@@ -3824,7 +3824,7 @@ return [
         'category_taxes' => 'Steuern & Abgaben',
         'category_internal_transfer' => 'Interne Umbuchung zwischen Konten',
         'category_cash_deposit_withdrawal' => 'Bareinzahlung / -abhebung',
-        'category_member_financing_received' => 'Zinslose Finanzierung von einem Mitglied erhalten',
+        'category_member_financing_received' => 'Zinsloses Darlehen von einem Mitglied erhalten',
         'category_member_financing_refund' => 'Rückzahlung der Finanzierung an ein Mitglied',
         'category_member_financing_early_settlement' => 'Vorzeitige Tilgung der erhaltenen Finanzierung',
         'category_member_loan_granted' => 'Zinsloses Darlehen an ein Mitglied vergeben',

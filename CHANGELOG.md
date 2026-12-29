@@ -58,6 +58,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **«Prestito infruttifero ricevuto da socio»**: la categoria dei movimenti di cassa (gruppo
+  «Rapporti finanziari con i soci») non si chiama più «Finanziamento infruttifero ricevuto da
+  socio»: è un **prestito** del socio all’associazione da restituire, non un contributo. Stessa
+  dicitura in inglese («Interest-free loan received from a member») e in tedesco («Zinsloses
+  Darlehen von einem Mitglied erhalten»).
 - **Preventivo vs consuntivo — decreto dell’ente**: lo **Scostamento** ora ha il segno giusto —
   **negativo** quando l’anno ha speso oltre il tetto (prima usciva `+25.610,82 €` anche se erano
   soldi spesi in più) e positivo solo quando mancano spese documentate per arrivare al tetto. Il

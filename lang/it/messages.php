@@ -3139,7 +3139,7 @@ return [
         'category_taxes' => 'Imposte, tasse e bolli',
         'category_internal_transfer' => 'Giroconto / trasferimento interno tra conti',
         'category_cash_deposit_withdrawal' => 'Versamento / prelievo contanti',
-        'category_member_financing_received' => 'Finanziamento infruttifero ricevuto da socio',
+        'category_member_financing_received' => 'Prestito infruttifero ricevuto da socio',
         'category_member_financing_refund' => 'Rimborso finanziamento infruttifero a socio',
         'category_member_financing_early_settlement' => 'Estinzione anticipata finanziamento ricevuto da socio',
         'category_member_loan_granted' => 'Prestito infruttifero erogato a socio',

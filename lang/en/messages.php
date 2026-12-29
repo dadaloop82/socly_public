@@ -3824,7 +3824,7 @@ return [
         'category_taxes' => 'Taxes & duties',
         'category_internal_transfer' => 'Internal transfer between accounts',
         'category_cash_deposit_withdrawal' => 'Cash deposit / withdrawal',
-        'category_member_financing_received' => 'Interest-free financing received from a member',
+        'category_member_financing_received' => 'Interest-free loan received from a member',
         'category_member_financing_refund' => 'Repayment of financing to a member',
         'category_member_financing_early_settlement' => 'Early settlement of financing received from a member',
         'category_member_loan_granted' => 'Interest-free loan granted to a member',
