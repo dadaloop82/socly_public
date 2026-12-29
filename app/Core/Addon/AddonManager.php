@@ -30,6 +30,7 @@ use Socly\Core\Migrator;
 use Socly\Core\Plugin\PluginInterface;
 use Socly\Services\AuditService;
 use Socly\Services\SettingsService;
+use Socly\Support\Sql;
 
 /**
  * Installed add-on packages: lifecycle, enable/disable, updates and plugin discovery.
@@ -899,9 +900,12 @@ final class AddonManager
         ], JSON_UNESCAPED_UNICODE) ?: '{}';
         $this->db->query(
             'INSERT INTO addons (id, version, status, license_id, package_sha256, meta_json, installed_at, updated_at)
-             VALUES (:id, :version, \'disabled\', :license_id, :sha, :meta, NOW(), NOW())
-             ON DUPLICATE KEY UPDATE version = VALUES(version), license_id = VALUES(license_id),
-                package_sha256 = VALUES(package_sha256), meta_json = VALUES(meta_json), updated_at = NOW()',
+             VALUES (:id, :version, \'disabled\', :license_id, :sha, :meta, NOW(), NOW())'
+            . (Sql::isSqlite()
+                ? ' ON CONFLICT(id) DO UPDATE SET version = excluded.version, license_id = excluded.license_id,
+                     package_sha256 = excluded.package_sha256, meta_json = excluded.meta_json, updated_at = NOW()'
+                : ' ON DUPLICATE KEY UPDATE version = VALUES(version), license_id = VALUES(license_id),
+                     package_sha256 = VALUES(package_sha256), meta_json = VALUES(meta_json), updated_at = NOW()'),
             [
                 'id' => $id,
                 'version' => (string) ($manifest['version'] ?? ''),
@@ -917,9 +921,12 @@ final class AddonManager
         $meta = json_encode(['version' => $version, 'source' => 'addon'], JSON_UNESCAPED_UNICODE) ?: '{}';
         $this->db->query(
             'INSERT INTO plugins (id, is_enabled, enabled_at, meta_json)
-             VALUES (:id, :enabled, :enabled_at, :meta)
-             ON DUPLICATE KEY UPDATE is_enabled = VALUES(is_enabled), meta_json = VALUES(meta_json),
-                enabled_at = IF(VALUES(is_enabled) = 1, VALUES(enabled_at), enabled_at)',
+             VALUES (:id, :enabled, :enabled_at, :meta)'
+            . (Sql::isSqlite()
+                ? ' ON CONFLICT(id) DO UPDATE SET is_enabled = excluded.is_enabled, meta_json = excluded.meta_json,
+                     enabled_at = IF(excluded.is_enabled = 1, excluded.enabled_at, enabled_at)'
+                : ' ON DUPLICATE KEY UPDATE is_enabled = VALUES(is_enabled), meta_json = VALUES(meta_json),
+                     enabled_at = IF(VALUES(is_enabled) = 1, VALUES(enabled_at), enabled_at)'),
             [
                 'id' => $id,
                 'enabled' => $enabled ? 1 : 0,

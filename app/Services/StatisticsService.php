@@ -92,7 +92,8 @@ final class StatisticsService
         ) ?? [];
         $new30 = $this->db->fetch(
             'SELECT COUNT(*) AS c FROM members
-             WHERE COALESCE(admitted_at, created_at) >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)'
+             WHERE COALESCE(admitted_at, created_at) >= :since_30',
+            ['since_30' => date('Y-m-d', strtotime('-30 days'))]
         );
 
         $cards = $this->db->fetch(
@@ -101,12 +102,16 @@ final class StatisticsService
                     SUM(CASE WHEN expires_on IS NOT NULL AND expires_on < CURDATE() THEN 1 ELSE 0 END) AS expired,
                     SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) AS inactive,
                     SUM(CASE WHEN is_active = 1 AND expires_on IS NOT NULL
-                              AND expires_on BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                              AND expires_on BETWEEN CURDATE() AND :soon_until
                              THEN 1 ELSE 0 END) AS expiring_soon,
                     SUM(CASE WHEN issued_on IS NOT NULL
-                              AND issued_on >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+                              AND issued_on >= :issued_since
                              THEN 1 ELSE 0 END) AS issued_12m
-             FROM membership_cards'
+             FROM membership_cards',
+            [
+                'soon_until' => date('Y-m-d', strtotime('+30 days')),
+                'issued_since' => date('Y-m-d', strtotime('-12 months')),
+            ]
         ) ?? [];
 
         $payments = $this->db->fetch(
@@ -606,9 +611,10 @@ final class StatisticsService
                     SUM(CASE WHEN expires_on IS NOT NULL AND expires_on < CURDATE() THEN 1 ELSE 0 END) AS expired,
                     SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) AS inactive,
                     SUM(CASE WHEN is_active = 1 AND expires_on IS NOT NULL
-                              AND expires_on BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                              AND expires_on BETWEEN CURDATE() AND :soon_until
                              THEN 1 ELSE 0 END) AS expiring_soon
-             FROM membership_cards'
+             FROM membership_cards',
+            ['soon_until' => date('Y-m-d', strtotime('+30 days'))]
         ) ?? [];
 
         $byTypeLabels = [];
@@ -675,8 +681,9 @@ final class StatisticsService
             "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COALESCE(SUM(amount), 0) AS s
              FROM payments
              WHERE revoked_at IS NULL
-               AND created_at >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01')
-             GROUP BY ym"
+               AND created_at >= :since_month
+             GROUP BY ym",
+            ['since_month' => date('Y-m-01', strtotime('first day of -11 months'))]
         ) as $row) {
             $monthly[(string) $row['ym']] = round((float) $row['s'], 2);
         }

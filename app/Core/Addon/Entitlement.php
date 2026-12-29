@@ -25,7 +25,7 @@ declare(strict_types=1);
 
 namespace Socly\Core\Addon;
 
-use SodiumException;
+use Socly\Support\Signature;
 
 /**
  * A signed licence token (Ed25519) verified locally, without any network call.
@@ -62,11 +62,7 @@ final class Entitlement
         if ($json === '' || $signatureBytes === '' || $publicKey === '') {
             return null;
         }
-        try {
-            if (!sodium_crypto_sign_verify_detached($signatureBytes, $prefix . '.' . $segment, $publicKey)) {
-                return null;
-            }
-        } catch (SodiumException) {
+        if (!Signature::verify($signatureBytes, $prefix . '.' . $segment, $publicKey)) {
             return null;
         }
         $payload = json_decode($json, true);
@@ -94,6 +90,9 @@ final class Entitlement
             throw new \RuntimeException('Cannot encode the entitlement payload.');
         }
         $segment = AddonKeys::b64u($json);
+        if (!function_exists('sodium_crypto_sign_detached')) {
+            throw new \RuntimeException('sodium is not available in this PHP runtime.');
+        }
         $signature = AddonKeys::b64u(sodium_crypto_sign_detached(self::PREFIX . '.' . $segment, $privateKey));
 
         return self::PREFIX . '.' . $segment . '.' . $signature;

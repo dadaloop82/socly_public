@@ -26,6 +26,7 @@ declare(strict_types=1);
 namespace Socly\Services;
 
 use Socly\Core\Database;
+use Socly\Support\Sql;
 
 /**
  * Central file repository. Every upload of the app and of the add-ons is stored here once
@@ -391,8 +392,10 @@ final class FileRepositoryService
             $this->db->query(
                 'INSERT INTO document_links
                     (document_id, section, context_ref, linked_by_type, linked_by_id, linked_by_name)
-                 VALUES (:document, :section, :ref, :type, :uid, :name)
-                 ON DUPLICATE KEY UPDATE document_id = document_id',
+                 VALUES (:document, :section, :ref, :type, :uid, :name)'
+                . (Sql::isSqlite()
+                    ? ' ON CONFLICT(document_id, section, context_ref) DO NOTHING'
+                    : ' ON DUPLICATE KEY UPDATE document_id = document_id'),
                 [
                     'document' => $documentId,
                     'section' => $section,

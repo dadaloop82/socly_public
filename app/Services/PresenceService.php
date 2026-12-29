@@ -27,6 +27,7 @@ namespace Socly\Services;
 
 use Socly\Core\Database;
 use Socly\Support\Permission;
+use Socly\Support\Sql;
 
 /**
  * Presence of connected operators: one row per open session, refreshed by the client polling. It
@@ -76,11 +77,16 @@ final class PresenceService
         $path = self::normalizePagePath($page);
         $this->db->query(
             'INSERT INTO user_presence (session_id, user_id, connected_at, last_seen, ended_at, editing_entity, editing_id, editing_field, editing_value, page_path)
-             VALUES (:sid, :uid, NOW(), NOW(), NULL, :entity, :eid, :field, :value, :page)
-             ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), last_seen = NOW(), ended_at = NULL,
-                 editing_entity = VALUES(editing_entity), editing_id = VALUES(editing_id),
-                 editing_field = VALUES(editing_field), editing_value = VALUES(editing_value),
-                 page_path = VALUES(page_path)',
+             VALUES (:sid, :uid, NOW(), NOW(), NULL, :entity, :eid, :field, :value, :page)'
+            . (Sql::isSqlite()
+                ? ' ON CONFLICT(session_id) DO UPDATE SET user_id = excluded.user_id, last_seen = NOW(), ended_at = NULL,
+                     editing_entity = excluded.editing_entity, editing_id = excluded.editing_id,
+                     editing_field = excluded.editing_field, editing_value = excluded.editing_value,
+                     page_path = excluded.page_path'
+                : ' ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), last_seen = NOW(), ended_at = NULL,
+                     editing_entity = VALUES(editing_entity), editing_id = VALUES(editing_id),
+                     editing_field = VALUES(editing_field), editing_value = VALUES(editing_value),
+                     page_path = VALUES(page_path)'),
             [
                 'sid' => $sessionId,
                 'uid' => $userId,
@@ -92,7 +98,10 @@ final class PresenceService
             ]
         );
         // Housekeeping: drop rows older than a day.
-        $this->db->query('DELETE FROM user_presence WHERE last_seen < (NOW() - INTERVAL 1 DAY)');
+        $this->db->query(
+            'DELETE FROM user_presence WHERE last_seen < :cut',
+            ['cut' => date('Y-m-d H:i:s', time() - 86400)]
+        );
     }
 
     /**
@@ -183,6 +192,9 @@ final class PresenceService
     public function snapshot(int $since = 0, array $editing = []): array
     {
         $window = self::ONLINE_WINDOW;
+        $idleSeconds = Sql::isSqlite()
+            ? "CAST(strftime('%s', 'now', 'localtime') AS INTEGER) - CAST(strftime('%s', p.last_seen) AS INTEGER)"
+            : 'TIMESTAMPDIFF(SECOND, p.last_seen, NOW())';
         $rows = $this->db->fetchAll(
             "SELECT p.session_id, p.user_id, p.connected_at, p.last_seen, p.editing_entity, p.editing_id, p.editing_field, p.editing_value, p.page_path,
                     u.email, u.first_name, u.last_name, u.name, u.member_id,
@@ -192,13 +204,14 @@ final class PresenceService
                     (SELECT v.value FROM member_field_values v
                      INNER JOIN member_field_definitions d ON d.id = v.field_definition_id AND d.`key` = 'last_name'
                      WHERE v.member_id = u.member_id LIMIT 1) AS member_last_name,
-                    GREATEST(0, TIMESTAMPDIFF(SECOND, p.last_seen, NOW())) AS idle_seconds
+                    GREATEST(0, " . $idleSeconds . ") AS idle_seconds
              FROM user_presence p
              INNER JOIN users u ON u.id = p.user_id
              WHERE p.ended_at IS NULL
-               AND p.last_seen >= (NOW() - INTERVAL {$window} SECOND)
+               AND p.last_seen >= :seen_after
                AND u.is_active = 1
-             ORDER BY p.connected_at ASC"
+             ORDER BY p.connected_at ASC",
+            ['seen_after' => date('Y-m-d H:i:s', time() - $window)]
         );
 
         $currentId = (int) (auth_user()['id'] ?? 0);

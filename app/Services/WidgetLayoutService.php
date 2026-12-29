@@ -26,6 +26,7 @@ declare(strict_types=1);
 namespace Socly\Services;
 
 use Socly\Core\Database;
+use Socly\Support\Sql;
 
 /**
  * Per-user chart/widget layout (ordering, visibility and grid width) stored in the profile.
@@ -104,8 +105,10 @@ final class WidgetLayoutService
             return ['ok' => false, 'error' => 'encode'];
         }
         $this->db->query(
-            'INSERT INTO user_widget_layouts (user_id, context, layout) VALUES (:u, :c, :l)
-             ON DUPLICATE KEY UPDATE layout = VALUES(layout)',
+            'INSERT INTO user_widget_layouts (user_id, context, layout) VALUES (:u, :c, :l)'
+            . (Sql::isSqlite()
+                ? ' ON CONFLICT(user_id, context) DO UPDATE SET layout = excluded.layout'
+                : ' ON DUPLICATE KEY UPDATE layout = VALUES(layout)'),
             ['u' => $userId, 'c' => $context, 'l' => $json]
         );
         try {

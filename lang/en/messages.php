@@ -2791,6 +2791,7 @@ return [
         'error_package_invalid' => 'The file is not a valid add-on package: contact the Socly team at info@socly.it.',
         'error_manifest_missing' => 'Incomplete package (manifest missing): contact the Socly team at info@socly.it.',
         'error_manifest_invalid' => 'Invalid package (manifest): contact the Socly team at info@socly.it.',
+        'error_runtime_unsupported' => 'This PHP runtime cannot verify signatures (sodium extension missing).',
         'error_signature' => 'The package is not signed correctly: do not install it and contact the Socly team at info@socly.it.',
         'error_key_missing' => 'Verification keys are missing on this installation: contact the Socly team at info@socly.it.',
         'error_file_hash' => 'File :file does not match the package: do not install it and contact the Socly team at info@socly.it.',

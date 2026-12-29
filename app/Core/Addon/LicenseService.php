@@ -28,7 +28,7 @@ namespace Socly\Core\Addon;
 use Socly\Services\AuditService;
 use Socly\Services\PlatformService;
 use Socly\Services\SettingsService;
-use SodiumException;
+use Socly\Support\Signature;
 
 /**
  * Licence lifecycle for add-ons: online activation, offline codes, signed manifest,
@@ -492,12 +492,11 @@ final class LicenseService
                 $errors[] = (string) __('addons.error_key_missing');
                 continue;
             }
-            try {
-                if (!sodium_crypto_sign_verify_detached($signature, $raw, $publicKey)) {
-                    $errors[] = (string) __('addons.error_manifest_signature');
-                    continue;
-                }
-            } catch (SodiumException) {
+            if (!Signature::available()) {
+                $errors[] = (string) __('addons.error_runtime_unsupported');
+                continue;
+            }
+            if (!Signature::verify($signature, $raw, $publicKey)) {
                 $errors[] = (string) __('addons.error_manifest_signature');
                 continue;
             }

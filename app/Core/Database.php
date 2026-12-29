@@ -75,7 +75,7 @@ final class Database
                 return true;
             }
             if (preg_match(
-                '/Access denied|Unknown database|Connection refused|Can\'t connect|could not find driver|No such file or directory|server has gone away|Connection timed out/i',
+                '/Access denied|Unknown database|Connection refused|Can\'t connect|could not find driver|No such file or directory|unable to open database file|server has gone away|Connection timed out/i',
                 $msg
             ) === 1) {
                 return true;
@@ -110,24 +110,69 @@ final class Database
     public function pdo(): PDO
     {
         if ($this->pdo === null) {
-            $dsn = sprintf(
-                'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-                $this->config['host'],
-                $this->config['port'],
-                $this->config['database']
-            );
-            $this->pdo = new PDO($dsn, $this->config['username'], $this->config['password'], [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false,
-                // Native prepares + an unconsumed SELECT (e.g. plugin migration “SELECT 1” via
-                // PDO::exec) leave MySQL with an active result set and the next prepare fails with
-                // HY000/2014. Buffering keeps every statement self-contained.
-                PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true,
-            ]);
+            $this->pdo = $this->isSqlite() ? $this->connectSqlite() : $this->connectMysql();
             self::$reachableCache = true;
         }
         return $this->pdo;
+    }
+
+    /** Driver in use: `mysql` for hosted installs, `sqlite` for the stand-alone (desktop) edition. */
+    public function driver(): string
+    {
+        return strtolower(trim((string) ($this->config['driver'] ?? 'mysql')));
+    }
+
+    public function isSqlite(): bool
+    {
+        return $this->driver() === 'sqlite';
+    }
+
+    private function connectMysql(): PDO
+    {
+        $dsn = sprintf(
+            'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+            $this->config['host'],
+            $this->config['port'],
+            $this->config['database']
+        );
+        return new PDO($dsn, $this->config['username'], $this->config['password'], [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+            // Native prepares + an unconsumed SELECT (e.g. plugin migration “SELECT 1” via
+            // PDO::exec) leave MySQL with an active result set and the next prepare fails with
+            // HY000/2014. Buffering keeps every statement self-contained.
+            PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true,
+        ]);
+    }
+
+    /**
+     * SQLite: the database is a file inside the instance data folder, no server, no credentials.
+     * `foreign_keys` and `busy_timeout` are per connection; `journal_mode = WAL` persists on the file
+     * and lets readers work while a write is in progress (the app has a single local operator, but
+     * the browser keeps several requests in flight).
+     */
+    private function connectSqlite(): PDO
+    {
+        $path = trim((string) ($this->config['sqlite_path'] ?? ''));
+        if ($path === '') {
+            throw new \RuntimeException('SQLite database path is not configured (DB_SQLITE_PATH)');
+        }
+        $folder = dirname($path);
+        if ($folder !== '' && !is_dir($folder) && !mkdir($folder, 0775, true) && !is_dir($folder)) {
+            throw new \RuntimeException("Cannot create the SQLite folder: {$folder}");
+        }
+        $pdo = new PDO('sqlite:' . $path, null, null, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $pdo->exec('PRAGMA busy_timeout = 5000');
+        $pdo->exec('PRAGMA foreign_keys = ON');
+        $pdo->query('PRAGMA journal_mode = WAL')->closeCursor();
+        $pdo->exec('PRAGMA synchronous = NORMAL');
+        // MySQL function shim: the app SQL stays single-source (see SqliteFunctions).
+        SqliteFunctions::register($pdo);
+        return $pdo;
     }
 
     public function query(string $sql, array $params = []): \PDOStatement

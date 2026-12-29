@@ -2046,6 +2046,8 @@ final class MemberService
      */
     private function guardianAnomalyCondition(string $alias): string
     {
+        // Computed in PHP so the fragment stays driver-neutral (MySQL DATE_SUB … INTERVAL).
+        $adultBefore = date('Y-m-d', strtotime('-18 years'));
         return "(({$alias}.guardian_member_id IS NULL OR {$alias}.guardian_member_id = 0)
                  AND (LOWER(mt.name_json) LIKE '%junior%'
                       OR LOWER(mt.name_json) LIKE '%minoren%'
@@ -2053,7 +2055,7 @@ final class MemberService
                                  INNER JOIN member_field_definitions gd
                                          ON gd.id = gv.field_definition_id AND gd.`key` = 'birth_date'
                                  WHERE gv.member_id = {$alias}.id
-                                   AND gv.`value` > DATE_SUB(CURDATE(), INTERVAL 18 YEAR))))";
+                                   AND gv.`value` > '{$adultBefore}'))))";
     }
 
     /**

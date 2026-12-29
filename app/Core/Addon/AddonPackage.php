@@ -25,7 +25,7 @@ declare(strict_types=1);
 
 namespace Socly\Core\Addon;
 
-use SodiumException;
+use Socly\Support\Signature;
 use ZipArchive;
 
 /**
@@ -203,11 +203,10 @@ final class AddonPackage
             if ($publicKey === '' || $signature === '') {
                 return ['ok' => false, 'error' => $this->label('addons.error_key_missing')];
             }
-            try {
-                if (!sodium_crypto_sign_verify_detached($signature, $manifestRaw, $publicKey)) {
-                    return ['ok' => false, 'error' => $this->label('addons.error_signature')];
-                }
-            } catch (SodiumException) {
+            if (!Signature::available()) {
+                return ['ok' => false, 'error' => $this->label('addons.error_runtime_unsupported')];
+            }
+            if (!Signature::verify($signature, $manifestRaw, $publicKey)) {
                 return ['ok' => false, 'error' => $this->label('addons.error_signature')];
             }
             $decoded = json_decode($manifestRaw, true);

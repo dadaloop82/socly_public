@@ -140,17 +140,22 @@ final class InstallController extends BaseController
     private function lockInstallation(Request $request, array $config): bool
     {
         try {
-            $database = new Database([
-                'host' => $config['db_host'],
-                'port' => $config['db_port'],
-                'database' => $config['db_database'],
-                'username' => $config['db_username'],
-                'password' => $config['db_password'],
-            ]);
+            // Desktop edition (SQLite): the connection is already the boot one, there are no
+            // credentials to take from the form. Hosted edition: connect with what was just posted.
+            $database = app()->get(Database::class)->isSqlite()
+                ? app()->get(Database::class)
+                : new Database([
+                    'host' => $config['db_host'],
+                    'port' => $config['db_port'],
+                    'database' => $config['db_database'],
+                    'username' => $config['db_username'],
+                    'password' => $config['db_password'],
+                ]);
             $audit = new AuditService($database);
             $installer = new InstallerService(
                 $database,
-                new Migrator($database, base_path('database/migrations')),
+                // Migrations ship with the code, not with the instance data folder.
+                new Migrator($database, code_path('database/migrations')),
                 new SettingsService($database, new Encryptor($config['app_key'])),
                 $audit
             );
@@ -171,15 +176,21 @@ final class InstallController extends BaseController
     private function databaseConfigured(): bool
     {
         $config = $this->envConfig();
-        if ($config['app_key'] === '' || $config['db_database'] === '' || $config['db_username'] === '') {
+        if ($config['app_key'] === '') {
             return false;
         }
         try {
             new Encryptor($config['app_key']);
-            return app()->get(Database::class)->isReachable();
         } catch (\Throwable $e) {
             return false;
         }
+        $database = app()->get(Database::class);
+        if (!$database->isSqlite() && ($config['db_database'] === '' || $config['db_username'] === '')) {
+            return false;
+        }
+        // SQLite (desktop edition) needs no credentials: the data file lives in the instance folder
+        // and the launcher wrote DB_SQLITE_PATH into .env, so being reachable is the whole check.
+        return $database->isReachable();
     }
 
     /** A corrupted/legacy APP_KEY would abort the first migration: replace it. */

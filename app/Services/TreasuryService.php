@@ -28,6 +28,7 @@ namespace Socly\Services;
 use Socly\Core\Database;
 use Socly\Core\Validator;
 use Socly\Support\PlausibleDate;
+use Socly\Support\Sql;
 
 final class TreasuryService
 {
@@ -289,16 +290,17 @@ final class TreasuryService
                         COALESCE(member_id, 0) AS member_id,
                         TRIM(COALESCE(payment_method, '')) AS payment_method,
                         COUNT(*) AS cnt,
-                        GROUP_CONCAT(id ORDER BY id ASC) AS ids
+                        " . Sql::groupConcat('id', 'id ASC') . " AS ids
                  FROM treasury_movements
                  WHERE superseded_at IS NULL
-                   AND movement_date >= DATE_SUB(CURDATE(), INTERVAL 3 YEAR)
+                   AND movement_date >= :since_3y
                  GROUP BY movement_date, account, direction, ROUND(amount, 2),
                           TRIM(COALESCE(description, '')), TRIM(COALESCE(beneficiary, '')),
                           COALESCE(member_id, 0), TRIM(COALESCE(payment_method, ''))
                  HAVING cnt > 1
                  ORDER BY movement_date DESC
-                 LIMIT 80"
+                 LIMIT 80",
+                ['since_3y' => date('Y-m-d', strtotime('-3 years'))]
             );
             foreach ($rows as $row) {
                 $ids = array_values(array_filter(array_map(
@@ -425,7 +427,7 @@ final class TreasuryService
         }
         try {
             $this->db->query(
-                'INSERT IGNORE INTO treasury_health_dismissals (issue_key, fingerprint, user_id)
+                Sql::insertIgnore() . ' INTO treasury_health_dismissals (issue_key, fingerprint, user_id)
                  VALUES (:issue_key, :fingerprint, :user_id)',
                 [
                     'issue_key' => $issueKey,
@@ -1628,8 +1630,10 @@ final class TreasuryService
         }
         $this->db->query(
             'INSERT INTO treasury_account_openings (account, amount, updated_at, updated_by)
-             VALUES (:account, :amount, NOW(), :user)
-             ON DUPLICATE KEY UPDATE amount = VALUES(amount), updated_at = VALUES(updated_at), updated_by = VALUES(updated_by)',
+             VALUES (:account, :amount, NOW(), :user)'
+            . (Sql::isSqlite()
+                ? ' ON CONFLICT(account) DO UPDATE SET amount = excluded.amount, updated_at = excluded.updated_at, updated_by = excluded.updated_by'
+                : ' ON DUPLICATE KEY UPDATE amount = VALUES(amount), updated_at = VALUES(updated_at), updated_by = VALUES(updated_by)'),
             ['account' => $account, 'amount' => $amount, 'user' => $userId]
         );
         $this->audit->log(
@@ -3915,8 +3919,10 @@ final class TreasuryService
             return false;
         }
         $this->db->query(
-            'INSERT INTO treasury_loan_links (movement_id, loan_id, user_id) VALUES (:movement, :loan, :user)
-             ON DUPLICATE KEY UPDATE loan_id = VALUES(loan_id), user_id = VALUES(user_id)',
+            'INSERT INTO treasury_loan_links (movement_id, loan_id, user_id) VALUES (:movement, :loan, :user)'
+            . (Sql::isSqlite()
+                ? ' ON CONFLICT(movement_id) DO UPDATE SET loan_id = excluded.loan_id, user_id = excluded.user_id'
+                : ' ON DUPLICATE KEY UPDATE loan_id = VALUES(loan_id), user_id = VALUES(user_id)'),
             ['movement' => $movementId, 'loan' => $loanId, 'user' => auth_user()['id'] ?? null]
         );
         $this->loanRegisterCache = null;

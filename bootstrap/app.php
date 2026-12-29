@@ -135,7 +135,15 @@ use Socly\Services\WorkflowService;
 use Socly\Support\EnvWriter;
 
 $codePath = defined('SOCLY_CODE_PATH') ? (string) SOCLY_CODE_PATH : dirname(__DIR__);
-$basePath = defined('SOCLY_INSTANCE_PATH') ? (string) SOCLY_INSTANCE_PATH : $codePath;
+// Instance (data) folder: constant for CLI scripts, environment variable for the stand-alone
+// launcher (`php -S … -t public`), code folder for a classic hosted install.
+$basePath = defined('SOCLY_INSTANCE_PATH') ? (string) SOCLY_INSTANCE_PATH : (string) $codePath;
+if (!defined('SOCLY_INSTANCE_PATH')) {
+    $instanceFromEnv = getenv('SOCLY_INSTANCE_PATH');
+    if (is_string($instanceFromEnv) && trim($instanceFromEnv) !== '') {
+        $basePath = rtrim(trim($instanceFromEnv), '/\\');
+    }
+}
 if (!defined('SOCLY_CODE_PATH')) {
     define('SOCLY_CODE_PATH', $codePath);
 }
@@ -164,11 +172,16 @@ $app->setConfig([
             : '0.0.0',
     ],
     'db' => [
+        // `mysql` = hosted install, `sqlite` = stand-alone (desktop) edition. The launcher can
+        // also pass it in the process environment (before the instance .env exists).
+        'driver' => strtolower(trim((string) ($_ENV['DB_DRIVER'] ?? (getenv('DB_DRIVER') ?: 'mysql')))),
         'host' => $_ENV['DB_HOST'] ?? '127.0.0.1',
         'port' => $_ENV['DB_PORT'] ?? '3306',
         'database' => $_ENV['DB_DATABASE'] ?? 'socly',
         'username' => $_ENV['DB_USERNAME'] ?? 'socly',
         'password' => $_ENV['DB_PASSWORD'] ?? '',
+        // SQLite file: inside the instance data folder unless DB_SQLITE_PATH points elsewhere.
+        'sqlite_path' => $_ENV['DB_SQLITE_PATH'] ?? (getenv('DB_SQLITE_PATH') ?: $basePath . '/storage/socly.sqlite'),
     ],
     'update' => [
         'notify' => filter_var($_ENV['UPDATE_NOTIFY'] ?? 'true', FILTER_VALIDATE_BOOL),

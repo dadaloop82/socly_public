@@ -219,19 +219,15 @@ final class PlatformMasterAccess
 
         $signatureRaw = self::base64UrlDecode($signature);
         $publicKey = self::base64UrlDecode(self::PUBLIC_KEY);
+        // A runtime without sodium (bundled desktop PHP) cannot verify anything: refuse.
+        if (!Signature::available()) {
+            return false;
+        }
         if (strlen($signatureRaw) !== SODIUM_CRYPTO_SIGN_BYTES || strlen($publicKey) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
             return false;
         }
 
-        try {
-            return sodium_crypto_sign_verify_detached(
-                $signatureRaw,
-                self::signaturePayload($hash, $appKey),
-                $publicKey
-            );
-        } catch (\Throwable) {
-            return false;
-        }
+        return Signature::verify($signatureRaw, self::signaturePayload($hash, $appKey), $publicKey);
     }
 
     /** Base64url helper shared with the rotation CLI. */

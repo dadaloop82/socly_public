@@ -2,6 +2,8 @@
 .env
 .env.user
 /tmp/
+/dist/
+/desktop/build/cache/
 storage/logs/*
 storage/cache/*
 storage/sessions/*

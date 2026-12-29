@@ -163,7 +163,7 @@ final class AuditService
         $rows = $this->db->fetchAll(
             'SELECT a.id, a.created_at, a.action, a.entity_type, a.entity_id, a.ip, a.user_id, '
             . $actorSelect
-            . ' LEFT(a.before_json, 4000) AS before_json, LEFT(a.after_json, 4000) AS after_json,'
+            . ' SUBSTR(a.before_json, 1, 4000) AS before_json, SUBSTR(a.after_json, 1, 4000) AS after_json,'
             . ' u.name, u.first_name, u.last_name, u.email'
             . ' FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id'
             . $whereSql
@@ -235,9 +235,10 @@ final class AuditService
         $row = $this->db->fetch(
             'SELECT COUNT(*) AS total,
                     COALESCE(SUM(a.created_at >= CURDATE()), 0) AS today,
-                    COALESCE(SUM(a.created_at >= (NOW() - INTERVAL 7 DAY)), 0) AS week,
+                    COALESCE(SUM(a.created_at >= :week_ago), 0) AS week,
                     COUNT(DISTINCT a.user_id) AS actors
-             FROM audit_logs a'
+             FROM audit_logs a',
+            ['week_ago' => date('Y-m-d H:i:s', time() - 7 * 86400)]
         );
 
         return [

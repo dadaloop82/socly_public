@@ -33,7 +33,7 @@ final class EnvWriter
     /** @var list<string> */
     public const SYSTEM_KEYS = [
         'APP_NAME', 'APP_ENV', 'APP_DEBUG', 'APP_URL', 'APP_KEY',
-        'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD',
+        'DB_DRIVER', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'DB_SQLITE_PATH',
         'SESSION_LIFETIME',
         'UPDATE_REPO', 'UPDATE_CHANNEL', 'UPDATE_ENABLED', 'UPDATE_SSH_HOST',
         'UPDATE_NOTIFY', 'UPDATE_MANIFEST_URL',

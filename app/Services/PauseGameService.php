@@ -25,6 +25,7 @@ declare(strict_types=1);
 namespace Socly\Services;
 
 use Socly\Core\Database;
+use Socly\Support\Sql;
 
 /**
  * Shared scoreboard of the pause mini-game (“Procedura lunga in corso”).
@@ -125,10 +126,14 @@ final class PauseGameService
         try {
             $this->db->query(
                 'INSERT INTO pause_game_scores (user_id, display_name, best_score)
-                 VALUES (:id, :name, :score)
-                 ON DUPLICATE KEY UPDATE
-                    display_name = VALUES(display_name),
-                    best_score = GREATEST(best_score, VALUES(best_score))',
+                 VALUES (:id, :name, :score)'
+                . (Sql::isSqlite()
+                    ? ' ON CONFLICT(user_id) DO UPDATE SET
+                        display_name = excluded.display_name,
+                        best_score = GREATEST(pause_game_scores.best_score, excluded.best_score)'
+                    : ' ON DUPLICATE KEY UPDATE
+                        display_name = VALUES(display_name),
+                        best_score = GREATEST(best_score, VALUES(best_score))'),
                 ['id' => $userId, 'name' => $name, 'score' => $score]
             );
         } catch (\Throwable) {
