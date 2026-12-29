@@ -171,11 +171,12 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                 </dl>
                 <?php
                 $decree = \Socly\Services\BudgetService::decreeFigures($row);
-                // Scarto = cash of the year against the expense still to be covered in cash
-                // (admitted expense less the share carried by volunteering).
+                // Scarto = ceiling − cash of the year: negative when the year went past the
+                // ceiling (the admitted expense, or the part to cover in cash once volunteering
+                // is counted).
                 $decreeTarget = $decree['volunteer_quota_enabled'] ? $decree['admitted_net'] : $decree['admitted_expense'];
                 $decreeCash = (float) ($row['cash_expense'] ?? 0);
-                $decreeGap = round($decreeCash - $decreeTarget, 2);
+                $decreeGap = round($decreeTarget - $decreeCash, 2);
                 ?>
                 <?php if ($decree['has_decree']): ?>
                     <dl class="budget-card-decree" data-budget-decree-card>
@@ -191,7 +192,7 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                             <dt><?= e(__('budget.decree_compare_cash')) ?></dt>
                             <dd><?= e($currency->format($decreeCash)) ?></dd>
                         </div>
-                        <div class="<?= $decreeGap > 0 ? 'is-over' : 'is-under' ?>">
+                        <div class="<?= $decreeGap < 0 ? 'is-over' : 'is-under' ?>">
                             <dt><?= e(__('budget.decree_scarto')) ?></dt>
                             <dd><?= e(($decreeGap > 0 ? '+' : '') . $currency->format($decreeGap)) ?></dd>
                         </div>

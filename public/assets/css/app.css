@@ -16031,6 +16031,9 @@ a.treasury-overview-year-step:focus-visible {
 .budget-decree-gap-hint { margin: 0.55rem 0 0; font-size: 0.84rem; font-weight: 600; }
 .budget-decree-gap-hint.is-under { color: var(--muted, #667085); font-weight: 500; }
 .budget-decree-gap-hint.is-over { color: var(--danger, #b42318); }
+.budget-decree-quota-state { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.budget-kpi-quota { border-color: color-mix(in srgb, var(--ok, #0F6B4C) 35%, transparent); }
+.budget-kpi-quota strong { color: var(--ok, #0F6B4C); }
 .budget-compare-section { padding: 0.95rem 1.1rem 1.05rem; margin-bottom: 0.85rem; }
 .budget-compare-head {
   display: flex;

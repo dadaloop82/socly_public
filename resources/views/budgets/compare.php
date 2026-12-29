@@ -103,11 +103,6 @@ $categoryText = static function (string $key) use ($categoryLabels): string {
         <strong><?= e($percentLabel((float) ($totals['coverage'] ?? 0))) ?></strong>
         <span class="budget-kpi-meta"><?= e(__('budget.compare_coverage_meta')) ?></span>
     </div>
-    <div class="budget-kpi budget-kpi-need">
-        <span class="budget-kpi-label"><?= e(__('budget.need_residual')) ?></span>
-        <strong><?= e($currency->format((float) ($totals['planned_need'] ?? 0) - (float) ($totals['actual_need'] ?? 0))) ?></strong>
-        <span class="budget-kpi-meta"><?= e(__('budget.need_planned_meta', ['amount' => $currency->format((float) ($totals['planned_need'] ?? 0))])) ?></span>
-    </div>
 </div>
 
 <?php
@@ -117,13 +112,17 @@ $decreeAdmitted = (float) ($decree['admitted_expense'] ?? 0);
 $decreeGrant = (float) ($decree['grant_awarded'] ?? 0);
 $decreeQuotaEnabled = !empty($decree['volunteer_quota_enabled']);
 $decreeQuota = (float) ($decree['volunteer_quota'] ?? 0);
+$decreeQuotaRate = (float) ($decree['volunteer_quota_rate'] ?? 0);
 $decreeCash = (float) ($totals['cash_expense'] ?? 0);
 $includeQuota = !isset($include_volunteer_quota) || (bool) $include_volunteer_quota;
 // The volunteer quota is a notional cost: only when it is counted does the gap shrink to the
 // expense still to be covered with real money.
 $decreeQuotaApplied = $decreeQuotaEnabled && $includeQuota;
 $decreeTarget = $decreeQuotaApplied ? (float) ($decree['admitted_net'] ?? 0) : $decreeAdmitted;
-$decreeGap = round($decreeCash - $decreeTarget, 2);
+// Gap = ceiling − cash: negative when the year went past the ceiling, positive when documented
+// expense is still missing to reach it.
+$decreeGap = round($decreeTarget - $decreeCash, 2);
+$decreeOver = $decreeGap < -0.004;
 $decreeQuotaToggleUrl = url('/budgets/' . $budgetId . '/compare')
     . '?quota=' . ($includeQuota ? '0' : '1')
     . '#budget-decree-compare';
@@ -140,11 +139,18 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                 <h2 class="section-title"><?= e(__('budget.decree_compare_title', ['year' => (string) ($budget['fiscal_year'] ?? '')])) ?></h2>
                 <p class="section-lede"><?= e(__('budget.decree_compare_lede')) ?></p>
             </div>
-            <?php if ($decreeQuotaEnabled): ?>
-                <a class="btn btn-ghost btn-sm" href="<?= e($decreeQuotaToggleUrl) ?>">
-                    <?= e($includeQuota ? __('budget.decree_compare_exclude_quota') : __('budget.decree_compare_include_quota')) ?>
-                </a>
-            <?php endif; ?>
+            <div class="budget-decree-quota-state">
+                <?php if ($decreeQuotaEnabled): ?>
+                    <span class="badge <?= $decreeQuotaApplied ? 'badge-ok' : 'badge-muted' ?>">
+                        <?= e($decreeQuotaApplied ? __('budget.decree_compare_quota_included') : __('budget.decree_compare_quota_excluded')) ?>
+                    </span>
+                    <a class="btn btn-ghost btn-sm" href="<?= e($decreeQuotaToggleUrl) ?>">
+                        <?= e($includeQuota ? __('budget.decree_compare_exclude_quota') : __('budget.decree_compare_include_quota')) ?>
+                    </a>
+                <?php else: ?>
+                    <span class="badge badge-muted"><?= e(__('budget.decree_compare_quota_none')) ?></span>
+                <?php endif; ?>
+            </div>
         </header>
         <div class="budget-kpis budget-decree-compare-kpis">
             <div class="budget-kpi">
@@ -166,29 +172,43 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                     <?php endif; ?>
                 </span>
             </div>
+            <?php if ($decreeQuotaEnabled): ?>
+                <div class="budget-kpi budget-kpi-quota">
+                    <span class="budget-kpi-label"><?= e(__('budget.decree_compare_quota_box', ['rate' => $decreePercent($decreeQuotaRate)])) ?></span>
+                    <strong><?= e($currency->format($decreeQuota)) ?></strong>
+                    <span class="budget-kpi-meta">
+                        <?= e($decreeQuotaApplied
+                            ? __('budget.decree_compare_quota_in_meta', ['net' => $currency->format($decreeTarget)])
+                            : __('budget.decree_compare_quota_out_meta', ['admitted' => $currency->format($decreeAdmitted)])) ?>
+                    </span>
+                </div>
+            <?php endif; ?>
             <div class="budget-kpi">
                 <span class="budget-kpi-label"><?= e(__('budget.decree_compare_cash')) ?></span>
                 <strong><?= e($currency->format($decreeCash)) ?></strong>
+                <span class="budget-kpi-meta"><?= e(__('budget.decree_compare_cash_meta')) ?></span>
             </div>
-            <div class="budget-kpi<?= $decreeGap > 0 ? ' budget-kpi-over' : '' ?>">
+            <div class="budget-kpi<?= $decreeOver ? ' budget-kpi-over' : '' ?>">
                 <span class="budget-kpi-label"><?= e(__('budget.decree_compare_gap')) ?></span>
                 <strong><?= e(($decreeGap > 0 ? '+' : '') . $currency->format($decreeGap)) ?></strong>
                 <span class="budget-kpi-meta">
-                    <?= e(__('budget.decree_compare_target', ['target' => $currency->format($decreeTarget)])) ?>
+                    <?= e(__($decreeQuotaEnabled
+                        ? ($decreeQuotaApplied ? 'budget.decree_compare_target_net' : 'budget.decree_compare_target_admitted')
+                        : 'budget.decree_compare_target', ['target' => $currency->format($decreeTarget)])) ?>
                 </span>
             </div>
         </div>
-        <?php if ($decreeGap > 0): ?>
+        <?php if ($decreeOver): ?>
             <p class="budget-decree-gap-hint is-over">
                 <?= e(__('budget.decree_compare_gap_over', [
-                    'amount' => $currency->format($decreeGap),
+                    'amount' => $currency->format(abs($decreeGap)),
                     'target' => $currency->format($decreeTarget),
                 ])) ?>
             </p>
-        <?php elseif ($decreeGap < 0): ?>
+        <?php elseif ($decreeGap > 0): ?>
             <p class="budget-decree-gap-hint is-under">
                 <?= e(__('budget.decree_compare_gap_under', [
-                    'amount' => $currency->format(abs($decreeGap)),
+                    'amount' => $currency->format($decreeGap),
                     'target' => $currency->format($decreeTarget),
                 ])) ?>
             </p>

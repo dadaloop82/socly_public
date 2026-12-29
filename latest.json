@@ -1,6 +1,6 @@
 {
-    "version": "1.17.5",
-    "released_at": "2026-12-29T19:31:05+00:00",
+    "version": "1.17.7",
+    "released_at": "2026-12-29T20:55:46+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -13,10 +13,10 @@
         "**Modello D (RUNTS) e ritenute d’acconto**: una fattura con ritenuta veniva contata due volte — l’uscita al netto del pagamento e, in più, il versamento F24 della ritenuta letto come seconda uscita. Ora il rendiconto …",
         "**Fatture Agenzia delle Entrate** (`agenzia_entrate_invoices` 2.0.7): la ricerca libera dell'elenco fatture e la ricerca dei movimenti da abbinare andavano in errore su MariaDB («Invalid parameter number»), perché lo …",
         "**Riconciliazione ordini Amazon** (add-on 1.3.3): stessa causa nella ricerca per articolo/ASIN della Panoramica ordini — la query sugli articoli usava un solo segnaposto per titolo e ASIN e veniva rifiutata, quindi gl…",
+        "**Preventivo vs consuntivo — decreto dell’ente**: lo **Scostamento** ora ha il segno giusto — **negativo** quando l’anno ha speso oltre il tetto (prima usciva `+25.610,82 €` anche se erano soldi spesi in più) e positi…",
         "**Colonne di «Movimenti :year fuori dal preventivo»**: la tabella ora si divide lo spazio fra le cinque colonne — **Tipologia** non si prende più tutto il resto della riga e **Direzione**, **Motivo**, **Movimenti** ed…",
         "**«Ritenute fiscali» al posto di «F24 e ritenute»**: la sezione si chiama ora **Ritenute fiscali** e non riguarda più solo la ritenuta d’acconto del 20%. Ogni ritenuta ha un **tipo** — ritenuta d’acconto 20% (prestazi…",
         "**Scadenza F24 più precisa**: il versamento è dovuto il 16 del mese successivo al pagamento, ma ad agosto si va al 20 e se il 16 cade di sabato o domenica si slitta al lunedì successivo.",
-        "**Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows e Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web server né configurazione…",
-        "**Database SQLite**: lo schema MySQL/MariaDB viene tradotto in una copia SQLite generata (`database/migrations_sqlite/`) e le funzioni MySQL usate dall’app (`YEAR`, `DATE_FORMAT`, `IF`, `CONCAT_WS`, `FIELD`, …) sono e…"
+        "**Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows e Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web server né configurazione…"
     ]
 }

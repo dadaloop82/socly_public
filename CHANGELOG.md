@@ -52,6 +52,15 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Preventivo vs consuntivo — decreto dell’ente**: lo **Scostamento** ora ha il segno giusto —
+  **negativo** quando l’anno ha speso oltre il tetto (prima usciva `+25.610,82 €` anche se erano
+  soldi spesi in più) e positivo solo quando mancano spese documentate per arrivare al tetto. Il
+  box del decreto dice a chiare lettere se la **quota volontari** è **inclusa** o **esclusa**
+  (etichetta accanto al pulsante) e mostra la cifra della quota subito dopo la **Spesa ammessa**
+  (es. 25% = 15.062,50 €) con il tetto di cassa che ne deriva (45.187,50 €) o, se esclusa, la spesa
+  ammessa intera. Il **Consuntivo prima cassa** dichiara di essere «tutte le uscite dell’anno,
+  anche fuori dal progetto»: è il motivo per cui lo scostamento può essere molto ampio. Tolto il
+  box **Fabbisogno residuo** dalla testata della pagina.
 - **Colonne di «Movimenti :year fuori dal preventivo»**: la tabella ora si divide lo spazio fra le
   cinque colonne — **Tipologia** non si prende più tutto il resto della riga e **Direzione**,
   **Motivo**, **Movimenti** ed **Effettivo** non vengono più schiacciate a una parola per riga.
