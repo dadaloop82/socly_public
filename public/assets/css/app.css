@@ -16028,12 +16028,46 @@ a.treasury-overview-year-step:focus-visible {
 .budget-decree-meta { display: block; margin-top: 0.1rem; font-size: 0.74rem; font-weight: 500; white-space: normal; color: var(--muted, #667085); }
 .budget-decree-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  /* Fixed four columns: the volunteer row below (toggle + rate + base) must sit under the
+     same four columns as protocol / date / admitted / grant. With auto-fit its three items
+     stretched to thirds and no field lined up with the row above. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Fields keep their own height: the hints under the amount fields must not stretch the
+     inputs of the neighbouring cells. */
+  align-items: start;
   gap: 0.75rem;
   margin-bottom: 0.75rem;
 }
-.budget-decree-volunteer { align-items: end; }
+/* The grid owns the vertical rhythm: the generic field/input margins would double the gaps. */
+.budget-decree-grid > .sf-field,
+.budget-decree-grid .sf-field input,
+.budget-decree-grid .sf-field select {
+  margin-bottom: 0;
+}
+/* The volunteer toggle drives the two fields on its right: it spans the protocol and date
+   columns and rests on the same line as their inputs (align-self: end) instead of pushing
+   its card up above the labels. */
+.budget-decree-grid > .budget-decree-volunteer-toggle {
+  grid-column: span 2;
+  /* The card hugs its label inside the two-column area instead of stretching to it. */
+  justify-self: start;
+  align-self: end;
+}
+.budget-decree-volunteer-toggle .setup-check {
+  gap: 0.6rem;
+  margin-bottom: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--brand-paper) 55%, white);
+}
 .budget-decree-actions { display: flex; justify-content: flex-end; }
+@media (max-width: 960px) {
+  .budget-decree-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .budget-decree-grid { grid-template-columns: minmax(0, 1fr); }
+  .budget-decree-grid > .budget-decree-volunteer-toggle { grid-column: auto; }
+}
 .budget-card-decree {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));

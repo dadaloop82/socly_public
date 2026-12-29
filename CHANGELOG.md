@@ -10,6 +10,14 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **«Dati del decreto» — modulo in ordine**: nel preventivo i due moduli del decreto stavano su
+  griglie diverse (il primo su quattro colonne che si allargavano a riempire, il secondo su tre),
+  così «Quota volontari (%)» e «Base di calcolo» non cadevano sotto «Spesa ammessa» e «Contributo
+  concesso», e i campi senza suggerimento (protocollo, data) si allungavano in altezza fino a
+  pareggiare quelli con il suggerimento. Ora i due moduli usano le stesse quattro colonne (due
+  sotto i 960 px, una sotto i 560 px), gli input hanno tutti la stessa altezza e la spunta «Calcola
+  la quota coperta da volontariato» occupa le prime due colonne, sulla stessa riga degli input di
+  quota e base di calcolo, in una scheda più compatta.
 - **Movimenti :year fuori dal preventivo — segni e colori**: la colonna **Effettivo** stampava
   gli importi senza segno e tutti dello stesso colore, così entrate e uscite fuori dal preventivo
   si assomigliavano. Ora l’**entrata** porta il «+» in **verde** e l’**uscita** il «−» in **rosso**

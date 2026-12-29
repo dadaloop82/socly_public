@@ -1,4 +1,4 @@
-<?php
+sione<?php
 /*
  * SOCLY Project Header
  *
@@ -179,13 +179,14 @@ $decreePrevDiff = $decreePlanned > 0 ? round((float) ($decree['admitted_expense'
                     'attrs' => ['inputmode' => 'decimal', 'placeholder' => '0,00'],
                 ]) ?>
             </div>
-            <div class="budget-decree-grid budget-decree-volunteer">
+            <div class="budget-decree-grid">
                 <?= field('checkbox', [
                     'name' => 'volunteer_quota_enabled',
                     'label' => (string) __('budget.decree_volunteer_enabled'),
                     'checked' => (bool) $decree['volunteer_quota_enabled'],
                     'context' => 'setup',
                     'label_class' => 'checkbox-row setup-check',
+                    'wrapper_class' => 'budget-decree-volunteer-toggle',
                 ]) ?>
                 <?= field('text', [
                     'name' => 'volunteer_quota_rate',
