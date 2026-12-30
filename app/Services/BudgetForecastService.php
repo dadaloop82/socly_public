@@ -1,4 +1,4 @@
-oush c<?php
+<?php
 /*
  * SOCLY Project Header
  *

@@ -1,6 +1,6 @@
 {
-    "version": "1.17.78",
-    "released_at": "2026-12-30T19:26:20+00:00",
+    "version": "1.17.80",
+    "released_at": "2026-12-30T19:37:15+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -16,7 +16,7 @@
         "**Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o data del movimento non tor…",
         "**Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti», subito dopo «Consuntiv…",
         "**Bottoni di testa con l'etichetta, non più la sola icona**: «Esporta PDF», «Scarica il modello», «Scarica il report» e gli altri comandi in testa alle pagine dicono cosa fanno invece di mostrare un foglio o una freccia.",
-        "**Scheda utente: la pagina non va più in errore**: aprendo «Utenti → modifica» l'app si fermava su «Si è verificato un problema tecnico interno a SOCLY» (riferimento `Class \"Socly\\Controllers\\PlatformMasterAccess\" not…",
-        "**Una fattura è una riga sola, anche se arriva in XML e PDF**: nell'importazione manuale il PDF e l'XML della stessa fattura (o la stessa fattura caricata due volte) sono raggruppati in una sola scheda con tutti i suo…"
+        "**Nessun errore di caricamento dopo l'aggiornamento a 1.17.78**: il servizio delle previsioni del preventivo era stato pubblicato con qualche carattere spurio prima di `<?php`, quindi il file non si compilava e le pag…",
+        "**Scheda utente: la pagina non va più in errore**: aprendo «Utenti → modifica» l'app si fermava su «Si è verificato un problema tecnico interno a SOCLY» (riferimento `Class \"Socly\\Controllers\\PlatformMasterAccess\" not…"
     ]
 }
