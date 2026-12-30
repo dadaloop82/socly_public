@@ -10,6 +10,33 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Wizard di configurazione — il browser non chiede più «Vuoi uscire dal sito?» a ogni passaggio**:
+  il modulo del wizard porta la protezione «modifiche non salvate» delle form dell’app, ma il
+  wizard salva il passaggio con un invio programmatico (dopo aver annullato l’evento di invio):
+  la protezione non vedeva l’invio, alzava l’avviso nativo del browser e, se si rispondeva
+  «Annulla», la pagina restava bloccata sull’attesa e bisognava ricaricare. Ora l’invio del wizard
+  (marcato `data-leaving` sul modulo) non fa scattare l’avviso: il passaggio va avanti da solo, e
+  la protezione resta attiva per indietro/chiusura della scheda.
+- **Edizione desktop — installazione Linux di nuovo utilizzabile**: da 1.17.29 il runtime Linux
+  veniva dalla build static-php-cli `bulk`, che porta Swoole al posto di `pdo_sqlite`: manca
+  `PDO::sqliteCreateFunction()`, le funzioni MySQL emulate sulla connessione SQLite non si
+  registravano e **ogni pagina rispondeva 500**. Ora i target Unix usano la build `common`
+  (SQLite completo, curl, gd, zip, openssl, mbstring), il controllo di avvio segnala un runtime
+  senza `PDO::sqliteCreateFunction()` invece di avviare un’app rotta, e il build verifica il
+  binario scaricato (SQLite, `sqliteCreateFunction`, supporto Ed25519) prima di impacchettarlo: una
+  build inadatta fallisce lì, non in mano all’utente.
+- **Voci «Acquista» degli add-on anche senza estensione `sodium`**: il catalogo firmato (Ed25519)
+  non veniva verificato nei runtime senza `sodium` (build desktop `common` e Windows `spc-max`),
+  quindi nella barra laterale non comparivano le voci degli add-on da comprare. Ora la verifica
+  passa dal polyfill `paragonie/sodium_compat` (dipendenza del progetto, inclusa in `vendor/`):
+  stesse funzioni, stesso esito, firma mancante o sbagliata sempre rifiutata.
+- **Reset della configurazione associativa — nessun errore più nel log**: la pulizia cancellava
+  anche da una tabella `association_officers` che la migrazione 005 ha sostituito con
+  `association_roles`/`association_people` (già svuotate a parte), lasciando un ERROR
+  `db.query_failed` in `app.log` a ogni reset.
+- **Backup automatico — messaggio corretto**: il launcher salta il backup se ne esiste già uno
+  nelle ultime 24 ore, ma scriveva «Today’s backup is already saved» anche quando il backup in
+  cartella era di ieri; ora dice «A backup from the last day is already saved» con il nome del file.
 - **«Dati del decreto» — modulo in ordine**: nel preventivo i due moduli del decreto stavano su
   griglie diverse (il primo su quattro colonne che si allargavano a riempire, il secondo su tre),
   così «Quota volontari (%)» e «Base di calcolo» non cadevano sotto «Spesa ammessa» e «Contributo
@@ -167,10 +194,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
   `.env` della cartella dati; il launcher fa anche una **copia di sicurezza del database** al giorno
   (le ultime 7 restano in `storage/backups`) e si ferma con `socly --stop`. Funziona anche offline
   (aggiornamenti, invio e-mail, ricerca RUNTS e geocodifica si disattivano da soli). Le release
-  pubblicano `SHA256SUMS` e la sua **firma** (`SHA256SUMS.sig`, chiave OpenSSL del canale in
-  `desktop/ota_key.php`): il launcher la verifica prima di scaricare, così il pacchetto è
-  autenticato e non solo «arrivato intero». Limiti: un solo operatore per installazione, edizione
-  base senza add-on. Dettagli in `docs/DESKTOP.md`.
+  pubblicano `SHA256SUMS` con lo SHA-256 di ogni pacchetto e, quando la chiave di firma del canale
+  è configurata (segreto `SOCLY_OTA_SIGNING_KEY` del repository), anche la sua firma
+  (`SHA256SUMS.sig`); il launcher verifica la firma prima di scaricare **quando** la chiave
+  pubblica è in `desktop/ota_key.php` — finché è vuota controlla lo SHA-256, cioè che il pacchetto
+  sia arrivato intero, non chi lo ha pubblicato. Limiti: un solo operatore per installazione,
+  edizione base senza add-on. Dettagli in `docs/DESKTOP.md`.
 - **Database SQLite**: lo schema MySQL/MariaDB viene tradotto in una copia SQLite generata
   (`database/migrations_sqlite/`) e le funzioni MySQL usate dall’app (`YEAR`, `DATE_FORMAT`, `IF`,
   `CONCAT_WS`, `FIELD`, …) sono emulate sulla connessione SQLite; il codice applicativo resta uno solo.

@@ -166,7 +166,7 @@ return [
         'launch_orphan' => 'Closing a Socly window left open by the previous start',
         'launch_backup_done' => 'Saved (:file)',
         'launch_backup_failed' => 'The backup did not work: Socly starts anyway',
-        'launch_backup_skipped' => 'Today’s backup is already saved',
+        'launch_backup_skipped' => 'A backup from the last day is already saved (:file)',
         'launch_usage' => 'Usage: socly [--data-dir=<folder>] [--port=8080] [--no-browser] [--no-update] [--no-report] [--force] [--url] [--stop]',
         'launch_locked' => 'Another Socly window is already using this data folder',
         'launch_no_url' => 'Socly is not running',

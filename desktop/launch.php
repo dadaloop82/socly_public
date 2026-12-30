@@ -763,7 +763,7 @@ $backup = launch_backup($dataDir);
 if ($backup['status'] === 'ok') {
     launch_say('backup', 'ok', 'launch_backup_done', ['file' => $backup['file']]);
 } elseif ($backup['status'] === 'skip') {
-    launch_say('backup', 'ok', 'launch_backup_skipped');
+    launch_say('backup', 'ok', 'launch_backup_skipped', ['file' => $backup['file']]);
 } elseif ($backup['status'] === 'fail') {
     launch_say('backup', 'warn', 'launch_backup_failed');
 }

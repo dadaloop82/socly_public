@@ -7322,8 +7322,11 @@ function initLeaveGuards(scope = document) {
       askLeave(href);
     });
     // Browser back / tab close / reload: the native prompt protects the same state.
+    // The setup wizard posts its steps with form.submit() after preventDefault(), so no `submit`
+    // event reaches us: its own `data-leaving` marker is what keeps this prompt away from a step
+    // the wizard is deliberately saving (otherwise every step asked "Vuoi uscire dal sito?").
     window.addEventListener('beforeunload', (event) => {
-      if (state.allowLeave || !isDirty()) return;
+      if (state.allowLeave || form.dataset.leaving === '1' || !isDirty()) return;
       event.preventDefault();
       event.returnValue = '';
     });

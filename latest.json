@@ -1,22 +1,22 @@
 {
-    "version": "1.17.39",
-    "released_at": "2026-12-30T11:16:57+00:00",
+    "version": "1.17.41",
+    "released_at": "2026-12-30T12:18:53+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
     "install_guide_url": "https://github.com/dadaloop82/socly_public/blob/main/README.md#updates",
     "changelog": [
+        "**Wizard di configurazione — il browser non chiede più «Vuoi uscire dal sito?» a ogni passaggio**: il modulo del wizard porta la protezione «modifiche non salvate» delle form dell’app, ma il wizard salva il passaggio …",
+        "**Edizione desktop — installazione Linux di nuovo utilizzabile**: da 1.17.29 il runtime Linux veniva dalla build static-php-cli `bulk`, che porta Swoole al posto di `pdo_sqlite`: manca `PDO::sqliteCreateFunction()`, l…",
+        "**Voci «Acquista» degli add-on anche senza estensione `sodium`**: il catalogo firmato (Ed25519) non veniva verificato nei runtime senza `sodium` (build desktop `common` e Windows `spc-max`), quindi nella barra lateral…",
+        "**Reset della configurazione associativa — nessun errore più nel log**: la pulizia cancellava anche da una tabella `association_officers` che la migrazione 005 ha sostituito con `association_roles`/`association_people…",
+        "**Backup automatico — messaggio corretto**: il launcher salta il backup se ne esiste già uno nelle ultime 24 ore, ma scriveva «Today’s backup is already saved» anche quando il backup in cartella era di ieri; ora dice …",
         "**«Dati del decreto» — modulo in ordine**: nel preventivo i due moduli del decreto stavano su griglie diverse (il primo su quattro colonne che si allargavano a riempire, il secondo su tre), così «Quota volontari (%)» …",
         "**Movimenti :year fuori dal preventivo — segni e colori**: la colonna **Effettivo** stampava gli importi senza segno e tutti dello stesso colore, così entrate e uscite fuori dal preventivo si assomigliavano. Ora l’**e…",
         "**Schede dei preventivi nell’elenco (Preventivo)**: le schede dell’anno sono affiancate ma di altezza diversa — quella dell’anno in corso non ha il blocco del decreto — e gli elementi si sparpagliavano: le cifre scend…",
         "**«Riferito all’anno precedente» senza anno precedente**: la casella si può spuntare anche quando l’anno prima non ha un preventivo (es. un movimento 2025 e nessun preventivo 2024). Il movimento resta senza centro di …",
         "**Nessuna assegnazione automatica del centro di costo / progetto**: un movimento senza progetto non viene più agganciato da solo a una voce del preventivo in base alla categoria — né salvando, né modificando in blocco…",
         "**Movimenti tolti dal preventivo** (centro di costo / progetto): togliendo il centro di costo/progetto da un movimento — «Nessun progetto specifico — gestione ordinaria» — il movimento usciva dai capitoli del preventi…",
-        "**Ricerca movimenti per nome del socio**: scrivendo **nome e cognome** («Elena Conti», «Conti Elena», con o senza virgola) il movimento non veniva trovato, perché nome e cognome stanno in due campi separati e la ricer…",
-        "**Modello D (RUNTS) e ritenute d’acconto**: una fattura con ritenuta veniva contata due volte — l’uscita al netto del pagamento e, in più, il versamento F24 della ritenuta letto come seconda uscita. Ora il rendiconto …",
-        "**Fatture Agenzia delle Entrate** (`agenzia_entrate_invoices` 2.0.7): la ricerca libera dell'elenco fatture e la ricerca dei movimenti da abbinare andavano in errore su MariaDB («Invalid parameter number»), perché lo …",
-        "**Riconciliazione ordini Amazon** (add-on 1.3.3): stessa causa nella ricerca per articolo/ASIN della Panoramica ordini — la query sugli articoli usava un solo segnaposto per titolo e ASIN e veniva rifiutata, quindi gl…",
-        "**Quota volontari inclusa / esclusa — due bottoni**: nel riquadro del decreto (confronto preventivo/consuntivo) l’etichetta e il pulsante «Escludi quota volontari» diventano **due bottoni uguali**: quello **attivo è v…",
-        "**«Prestito infruttifero ricevuto da socio»**: la categoria dei movimenti di cassa (gruppo «Rapporti finanziari con i soci») non si chiama più «Finanziamento infruttifero ricevuto da socio»: è un **prestito** del soci…"
+        "**Ricerca movimenti per nome del socio**: scrivendo **nome e cognome** («Elena Conti», «Conti Elena», con o senza virgola) il movimento non veniva trovato, perché nome e cognome stanno in due campi separati e la ricer…"
     ]
 }

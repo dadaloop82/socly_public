@@ -7,9 +7,13 @@ namespace Socly\Support;
 /**
  * Ed25519 signature checks with a fail-closed guard.
  *
- * Add-on packages, licence manifests and the maintenance credential are signed with libsodium.
- * The bundled PHP of the stand-alone (desktop) edition ships without the sodium extension, so the
- * calls must answer "cannot verify" instead of dying with an undefined-function fatal error.
+ * Add-on packages, licence manifests and the maintenance credential are signed with Ed25519.
+ * The hosted edition has ext/sodium; the bundled PHP of the stand-alone (desktop) edition has no
+ * sodium extension, so the polyfill `paragonie/sodium_compat` (a composer dependency, loaded by
+ * the autoloader) provides the very same `sodium_crypto_sign_verify_detached()` there — the
+ * catalogue, licence and add-on signatures therefore work on every edition. When neither the
+ * extension nor the polyfill is available the calls answer "cannot verify" instead of dying
+ * with an undefined-function fatal error.
  */
 final class Signature
 {

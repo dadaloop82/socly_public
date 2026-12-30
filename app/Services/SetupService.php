@@ -3732,7 +3732,6 @@ final class SetupService
         $this->db->query('DELETE FROM settings');
         $this->safeDelete('DELETE FROM password_resets');
         $this->safeDelete('DELETE FROM remember_tokens');
-        $this->safeDelete('DELETE FROM association_officers');
         $this->safeDelete('DELETE FROM audit_logs');
         EnvWriter::resetUserFile();
 

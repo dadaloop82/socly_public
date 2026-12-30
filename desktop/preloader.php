@@ -52,9 +52,9 @@ const PRELOADER_MIN_PHP = '8.2.0';
 const PRELOADER_REQUIRED_EXT = ['pdo_sqlite', 'mbstring', 'openssl', 'json', 'fileinfo'];
 /**
  * Optional extensions: the app guards every use with `class_exists()`, so a missing one only
- * limits a feature. The bundled runtime is the static-php-cli `bulk` build (intl, sodium,
- * OPcache): nothing to report there. `pdo_sqlite` is the exception in the other direction — the
- * `bulk` build compiles the SQLite PDO driver in without registering an extension of that name.
+ * limits a feature (dates fall back to the plain formatter without `intl`, and Ed25519 checks
+ * work through `paragonie/sodium_compat` when `sodium` is not in the runtime). `pdo_sqlite` is
+ * not in this list: without it — and without PDO::sqliteCreateFunction() — the app cannot run.
  */
 const PRELOADER_RECOMMENDED_EXT = ['curl', 'zip', 'gd', 'xml', 'bcmath'];
 const PRELOADER_MIN_FREE_BYTES = 200 * 1024 * 1024;
@@ -63,19 +63,43 @@ const PRELOADER_NET_HOSTS = ['github.com', '1.1.1.1'];
 const PRELOADER_SITE_URL = 'https://socly.it/';
 
 /**
- * Is the extension usable? `pdo_sqlite` also counts when the PDO SQLite driver answers: the
- * static `bulk` runtime reports `extension_loaded('pdo_sqlite') === false` while
- * `new PDO('sqlite:…')` works, so the module name alone would block a good bundle.
+ * Is the extension usable? `pdo_sqlite` is checked by behaviour, not by module name: some static
+ * builds register the driver without an extension of that name, so `extension_loaded()` alone
+ * would block a good bundle.
  */
 function preloader_has_ext(string $ext): bool
 {
-    if (extension_loaded($ext)) {
-        return true;
-    }
     if ($ext === 'pdo_sqlite') {
-        return class_exists(PDO::class) && in_array('sqlite', PDO::getAvailableDrivers(), true);
+        return preloader_sqlite_usable();   // always probed: the module name proves nothing
     }
-    return false;
+    return extension_loaded($ext);
+}
+
+/**
+ * SQLite is usable when PDO opens a database **and** accepts `sqliteCreateFunction()`: the app
+ * registers its MySQL-compatible functions on the connection (`Socly\Core\SqliteFunctions`,
+ * deterministic flag included). The call is the check — on PHP 8 the driver methods are not in
+ * `method_exists()` (they go through `PDO::__call`), so asking method_exists() would reject good
+ * runtimes — and Swoole's SQLite hook, bundled by the static-php-cli `bulk` flavour, throws
+ * "Call to undefined method PDO::sqliteCreateFunction()": every page answered 500 (desktop
+ * 1.17.29 … 1.17.37). Such a runtime is reported here, before the server starts.
+ */
+function preloader_sqlite_usable(): bool
+{
+    try {
+        if (!class_exists(PDO::class) || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+            return false;
+        }
+        if (!defined('PDO::SQLITE_DETERMINISTIC')) {
+            return false;
+        }
+        $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $pdo->sqliteCreateFunction('SOCLY_PROBE', static fn (): string => 'ok', 0, PDO::SQLITE_DETERMINISTIC);
+
+        return (string) $pdo->query('SELECT SOCLY_PROBE()')->fetchColumn() === 'ok';
+    } catch (\Throwable) {
+        return false;
+    }
 }
 
 /** @return array{data_dir:string,port:int,timeout:float,lock_held:bool} */

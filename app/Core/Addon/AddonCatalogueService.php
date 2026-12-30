@@ -234,6 +234,13 @@ final class AddonCatalogueService
         $raw = (string) $decoded['catalogue'];
         $publicKey = AddonKeys::publicKey('license');
         if ($publicKey === '' || !Signature::available()) {
+            // A catalogue that cannot be verified leaves the sidebar without its "buy" entries:
+            // write why in the log instead of hiding the failure (no key in the build, or no
+            // Ed25519 support — ext/sodium and paragonie/sodium_compat both missing).
+            app('logger')->warning('addons.catalogue_unverifiable', [
+                'public_key' => $publicKey !== '',
+                'ed25519' => Signature::available(),
+            ]);
             return null;
         }
         if (!Signature::verify(AddonKeys::b64uDecode((string) $decoded['signature']), $raw, $publicKey)) {

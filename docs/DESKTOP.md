@@ -80,10 +80,13 @@ sent from the machine and the check simply does not answer when offline.
 - **Installing the installer** over the previous version still works and keeps the data folder;
   the automatic update does not touch the data (database, uploads, settings) at all.
 - The in-app *Update* button only applies to server installations that are a git checkout.
-- **Signature of the channel**: the release ships `SHA256SUMS` plus `SHA256SUMS.sig`, the OpenSSL
-  SHA-256 signature of that list made with the socly.it key. When the launcher carries the public
-  key (`desktop/ota_key.php`) the signature is mandatory and the update stops before downloading if
-  it does not verify; with no key only the SHA-256 of the download is checked.
+- **Signature of the channel**: every release publishes `SHA256SUMS`; when the signing key is
+  configured (repository secret `SOCLY_OTA_SIGNING_KEY`) it also publishes `SHA256SUMS.sig`, the
+  OpenSSL SHA-256 signature of that list made with the socly.it key. When the launcher carries the
+  public key (`desktop/ota_key.php`) the signature is mandatory and the update stops before
+  downloading if it does not verify; with no key (today's releases) only the SHA-256 of the
+  download is checked — integrity, not authenticity. Enabling it takes two steps, in this order:
+  store the secret, then commit the public key (see `desktop/README.md`, *Enabling the signature*).
 - The installers are not code-signed yet (no Authenticode certificate): Windows SmartScreen may
   warn on first run, and the authenticity of the package rests on the signature above.
 
@@ -94,7 +97,12 @@ Windows): the launcher stops the server and exits cleanly.
 
 - One operator per installation (the server listens on loopback).
 - Base edition only: paid add-ons are not part of this build (they are not published in the public
-  repository); the bundled PHP does ship `sodium`, `intl` and OPcache.
+  repository). The bundled PHP is the static-php-cli `common` build: SQLite with `pdo_sqlite`,
+  curl, gd, zip, openssl, mbstring. It has no `intl` (dates fall back to the plain formatter) and
+  no OPcache; Ed25519 checks (catalogue, licence, add-on packages) work through the bundled
+  `paragonie/sodium_compat`, because the build has no `sodium` extension. The richer `bulk`
+  flavour cannot be used: it replaces pdo_sqlite with Swoole's SQLite hook, which lacks
+  `PDO::sqliteCreateFunction()` and made the app answer 500 (releases 1.17.29 … 1.17.37).
 - Optional OCR for RUNTS PDFs (Poppler + Tesseract) is not bundled: on the desktop edition the
   statute/privacy prefill works with the extractable text only and warns when it is partial.
 - For a shared/multi-user installation use the server edition: see [INSTALLATION.md](INSTALLATION.md).
