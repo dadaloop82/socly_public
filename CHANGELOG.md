@@ -55,6 +55,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **La versione dell'add-on nel menù laterale corrisponde a quella installata**: la voce di menù
+  di un add-on (Fatture Agenzia delle Entrate, Votazioni del direttivo, Forum interno) stampava la
+  versione scritta a mano in `plugin.php`, rimasta indietro rispetto al pacchetto: dopo
+  l'aggiornamento alla 2.3.2 il menù diceva ancora 2.2.0 mentre la pagina Add-on elencava 2.3.2.
+  Ora la versione arriva da `addon.json` del pacchetto installato, e il controllo
+  `tools/checks/addons-guard.php` verifica che i due numeri coincidano.
 - **Quota volontari: il tetto di cassa segue i due bottoni del decreto**: con «Quota volontari
   inclusa» il **Tetto di cassa** è la spesa ammessa **meno** la quota volontari (quanto resta da
   coprire con denaro reale), con «Quota volontari esclusa» il tetto è la spesa ammessa intera. I due
