@@ -29,6 +29,7 @@ use Socly\Controllers\AuditController;
 use Socly\Controllers\AuthController;
 use Socly\Controllers\BrandingController;
 use Socly\Controllers\BudgetController;
+use Socly\Controllers\BudgetForecastController;
 use Socly\Controllers\RendicontoController;
 use Socly\Controllers\DashboardController;
 use Socly\Controllers\DeadlinesController;
@@ -88,6 +89,7 @@ use Socly\Services\AssociationWebsiteScrapeService;
 use Socly\Services\AuditService;
 use Socly\Services\AuthService;
 use Socly\Services\BrandingService;
+use Socly\Services\BudgetForecastService;
 use Socly\Services\BudgetService;
 use Socly\Services\ComponentService;
 use Socly\Services\CurrencyService;
@@ -467,7 +469,14 @@ $app->bind(BudgetService::class, fn (App $a) => new BudgetService(
     $a->get(Database::class),
     $a->get(AuditService::class),
     $a->get(TreasuryService::class),
-    $a->get(VersionService::class)
+    $a->get(VersionService::class),
+    $a->get(BudgetForecastService::class)
+));
+$app->bind(BudgetForecastService::class, fn (App $a) => new BudgetForecastService(
+    $a->get(Database::class),
+    $a->get(AuditService::class),
+    $a->get(FileRepositoryService::class),
+    $a->get(TreasuryService::class)
 ));
 $app->bind(DeadlineService::class, fn (App $a) => new DeadlineService(
     $a->get(Database::class),
@@ -639,6 +648,7 @@ $app->bind(TreasuryController::class, fn (App $a) => new TreasuryController(
     $a->get(ComponentService::class),
     $a->get(CurrencyService::class),
     $a->get(BudgetService::class),
+    $a->get(BudgetForecastService::class),
     $a->get(VersionService::class),
     $a->get(RecurringService::class),
     $a->get(FileRepositoryService::class)
@@ -646,12 +656,17 @@ $app->bind(TreasuryController::class, fn (App $a) => new TreasuryController(
 $app->bind(BudgetController::class, fn (App $a) => new BudgetController(
     $a->get(View::class),
     $a->get(BudgetService::class),
+    $a->get(BudgetForecastService::class),
     $a->get(TreasuryService::class),
     $a->get(CurrencyService::class),
     $a->get(SettingsService::class),
     $a->get(RuntsReportService::class),
     $a->get(VersionService::class),
     $a->get(WidgetLayoutService::class)
+));
+$app->bind(BudgetForecastController::class, fn (App $a) => new BudgetForecastController(
+    $a->get(View::class),
+    $a->get(BudgetForecastService::class)
 ));
 $app->bind(RuntsReportService::class, fn (App $a) => new RuntsReportService($a->get(Database::class)));
 $app->bind(RuntsXlsxService::class, fn (App $a) => new RuntsXlsxService(

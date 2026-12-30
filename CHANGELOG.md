@@ -18,6 +18,16 @@ every 100 patches bump the series, and each bump is published to this rep come o
   rappresentato come fattura secondo lo schema FatturaPA (cedente e cessionario, dati generali,
   righe, riepilogo IVA, pagamento, allegati) con il collegamento per scaricare il file originale.
   Lo stesso popup vale per i documenti delle fatture già archiviate.
+- **Previsioni di spesa e di entrata nel preventivo**: ogni voce del preventivo può essere composta da
+  ipotesi documentate (preventivo, contratto, storico, stima) con importo, periodo atteso, controparte
+  e documento di supporto allegato. La voce può prendere l'importo dalle previsioni («Origine importo:
+  da previsioni») e si aggiorna da sola; le previsioni **non sono movimenti di cassa**: non toccano il
+  consuntivo, il Modello D né i totali di cassa. L'abbinamento con i movimenti che le chiudono è
+  sempre confermato a mano: Socly propone i candidati (importo lordo, controparte, descrizione, data)
+  sia dal preventivo sia dalla scheda del movimento, un movimento chiude una sola previsione e
+  l'abbinamento si può sempre togliere. Su preventivo approvato le previsioni sono congelate: per
+  modificarle serve riaprire il preventivo indicando il motivo (che resta sul documento), mentre gli
+  abbinamenti restano possibili.
 - **Ricerca per controparte nel libro cassa**: il filtro «Controparte» è sempre visibile accanto alla
   ricerca generale e lavora sul testo libero del beneficiario o sul nome del socio collegato, parola
   per parola («rossi mario» trova «Mario Rossi»); il filtro esatto dentro «Filtri» resta per i
@@ -68,6 +78,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Scheda utente: la pagina non va più in errore**: aprendo «Utenti → modifica» l'app si fermava su
+  «Si è verificato un problema tecnico interno a SOCLY» (riferimento `Class
+  "Socly\Controllers\PlatformMasterAccess" not found`). Mancava l'import della classe nel
+  controller degli utenti; la lista utenti e il resto dell'app non erano toccati. Un controllo nuovo
+  del guard di aggiornamento ora cerca in tutto `app/` le classi usate come `Nome::` senza il
+  relativo `use`, così lo stesso errore non può ripresentarsi in silenzio.
 - **Una fattura è una riga sola, anche se arriva in XML e PDF**: nell'importazione manuale il PDF e
   l'XML della stessa fattura (o la stessa fattura caricata due volte) sono raggruppati in una sola
   scheda con tutti i suoi documenti, che vengono archiviati sulla stessa fattura: non nascono più

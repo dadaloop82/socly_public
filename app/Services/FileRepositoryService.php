@@ -57,6 +57,7 @@ final class FileRepositoryService
         'bank_statement_import' => 'balance',
         'agenzia_entrate_invoices' => 'invoice',
         'tablet_enrollment' => 'members_register',
+        'budget_forecasts' => 'other',
         'system' => 'other',
     ];
 

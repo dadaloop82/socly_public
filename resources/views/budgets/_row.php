@@ -50,6 +50,8 @@ $kind = \Socly\Services\BudgetService::normalizeKind(
     (string) ($row['direction'] ?? 'expense')
 );
 $amount = $row !== null ? number_format((float) ($row['amount'] ?? 0), 2, ',', '.') : '';
+// The amount is either typed by hand (manual) or derived from the forecasts of the line.
+$amountSource = (string) ($row['amount_source'] ?? 'manual') === 'forecasts' ? 'forecasts' : 'manual';
 ?>
 <tr class="budget-row" data-budget-row>
     <td class="budget-cell-category">
@@ -133,15 +135,21 @@ $amount = $row !== null ? number_format((float) ($row['amount'] ?? 0), 2, ',', '
             <input
                 type="text"
                 inputmode="decimal"
-                class="budget-input budget-amount"
+                class="budget-input budget-amount<?= $amountSource === 'forecasts' ? ' is-derived' : '' ?>"
                 name="item_amount[]"
                 value="<?= e($amount) ?>"
                 data-budget-amount
                 aria-label="<?= e(__('budget.amount')) ?>"
                 placeholder="0,00"
+                <?= $amountSource === 'forecasts' ? 'readonly' : '' ?>
             >
             <span class="budget-amount-currency" aria-hidden="true"><?= e($currencySymbol ?? '') ?></span>
         </div>
+        <select class="budget-select budget-amount-source" name="item_amount_source[]" data-budget-amount-source
+                aria-label="<?= e(__('budget.amount_source')) ?>">
+            <option value="manual" <?= $amountSource === 'manual' ? 'selected' : '' ?>><?= e(__('budget.amount_source_manual')) ?></option>
+            <option value="forecasts" <?= $amountSource === 'forecasts' ? 'selected' : '' ?>><?= e(__('budget.amount_source_forecasts')) ?></option>
+        </select>
     </td>
     <td class="budget-cell-actions">
         <button type="button" class="budget-remove" data-budget-row-remove aria-label="<?= e(__('budget.remove_item')) ?>" title="<?= e(__('budget.remove_item')) ?>">×</button>

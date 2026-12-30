@@ -266,6 +266,18 @@ if ($probe !== null && $movementId > 0) {
         'dismiss_url' => url('/treasury/' . $movementId . '/edit') . $navSuffix,
     ]);
 }
+// “Previsione del preventivo”: the forecast already matched to this movement, or the ones that
+// look like it. A proposal only: nothing is ever linked automatically.
+$forecastProbe = is_array($forecast_probe ?? null) ? $forecast_probe : null;
+if ($forecastProbe !== null && $movementId > 0
+    && (!empty($forecastProbe['linked']) || !empty($forecastProbe['suggestions']))) {
+    echo view_partial('treasury/_forecast_probe', [
+        'probe' => $forecastProbe,
+        'back_path' => '/treasury/' . $movementId . '/edit' . $navSuffix,
+        'movement_id' => $movementId,
+        'currency' => $currency,
+    ]);
+}
 ?>
 <form id="treasury-form" class="panel treasury-movement-form" method="post" action="<?= e($action) ?>" enctype="multipart/form-data"
       <?php if (!empty($isEdit)): ?><?= version_attrs('treasury', ['id' => (int) ($movement['id'] ?? 0), 'row_version' => (int) ($movement_version ?? ($movement['row_version'] ?? 0))]) ?><?php endif; ?>

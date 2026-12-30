@@ -292,6 +292,17 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                             <?php if ((string) ($item['category'] ?? '') !== ''): ?>
                                 <span class="budget-compare-category muted"><?= e($categoryText((string) $item['category'])) ?></span>
                             <?php endif; ?>
+                            <?php $forecastNote = is_array($item['forecasts'] ?? null) ? $item['forecasts'] : null; ?>
+                            <?php if ($forecastNote !== null): ?>
+                                <?php // Forecasts stay on the estimate side: this is a note, never part of the final balance. ?>
+                                <span class="budget-compare-forecast muted">
+                                    <?= e(__('budget.compare_forecast_note', [
+                                        'count' => (string) (int) $forecastNote['count'],
+                                        'matched' => $currency->format((float) $forecastNote['matched']),
+                                        'total' => $currency->format((float) $forecastNote['total']),
+                                    ])) ?>
+                                </span>
+                            <?php endif; ?>
                         </td>
                         <td class="budget-th-amount"><?= e($currency->format((float) $item['planned'])) ?></td>
                         <td class="budget-th-amount">

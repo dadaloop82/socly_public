@@ -28,6 +28,7 @@ use Socly\Controllers\AuditController;
 use Socly\Controllers\AuthController;
 use Socly\Controllers\BrandingController;
 use Socly\Controllers\BudgetController;
+use Socly\Controllers\BudgetForecastController;
 use Socly\Controllers\RendicontoController;
 use Socly\Controllers\DashboardController;
 use Socly\Controllers\DeadlinesController;
@@ -277,6 +278,13 @@ $router->post('/budgets/{id}/decree/{decreeId}/delete', [BudgetController::class
 $router->get('/budgets/{id}/compare', [BudgetController::class, 'compare'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/budgets/{id}/rendiconto', [BudgetController::class, 'rendiconto'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->post('/budgets/withholding-f24/link', [BudgetController::class, 'linkWithholdingF24'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+// “Previsioni” of an estimate: documented hypotheses and their confirmed match with cash movements.
+$router->post('/budgets/{id}/forecasts', [BudgetForecastController::class, 'store'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/budgets/{id}/forecasts/{forecastId}', [BudgetForecastController::class, 'update'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/budgets/{id}/forecasts/{forecastId}/delete', [BudgetForecastController::class, 'destroy'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/budgets/{id}/forecasts/{forecastId}/status', [BudgetForecastController::class, 'status'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/budgets/forecasts/{forecastId}/link', [BudgetForecastController::class, 'link'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/budgets/forecasts/links/{linkId}/delete', [BudgetForecastController::class, 'unlink'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/budgets/withholding-f24/unlink', [BudgetController::class, 'unlinkWithholdingF24'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 
 // Final balance sheet - RUNTS Model D (cash statement).

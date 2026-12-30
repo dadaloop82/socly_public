@@ -65,7 +65,8 @@ final class BudgetService
         private readonly Database $db,
         private readonly AuditService $audit,
         private readonly TreasuryService $treasury,
-        private readonly VersionService $versions
+        private readonly VersionService $versions,
+        private readonly BudgetForecastService $forecasts
     ) {
     }
 
@@ -503,6 +504,7 @@ final class BudgetService
         $itemKinds = array_values((array) ($input['item_kind'] ?? []));
         $itemDirections = array_values((array) ($input['item_direction'] ?? []));
         $itemAmounts = array_values((array) ($input['item_amount'] ?? []));
+        $itemAmountSources = array_values((array) ($input['item_amount_source'] ?? []));
         $itemNotes = array_values((array) ($input['item_notes'] ?? []));
 
         // Categories are resolved before the transaction: a new label registers a custom category,
@@ -587,12 +589,22 @@ final class BudgetService
                 $direction = self::kindDirection($kind);
                 $category = $resolvedCategories[$index] ?? '';
                 $notes = mb_substr(trim((string) ($itemNotes[$index] ?? '')), 0, 500);
+                // Where the amount comes from: typed by hand (manual) or derived from the forecasts
+                // of the line (forecasts) — then the posted figure is ignored and the sum of the
+                // active forecasts wins, so the line always matches its hypotheses.
+                $amountSource = strtolower(trim((string) ($itemAmountSources[$index] ?? 'manual'))) === 'forecasts'
+                    ? 'forecasts'
+                    : 'manual';
+                if ($amountSource === 'forecasts') {
+                    $amount = $itemId > 0 ? $this->forecasts->derivedAmountForItem($itemId) : 0.0;
+                }
                 $payload = [
                     'section_id' => $sectionId,
                     'direction' => $direction,
                     'kind' => $kind,
                     'label' => $label !== '' ? $label : (string) __('budget.item_untitled'),
                     'amount' => $amount,
+                    'amount_source' => $amountSource,
                     'category' => $category !== null && $category !== '' ? $category : null,
                     'notes' => $notes !== '' ? $notes : null,
                     'sort_order' => $orderBySection[$sectionKey],
@@ -678,24 +690,45 @@ final class BudgetService
             'status' => self::STATUS_APPROVED,
             'approved_at' => date('Y-m-d H:i:s'),
             'approved_by' => $userId,
+            // The new approval supersedes the reason of the previous reopening (the audit keeps it).
+            'reopen_reason' => null,
+            'reopened_at' => null,
         ], 'id = :id', ['id' => $id]);
         $this->audit->log('budget.approved', 'budget', (string) $id, ['status' => $budget['status']], ['status' => self::STATUS_APPROVED], $ip);
         return ['ok' => true];
     }
 
-    /** @return array{ok:bool,error?:string} */
-    public function reopen(int $id, string $ip): array
+    /**
+     * Reopen an approved estimate: the rows can be edited again, but the change after the approval
+     * must be justified — the reason and its moment stay on the document until the next approval.
+     *
+     * @return array{ok:bool,error?:string}
+     */
+    public function reopen(int $id, string $ip, string $reason = ''): array
     {
         $budget = $this->find($id);
         if ($budget === null) {
             return ['ok' => false, 'error' => 'not_found'];
         }
+        $reason = mb_substr(trim($reason), 0, 500);
+        if (mb_strlen($reason) < 3) {
+            return ['ok' => false, 'error' => 'reason'];
+        }
+        $reopenedAt = date('Y-m-d H:i:s');
         $this->db->update('budgets', [
             'status' => self::STATUS_DRAFT,
             'approved_at' => null,
             'approved_by' => null,
+            'reopen_reason' => $reason,
+            'reopened_at' => $reopenedAt,
         ], 'id = :id', ['id' => $id]);
-        $this->audit->log('budget.reopened', 'budget', (string) $id, ['status' => $budget['status']], ['status' => self::STATUS_DRAFT], $ip);
+        $this->audit->log('budget.reopened', 'budget', (string) $id, [
+            'status' => $budget['status'],
+        ], [
+            'status' => self::STATUS_DRAFT,
+            'reason' => $reason,
+            'reopened_at' => $reopenedAt,
+        ], $ip);
         return ['ok' => true];
     }
 
@@ -1099,6 +1132,16 @@ final class BudgetService
             return [];
         }
         $fiscalYear = (int) ($budget['fiscal_year'] ?? 0);
+        // Forecasts are read-only annotation of the estimate side: they never feed the final
+        // balance below, which stays the sum of the movements imputed to the line.
+        $forecastLines = $this->forecasts->lineSummary($id);
+        $forecastTotals = ['count' => 0, 'total' => 0.0, 'matched' => 0.0, 'open' => 0.0];
+        foreach ($forecastLines as $figures) {
+            $forecastTotals['count'] += (int) $figures['count'];
+            $forecastTotals['total'] = round($forecastTotals['total'] + (float) $figures['total'], 2);
+            $forecastTotals['matched'] = round($forecastTotals['matched'] + (float) $figures['matched'], 2);
+            $forecastTotals['open'] = round($forecastTotals['open'] + (float) $figures['open'], 2);
+        }
 
         // Association rule: the skeleton is the preventivo. Consuntivo only fills those lines,
         // aggregating approved cash/bank movements of THIS fiscal year (never invents chapters).
@@ -1193,6 +1236,9 @@ final class BudgetService
                     'residual' => $planned - $actual,
                     'percent' => $percent,
                     'status' => self::budgetStatus($direction, $percent),
+                    // Forecasts of the line: how they add up to the planned figure and how much of
+                    // them is already matched to confirmed cash movements (annotation only).
+                    'forecasts' => $forecastLines[(int) $item['id']] ?? null,
                 ];
                 if ($direction === 'income') {
                     $plannedIncome += $planned;
@@ -1310,6 +1356,7 @@ final class BudgetService
             'totals' => $totals,
             'alerts' => $this->overBudgetAlerts($sections),
             'decree' => self::decreeSummary($decrees),
+            'forecasts' => $forecastTotals,
         ];
     }
 

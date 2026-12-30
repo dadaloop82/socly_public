@@ -31,6 +31,7 @@ use Socly\Services\MailService;
 use Socly\Services\SettingsService;
 use Socly\Services\UserService;
 use Socly\Services\WorkflowService;
+use Socly\Support\PlatformMasterAccess;
 
 final class UserController extends BaseController
 {

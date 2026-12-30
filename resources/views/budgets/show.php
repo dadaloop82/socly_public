@@ -55,6 +55,15 @@ $rowPartial = static fn (?array $row, string $sectionKey): string => view_partia
         <?php if ($isApproved && $approvedAt !== ''): ?>
             <p class="setup-hint muted"><?= e(__('budget.approved_meta', ['date' => format_datetime($approvedAt), 'name' => $approvedBy])) ?></p>
         <?php endif; ?>
+        <?php
+        $reopenedAt = trim((string) ($budget['reopened_at'] ?? ''));
+        $reopenReason = trim((string) ($budget['reopen_reason'] ?? ''));
+        ?>
+        <?php if (!$isApproved && $reopenedAt !== '' && $reopenReason !== ''): ?>
+            <p class="setup-hint muted budget-reopen-note" id="budget-reopen-note">
+                <?= e(__('budget.reopened_meta', ['date' => format_datetime($reopenedAt), 'reason' => $reopenReason])) ?>
+            </p>
+        <?php endif; ?>
         <?php if ($budgetId > 0): ?>
             <?= view_partial('partials/record_trail', ['entity' => 'budget', 'id' => $budgetId]) ?>
         <?php endif; ?>
@@ -76,10 +85,25 @@ $rowPartial = static fn (?array $row, string $sectionKey): string => view_partia
                 <button class="btn btn-sm" type="submit"><?= e(__('budget.approve')) ?></button>
             </form>
         <?php elseif ($canManage): ?>
-            <form method="post" action="<?= e(url('/budgets/' . $budgetId . '/reopen')) ?>" data-confirm="<?= e(__('budget.reopen_confirm')) ?>">
-                <?= csrf_field() ?>
-                <button class="btn btn-ghost btn-sm" type="submit"><?= e(__('budget.reopen')) ?></button>
-            </form>
+            <?php // Reopening must be justified: the reason stays on the document until the next approval. ?>
+            <details class="budget-reopen" id="budget-reopen">
+                <summary class="btn btn-ghost btn-sm"><?= e(__('budget.reopen')) ?></summary>
+                <form method="post" action="<?= e(url('/budgets/' . $budgetId . '/reopen')) ?>" class="budget-reopen-form">
+                    <?= csrf_field() ?>
+                    <?= field('text', [
+                        'name' => 'reason',
+                        'label' => (string) __('budget.reopen_reason'),
+                        'value' => '',
+                        'placeholder' => (string) __('budget.reopen_reason_placeholder'),
+                        'required' => true,
+                        'context' => 'setup',
+                        'attrs' => ['minlength' => 3, 'maxlength' => 500],
+                    ]) ?>
+                    <button class="btn btn-ghost btn-sm" type="submit" data-confirm="<?= e(__('budget.reopen_confirm')) ?>">
+                        <?= e(__('budget.reopen_submit')) ?>
+                    </button>
+                </form>
+            </details>
         <?php endif; ?>
     </div>
 </div>
@@ -99,6 +123,7 @@ $rowPartial = static fn (?array $row, string $sectionKey): string => view_partia
     data-category-rename-url="<?= e(url('/treasury/categories/rename')) ?>"
     data-msg-category-rename="<?= e(__('budget.category_rename_prompt')) ?>"
     data-msg-generic-error="<?= e(__('common.error_generic')) ?>"
+    data-msg-amount-derived="<?= e(__('budget.amount_derived_hint')) ?>"
     <?php if ($canManage): ?><?= version_attrs('budget', ['id' => $budgetId, 'row_version' => (int) ($budget_version ?? ($budget['row_version'] ?? 0))]) ?><?php endif; ?>
 >
     <?= csrf_field() ?>
@@ -229,6 +254,15 @@ $rowPartial = static fn (?array $row, string $sectionKey): string => view_partia
         <?php endif; ?>
     </div>
 </form>
+
+<?= view_partial('budgets/_forecasts_panel', [
+    'budgetId' => $budgetId,
+    'forecasts' => $forecasts ?? [],
+    'forecast_suggestions' => $forecast_suggestions ?? [],
+    'forecast_item_options' => $forecast_item_options ?? [],
+    'currency' => $currency,
+    'canManage' => $canManage,
+]) ?>
 
 <?php if ($canManage): ?>
     <div class="budget-danger">

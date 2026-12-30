@@ -29,6 +29,7 @@ use Socly\Core\Database;
 use Socly\Core\Validator;
 use Socly\Support\PlausibleDate;
 use Socly\Support\Sql;
+use Socly\Support\TextSimilarity;
 
 final class TreasuryService
 {
@@ -3512,9 +3513,7 @@ final class TreasuryService
     /** Case/space-insensitive key used to compare counterparty names with member names. */
     private function normalizePartyName(string $name): string
     {
-        $name = preg_replace('/\s+/u', ' ', trim($name)) ?? '';
-
-        return mb_strtolower($name);
+        return TextSimilarity::partyName($name);
     }
 
     /**
@@ -5383,19 +5382,7 @@ final class TreasuryService
      */
     private function normalizeCounterpartyName(string $name): string
     {
-        $name = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $name)));
-        if ($name === '') {
-            return '';
-        }
-        if (function_exists('iconv')) {
-            $trans = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name);
-            if (is_string($trans) && $trans !== '') {
-                $name = $trans;
-            }
-        }
-        $name = (string) (preg_replace('/[^a-z0-9]+/', ' ', $name) ?? $name);
-
-        return trim((string) preg_replace('/\s+/', ' ', $name));
+        return TextSimilarity::counterpartyKey($name);
     }
 
     /**
@@ -5405,33 +5392,7 @@ final class TreasuryService
      */
     private function similarityTokens(string $text): array
     {
-        $text = mb_strtolower(trim($text));
-        if ($text === '') {
-            return [];
-        }
-        if (function_exists('iconv')) {
-            $trans = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
-            if (is_string($trans) && $trans !== '') {
-                $text = $trans;
-            }
-        }
-        $text = (string) (preg_replace('/[^a-z0-9]+/', ' ', $text) ?? $text);
-        $stop = [
-            'il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'uno', 'una', 'di', 'del', 'dello', 'della', 'dei', 'degli',
-            'delle', 'da', 'dal', 'dalla', 'in', 'nel', 'nella', 'per', 'con', 'su', 'al', 'alla', 'ai', 'e', 'ed',
-            'the', 'and', 'for', 'with', 'of', 'to', 'der', 'die', 'das', 'und', 'fur', 'von', 'mit', 'im', 'den',
-            'dem', 'des', 'ein', 'eine', 'eur', 'euro', 'pagamento', 'payment', 'zahlung',
-        ];
-        $tokens = [];
-        foreach (explode(' ', $text) as $token) {
-            $token = trim($token);
-            if (mb_strlen($token) < 3 || in_array($token, $stop, true)) {
-                continue;
-            }
-            $tokens[$token] = true;
-        }
-
-        return array_keys($tokens);
+        return TextSimilarity::tokens($text);
     }
 
     /**
@@ -5442,21 +5403,7 @@ final class TreasuryService
      */
     private function similarityScore(array $a, array $b): float
     {
-        if ($a === [] || $b === []) {
-            return 0.0;
-        }
-        $shared = count(array_intersect($a, $b));
-        if ($shared === 0) {
-            return 0.0;
-        }
-        $dice = (2 * $shared) / (count($a) + count($b));
-        $joinedA = implode(' ', $a);
-        $joinedB = implode(' ', $b);
-        if (str_contains($joinedA, $joinedB) || str_contains($joinedB, $joinedA)) {
-            $dice = min(1.0, $dice + 0.15);
-        }
-
-        return min(1.0, $dice);
+        return TextSimilarity::score($a, $b);
     }
 
     /**

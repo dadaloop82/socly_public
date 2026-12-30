@@ -20758,6 +20758,21 @@ function initBudgetGrid(scope = document) {
     if (select instanceof HTMLSelectElement) syncNewCategory(select);
   });
 
+  // “Importo da previsioni”: the figure is derived from the forecasts of the line, so the amount
+  // field becomes read-only (the server recomputes it anyway).
+  const syncAmountSource = (select) => {
+    const row = select.closest('[data-budget-row]');
+    const input = row ? row.querySelector('[data-budget-amount]') : null;
+    if (!(input instanceof HTMLInputElement)) return;
+    const derived = select.value === 'forecasts';
+    input.readOnly = derived;
+    input.classList.toggle('is-derived', derived);
+    input.title = derived ? form.dataset.msgAmountDerived || '' : '';
+  };
+  form.querySelectorAll('[data-budget-amount-source]').forEach((select) => {
+    if (select instanceof HTMLSelectElement) syncAmountSource(select);
+  });
+
   form.addEventListener('change', (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -20767,6 +20782,9 @@ function initBudgetGrid(scope = document) {
     }
     if (target instanceof HTMLSelectElement && target.matches('[data-budget-category]')) {
       syncNewCategory(target, true);
+    }
+    if (target instanceof HTMLSelectElement && target.matches('[data-budget-amount-source]')) {
+      syncAmountSource(target);
     }
   });
 

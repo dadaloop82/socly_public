@@ -27,6 +27,7 @@ namespace Socly\Controllers;
 
 use Socly\Core\Http\Request;
 use Socly\Core\View;
+use Socly\Services\BudgetForecastService;
 use Socly\Services\BudgetService;
 use Socly\Services\CurrencyService;
 use Socly\Services\RuntsReportService;
@@ -43,6 +44,7 @@ final class BudgetController extends BaseController
     public function __construct(
         View $view,
         private readonly BudgetService $budgets,
+        private readonly BudgetForecastService $forecasts,
         private readonly TreasuryService $treasury,
         private readonly CurrencyService $currency,
         private readonly SettingsService $settings,
@@ -222,6 +224,7 @@ final class BudgetController extends BaseController
                 'reload_url' => url('/budgets/' . (int) $budget['id']),
             ];
         }
+        $forecastData = $this->forecasts->forBudget((int) $budget['id']);
         $this->render('budgets/show', [
             'title' => __('budget.title_year', ['year' => (string) $budget['fiscal_year']]),
             'budget' => $budget,
@@ -232,6 +235,11 @@ final class BudgetController extends BaseController
             'category_groups' => $this->treasury->categorySelectGroups(false),
             'currency' => $this->currency,
             'canManage' => can('treasury.manage'),
+            // “Previsioni”: hypotheses of the estimate lines and their confirmed match with the
+            // cash movements that settle them (suggestions are never applied automatically).
+            'forecasts' => $forecastData,
+            'forecast_suggestions' => $this->forecasts->suggestionsForForecasts($forecastData['rows']),
+            'forecast_item_options' => $this->forecasts->itemOptions((int) $budget['id']),
         ]);
     }
 
@@ -362,7 +370,12 @@ final class BudgetController extends BaseController
     public function reopen(Request $request, string $id): void
     {
         require_component('treasury');
-        $this->budgets->reopen((int) $id, $request->ip());
+        // Reopening an approved estimate must be justified: the reason stays on the document.
+        $result = $this->budgets->reopen((int) $id, $request->ip(), (string) $request->input('reason', ''));
+        if (empty($result['ok'])) {
+            $this->flash('errors', ['budget' => __('budget.reopen_reason_required')]);
+            redirect('/budgets/' . (int) $id . '#budget-reopen');
+        }
         $this->flash('success', __('budget.reopened'));
         redirect('/budgets/' . (int) $id);
     }

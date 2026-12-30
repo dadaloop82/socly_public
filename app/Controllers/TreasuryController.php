@@ -27,6 +27,7 @@ namespace Socly\Controllers;
 
 use Socly\Core\Http\Request;
 use Socly\Core\View;
+use Socly\Services\BudgetForecastService;
 use Socly\Services\BudgetService;
 use Socly\Services\ComponentService;
 use Socly\Services\CurrencyService;
@@ -50,6 +51,7 @@ final class TreasuryController extends BaseController
         private readonly ComponentService $components,
         private readonly CurrencyService $currency,
         private readonly BudgetService $budgets,
+        private readonly BudgetForecastService $forecasts,
         private readonly VersionService $versions,
         private readonly RecurringService $recurring,
         private readonly FileRepositoryService $files
@@ -459,6 +461,9 @@ final class TreasuryController extends BaseController
                 ['movement:' . (int) $movement['id']],
                 self::PRODUCT_IMAGE_SOURCE_SECTION
             )['movement:' . (int) $movement['id']] ?? [],
+            // “Previsioni”: the estimate forecasts that look like this movement, or the one it is
+            // already matched to. Suggestions only: the operator confirms the link.
+            'forecast_probe' => $this->forecasts->probeForMovement((int) $movement['id']),
             // Optional bank-statement add-on: the form offers “Genera ritaglio da estratto conto”
             // only when the excerpt is missing and the add-on can cut it.
             'statement_excerpt_repair' => statement_excerpt_gap(),
