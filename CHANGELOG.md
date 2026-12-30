@@ -112,6 +112,39 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Finestra del launcher desktop in inglese, con il grande marchio SOCLY**: la finestra del
+  terminale dell’edizione stand-alone (Windows e Linux, identica) apre con il grande **SOCLY**, la
+  versione del programma desktop, il sito `https://socly.it` e il repository; sotto, una riga per
+  ogni controllo con parole semplici («Aggiornamenti», «Database», «Connessione», «Risultato»),
+  senza versioni di PHP, porte, percorsi o nomi di file. I dettagli tecnici non si perdono: viaggiano
+  nella segnalazione.
+- **Segnalazione degli errori al team Socly**: se Socly non parte (controllo fallito, cartella dati
+  non scrivibile, server web che non risponde) la finestra dice cosa fare e invia da sola il report
+  a socly.it, lo stesso canale dei crash dell’app; l’esito («segnalazione inviata») è stampato in
+  finestra. Si spegne con `--no-report` o `SOCLY_DESKTOP_REPORT=0`.
+- **Aggiornamento anche del launcher, non solo dell’app**: il wrapper (`socly.sh`, `socly.bat`,
+  `Socly.app`) passa da `desktop/boot.php`, che avvia il launcher della versione installata
+  dall’aggiornamento automatico: da quel momento l’aggiornamento OTA sostituisce anche il
+  programma desktop. La console Windows commuta in UTF-8 così il marchio è identico a Linux.
+- **Aggiornamento degli add-on all’avvio**: se l’installazione è configurata, prima di avviare il
+  server il launcher esegue `desktop/addons.php` e installa/aggiorna i pacchetti concessi dalla
+  licenza (stesso motore della pagina Add-on); senza licenza risponde «Nessun add-on installato».
+
+### Changed
+
+- **Prima configurazione dell’edizione desktop**: all’avvio di un’installazione senza
+  configurazione si apre direttamente il wizard (`/setup`), non più la pagina di accesso con il
+  pulsante «Riprendi la configurazione». Le installazioni ospitate mantengono la pagina di accesso
+  come unica porta.
+
+### Fixed
+
+- **Aggiornamento all’avvio non visibile**: il controllo versione ora si legge nella sezione
+  «Aggiornamenti» (ricerca, versione già aggiornata, download, verifica, installazione) e la
+  versione appena installata viene usata da quello stesso avvio.
+
+### Added
+
 - **Voci «Acquista» nella barra laterale e pagina di offerta degli add-on**: gli add-on a pagamento
   messi in vendita dal catalogo ufficiale compaiono nel menu con il lucchetto e il distintivo
   «Acquista» e aprono `/addons/offer/{id}`, una pagina di offerta con titolo, premessa, testo,

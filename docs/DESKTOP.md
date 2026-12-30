@@ -24,15 +24,23 @@ The Windows build is unsigned (no paid certificate yet): Windows may show a Smar
 ## How it works
 
 1. The launcher looks for a new version and, if there is one, prepares it in the data folder (see
-   *Updating*).
+   *Updating*) — application and launcher together.
 2. It checks the bundled PHP, the application files, the data folder and the database, then picks
    the first free port in `8080…8099`.
-3. It creates the per-user data folder, writes `.env` (SQLite, no credentials) and takes the daily
-   database backup.
+3. It creates the per-user data folder, writes `.env` (SQLite, no credentials), installs/updates the
+   add-ons the licence grants (nothing to do without a licence) and takes the daily database
+   backup.
 4. It starts the built-in server on **127.0.0.1 only** and opens the browser: the first time
    `/login` answers 302 → `/install`, which creates the database, applies the migrations and hands
-   over to the guided setup wizard.
+   over to the guided setup wizard. Until the configuration exists, every start opens the wizard
+   directly (`/` and `/login` redirect to `/setup`).
 5. Closing the launcher window (or `Ctrl+C`) stops the server.
+
+The window is in **English** and the same on Windows and Linux: the big SOCLY banner with the
+version of the desktop program, `https://socly.it` and the repository, then one plain sentence per
+check (`Updates`, `Checks`, `Your data`, `Add-ons`, `Start`). Technical details stay out of the
+window; if a check fails the launcher says what to do and sends the report to socly.it
+(`--no-report` or `SOCLY_DESKTOP_REPORT=0` switch it off).
 
 The database is a single file; nothing leaves the machine. Online features (updates check, e-mail
 delivery, RUNTS lookup, geocoding on the map) simply degrade when the computer is offline.
@@ -59,8 +67,9 @@ writes `storage/backups/socly-<date>.sqlite`, and the newest 7 are kept.
 Socly Desktop updates itself. At every start the launcher looks for the newest release of the
 desktop channel on GitHub (`dadaloop82/socly_public`, tag `desktop-v<version>`), takes the package
 built for this system, downloads it, checks its SHA-256 and installs it in the data folder
-(`versions/<version>`): the version that starts is the new one, the installed program stays where
-it is. Nothing is sent from the machine and the check simply does not answer when offline.
+(`versions/<version>`): the version that starts is the new one, and the launcher of that version
+runs from the next start on (the wrapper hands over to it through `desktop/boot.php`). Nothing is
+sent from the machine and the check simply does not answer when offline.
 
 - **Rollback**: if the new version does not pass the startup checks, the launcher goes back to the
   previous version and keeps using it.

@@ -66,7 +66,9 @@ $router->get('/', function () {
         if (!$setup->isComplete()) {
             // First-run (no association Admin yet): login with “Continue setup”.
             if ($setup->allowsAnonymousSetup()) {
-                redirect('/login');
+                // Stand-alone (desktop) edition: one operator on the machine, the wizard opens
+                // directly instead of a login page with a “resume setup” button.
+                redirect(is_desktop_edition() ? '/setup' : '/login');
             }
             // Config started / Admin exists but still incomplete → finish the wizard.
             if (auth_user() && $setup->isAdmin()) {

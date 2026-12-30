@@ -33,8 +33,14 @@ declare(strict_types=1);
  * include is harmless.
  */
 
-const DESKTOP_LANGS = ['it', 'de', 'en'];
-const DESKTOP_DEFAULT_LANG = 'it';
+/**
+ * The terminal of the stand-alone edition speaks English only: the window is the same on Windows,
+ * Linux and macOS and must show the same sentences everywhere. `desktop/translations.php` carries
+ * a single `en` table; `desktop_lang()` stays so `--lang=xx` keeps being accepted (and ignored) by
+ * the wrappers and by the scripts written before this rule.
+ */
+const DESKTOP_LANGS = ['en'];
+const DESKTOP_DEFAULT_LANG = 'en';
 
 if (!function_exists('desktop_messages')) {
     /**
@@ -55,37 +61,13 @@ if (!function_exists('desktop_messages')) {
 
 if (!function_exists('desktop_lang')) {
     /**
-     * Language of the terminal output: `--lang=xx`, then the environment, then Italian.
-     * Resolved once per process: the launcher passes `--lang=xx` to every helper script.
+     * Language of the terminal output: always English (`en`). The `--lang` option of the scripts
+     * and the locale environment are accepted and ignored: the launcher window must read the same
+     * on every computer, whatever the system language is.
      */
     function desktop_lang(?string $preferred = null): string
     {
-        static $lang = null;
-        if ($lang !== null && $preferred === null) {
-            return $lang;
-        }
-        $candidates = [];
-        if ($preferred !== null && $preferred !== '') {
-            $candidates[] = $preferred;
-        }
-        foreach (['SOCLY_LANG', 'LC_ALL', 'LC_MESSAGES', 'LANG'] as $key) {
-            $value = getenv($key);
-            if (is_string($value) && $value !== '') {
-                $candidates[] = $value;
-            }
-        }
-        $resolved = DESKTOP_DEFAULT_LANG;
-        foreach ($candidates as $candidate) {
-            $code = strtolower(substr(trim($candidate), 0, 2));
-            if (in_array($code, DESKTOP_LANGS, true)) {
-                $resolved = $code;
-                break;
-            }
-        }
-        if ($preferred !== null && $preferred !== '') {
-            $lang = $resolved;
-        }
-        return $resolved;
+        return DESKTOP_DEFAULT_LANG;
     }
 }
 
@@ -117,6 +99,35 @@ if (!function_exists('desktop_has')) {
     {
         $messages = desktop_messages();
         return isset($messages[desktop_lang()][$key]) || isset($messages[DESKTOP_DEFAULT_LANG][$key]);
+    }
+}
+
+if (!function_exists('desktop_banner')) {
+    /**
+     * Big “SOCLY” banner of the launcher window: the brand art of the project header, the version
+     * of the desktop program, the website and the source repository. Plain UTF-8 lines, no colour
+     * and no terminal sequences, so the window reads the same on Windows, Linux and macOS.
+     *
+     * @return list<string>
+     */
+    function desktop_banner(string $version, string $programVersion = ''): array
+    {
+        $lines = [
+            '',
+            '  ███████╗  ██████╗  ██████╗ ██╗     ██╗   ██╗',
+            '  ██╔════╝ ██╔═══██╗██╔════╝ ██║     ╚██╗ ██╔╝',
+            '  ███████╗ ██║   ██║██║      ██║      ╚████╔╝',
+            '  ╚════██║ ██║   ██║██║      ██║       ╚██╔╝',
+            '  ███████║ ╚██████╔╝╚██████╗ ███████╗   ██║',
+            '  ╚══════╝  ╚═════╝  ╚═════╝ ╚══════╝   ╚═╝',
+            '',
+            '  ' . desktop_t('title', ['version' => $version]),
+        ];
+        if ($programVersion !== '' && $programVersion !== $version) {
+            $lines[] = '  ' . desktop_t('code_ota', ['version' => $version, 'program' => $programVersion]);
+        }
+        $lines[] = '  ' . desktop_t('banner_website') . '   ·   ' . desktop_t('banner_repo');
+        return $lines;
     }
 }
 
@@ -302,7 +313,7 @@ if (!function_exists('desktop_row_line')) {
         $label = desktop_row_label((string) ($row['step'] ?? ''));
         // Pad by characters, not bytes: the labels are translated and use accents.
         $pad = max(0, 26 - mb_strlen($label, 'UTF-8'));
-        return sprintf('  %s %s %s', $mark, $label . str_repeat(' ', $pad), desktop_row_text($row));
+        return rtrim(sprintf('  %s %s %s', $mark, $label . str_repeat(' ', $pad), desktop_row_text($row)));
     }
 }
 
@@ -438,6 +449,124 @@ if (!function_exists('desktop_http_status')) {
     }
 }
 
+if (!function_exists('desktop_http_post_json')) {
+    /**
+     * POSTs a JSON payload (the platform relay of socly.it answers JSON). Same trust store and
+     * client name as `desktop_http()`, so it behaves the same on Windows and on Linux.
+     *
+     * @param array<string,mixed> $payload
+     * @return array{status:?int,body:string,error:string}
+     */
+    function desktop_http_post_json(string $url, array $payload, float $timeout = 10.0): array
+    {
+        $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (!is_string($json)) {
+            return ['status' => null, 'body' => '', 'error' => 'encode_failed'];
+        }
+        $ca = desktop_ca_file();
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            if ($ch === false) {
+                return ['status' => null, 'body' => '', 'error' => 'curl_init failed'];
+            }
+            $options = [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $json,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 3,
+                CURLOPT_CONNECTTIMEOUT_MS => (int) round(min($timeout, 8.0) * 1000),
+                CURLOPT_TIMEOUT_MS => (int) round($timeout * 1000),
+                CURLOPT_USERAGENT => desktop_user_agent(),
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+            ];
+            if ($ca !== null) {
+                $options[CURLOPT_CAINFO] = $ca;
+            }
+            curl_setopt_array($ch, $options);
+            $body = curl_exec($ch);
+            $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $error = (string) curl_error($ch);
+            curl_close($ch);
+            return [
+                'status' => $status > 0 ? $status : null,
+                'body' => is_string($body) ? $body : '',
+                'error' => $error,
+            ];
+        }
+        $context = stream_context_create([
+            'http' => [
+                'method' => 'POST',
+                'header' => 'Content-Type: application/json' . "\r\n" . 'Accept: application/json' . "\r\n"
+                    . 'User-Agent: ' . desktop_user_agent() . "\r\n",
+                'content' => $json,
+                'timeout' => $timeout,
+                'ignore_errors' => true,
+                'follow_location' => 1,
+                'max_redirects' => 3,
+            ],
+        ] + ($ca !== null ? ['ssl' => ['cafile' => $ca, 'verify_peer' => true, 'verify_peer_name' => true]] : []));
+        set_error_handler(static fn (): bool => true);
+        $body = file_get_contents($url, false, $context);
+        restore_error_handler();
+        $status = null;
+        foreach ($http_response_header ?? [] as $line) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', (string) $line, $match) === 1) {
+                $status = (int) $match[1];
+            }
+        }
+        return [
+            'status' => $status,
+            'body' => is_string($body) ? $body : '',
+            'error' => $body === false ? ($status === null ? 'no response' : '') : '',
+        ];
+    }
+}
+
+if (!function_exists('desktop_report_error')) {
+    /**
+     * Sends a report of a launcher failure to the socly.it platform relay — the same endpoint the
+     * application uses for its crash reports: the Socly administrator receives it as a ticket and
+     * the operator gets the address back. Never throws: offline (or a disabled relay) returns
+     * `ok=false` and the launcher simply says the report did not leave the computer.
+     *
+     * @param array<string,mixed> $context
+     * @return array{ok:bool,url:string,error:string}
+     */
+    function desktop_report_error(string $title, string $body, array $context = [], string $dedup = ''): array
+    {
+        $override = trim((string) (getenv('SOCLY_DESKTOP_REPORT_URL') ?: ''));
+        $url = $override !== '' ? $override : 'https://socly.it/api/platform.php';
+        $payload = [
+            'action' => 'report_problem',
+            // No instance token yet: the relay explicitly accepts reports from an installation that
+            // has not been configured (the first start is exactly when things can go wrong).
+            'token' => '',
+            'kind' => 'auto-crash',
+            'title' => mb_substr($title, 0, 200),
+            'body' => mb_substr($body, 0, 60000),
+            'description' => mb_substr(trim(preg_replace('/\s+/', ' ', $body) ?? $body), 0, 500),
+            'context' => $context,
+        ];
+        if ($dedup !== '') {
+            $payload['dedup'] = $dedup;
+        }
+        $response = desktop_http_post_json($url, $payload, 12.0);
+        $decoded = $response['body'] !== '' ? json_decode($response['body'], true) : null;
+        $status = $response['status'];
+        if ($status !== null && $status >= 200 && $status < 300 && is_array($decoded) && !empty($decoded['ok'])) {
+            return ['ok' => true, 'url' => (string) ($decoded['issue_url'] ?? ''), 'error' => ''];
+        }
+        $error = is_array($decoded) ? (string) ($decoded['error'] ?? '') : '';
+        if ($error === '') {
+            $error = $response['error'] !== '' ? $response['error'] : 'HTTP ' . (string) ($status ?? '-');
+        }
+        return ['ok' => false, 'url' => '', 'error' => $error];
+    }
+}
+
 if (!function_exists('desktop_socly_on_port')) {
     /**
      * True when the process listening on the loopback port is Socly itself: `public/router.php`
@@ -537,6 +666,23 @@ if (!function_exists('desktop_port_free')) {
     }
 }
 
+if (!function_exists('desktop_mkdir')) {
+    /**
+     * `mkdir -p` without the warning: a data folder the operator cannot write is a check to report,
+     * not a PHP notice on the terminal.
+     */
+    function desktop_mkdir(string $dir, int $mode = 0775): bool
+    {
+        if (is_dir($dir)) {
+            return true;
+        }
+        set_error_handler(static fn (): bool => true);
+        $ok = mkdir($dir, $mode, true);
+        restore_error_handler();
+        return $ok || is_dir($dir);
+    }
+}
+
 if (!function_exists('desktop_lock_try')) {
     /**
      * Single-instance lock: the handle must stay open for the whole life of the launcher
@@ -546,10 +692,12 @@ if (!function_exists('desktop_lock_try')) {
      */
     function desktop_lock_try(string $lockFile)
     {
-        if (!is_dir(dirname($lockFile)) && !mkdir(dirname($lockFile), 0775, true) && !is_dir(dirname($lockFile))) {
+        if (!desktop_mkdir(dirname($lockFile))) {
             return false;
         }
+        set_error_handler(static fn (): bool => true);
         $handle = fopen($lockFile, 'c');
+        restore_error_handler();
         if ($handle === false) {
             return false;
         }

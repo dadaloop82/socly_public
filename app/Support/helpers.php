@@ -725,6 +725,26 @@ if (!function_exists('is_demo_preview')) {
     }
 }
 
+if (!function_exists('is_desktop_edition')) {
+    /**
+     * Stand-alone (desktop) edition: the installer/launcher owns the instance (SQLite file, per-user
+     * data folder, no server). `.env` carries `SOCLY_DESKTOP_CHANNEL=1` and the path the launcher
+     * writes the release data to.
+     *
+     * The desktop edition has a single operator on the machine, so it opens the guided setup as soon
+     * as it is started on an installation that is not configured yet: the hosted editions keep the
+     * "never auto-enter the wizard" rule, where the login page must always be reachable.
+     */
+    function is_desktop_edition(): bool
+    {
+        if (trim((string) ($_ENV['SOCLY_DESKTOP_UPDATE_STATE'] ?? '')) !== '') {
+            return true;
+        }
+
+        return trim((string) ($_ENV['SOCLY_DESKTOP_CHANNEL'] ?? '')) === '1';
+    }
+}
+
 if (!function_exists('is_demo_instance')) {
     /**
      * True for every kind of demo/showcase instance: TTL-bound temporary

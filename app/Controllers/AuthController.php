@@ -83,6 +83,14 @@ final class AuthController extends BaseController
             }
         }
 
+        // Stand-alone (desktop) edition: without a configuration the guided setup opens directly.
+        // A desktop installation has one operator on the machine and no account to authenticate
+        // yet, so the login page (with a “resume setup” button) would only be a detour. Hosted
+        // installations keep the login page as the only door.
+        if (!$dbDown && $needsSetup && is_desktop_edition()) {
+            redirect('/setup');
+        }
+
         $this->render('auth/login', [
             'title' => __('auth.welcome_title'),
             'needsSetup' => $needsSetup,

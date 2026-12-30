@@ -32,7 +32,7 @@ declare(strict_types=1);
  * Idempotent: an existing `.env` keeps its APP_KEY and is only topped up with the keys the
  * launcher knows (port, database path). A hosted `.env` (DB_DRIVER=mysql) is never touched.
  *
- * Usage: php desktop/instance.php [--data-dir=<path>] [--port=8080] [--lang=it|de|en] [--text] [--force]
+ * Usage: php desktop/instance.php [--data-dir=<path>] [--port=8080] [--lang=xx] [--text] [--force]
  * Exit codes: 0 = ready, 1 = refused/failed, 2 = bad usage.
  *
  * Rows are printed as NDJSON on STDOUT (step id + translation key) and rendered by the launcher;
@@ -112,10 +112,10 @@ foreach (INSTANCE_DIRS as $sub) {
     }
 }
 if ($failed !== '') {
-    desktop_row_emit('folders', 'fail', ['text' => 'inst_dir_fail', 'params' => ['path' => $failed]]);
+    desktop_row_emit('folders', 'fail', ['text' => 'inst_dir_fail', 'detail' => $failed]);
     exit(1);
 }
-desktop_row_emit('folders', 'ok', ['detail' => $dataDir]);
+desktop_row_emit('folders', 'ok', ['text' => 'inst_dir_detail', 'detail' => $dataDir]);
 
 // 2. .env ---------------------------------------------------------------------------------------
 $existing = desktop_env_read($envPath);
@@ -158,9 +158,9 @@ $env['SOCLY_DESKTOP_AUTO_UPDATE'] = (string) ($existing['SOCLY_DESKTOP_AUTO_UPDA
 $env['SOCLY_DISABLE_PLATFORM_MASTER'] = 'true';
 
 if (!instance_write_env($envPath, $env)) {
-    desktop_row_emit('env', 'fail', ['text' => 'inst_env_fail', 'params' => ['path' => $envPath]]);
+    desktop_row_emit('env', 'fail', ['text' => 'inst_env_fail', 'detail' => $envPath]);
     exit(1);
 }
-desktop_row_emit('env', 'ok', ['text' => 'inst_env_written', 'params' => ['path' => $envPath]]);
+desktop_row_emit('env', 'ok', ['text' => 'inst_env_written', 'detail' => $envPath]);
 desktop_row_emit('key', 'ok', ['text' => $keyGenerated ? 'inst_key_new' : 'inst_key_kept']);
 exit(0);

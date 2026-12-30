@@ -29,24 +29,32 @@ declare(strict_types=1);
  *
  *   socly.sh (Linux) · socly.command (macOS) · socly.bat (Windows)
  *
- * only wrap this script with the bundled PHP binary. Steps:
+ * only wrap this script with the bundled PHP binary (`desktop/boot.php` hands over to the launcher
+ * of the version the automatic update activated, so updates reach the launcher itself too).
+ *
+ * The terminal window *is* the interface: a big SOCLY banner with the desktop program version, the
+ * website and the repository, then one plain-English row per check (the same sentences on Windows,
+ * Linux and macOS), and a report of any failure sent to socly.it. Steps:
  *
  *   0. single instance: the launcher holds `<data>/run/socly.lock` for its whole life; a second
  *      start opens the browser on the running instance instead of spawning another server;
  *      a server left over by a killed launcher is terminated through the pid in `launcher.json`;
  *   1. update check (`desktop/update.php`, skipped with `--no-update`): the desktop channel
- *      looks for a newer `desktop-v*` release and prepares it under `<data>/versions/<version>`;
- *   2. pre-flight (`desktop/preloader.php`): PHP, extensions, data folder, database, port;
- *      the operator sees a progress list instead of a blank browser page;
+ *      looks for a newer `desktop-v*` release — application *and* launcher — and prepares it under
+ *      `<data>/versions/<version>`; the next start runs it;
+ *   2. pre-flight (`desktop/preloader.php`): the bundled engine, the files, data folder, database
+ *      and local connection, printed as a progress list instead of a blank browser page;
  *   3. instance folder + `.env` (`desktop/instance.php`): per-user data dir, SQLite file, APP_KEY;
- *   4. daily `VACUUM INTO` backup of the SQLite file (7 kept);
- *   5. `php -S 127.0.0.1:<port> -t public public/router.php` on the newest usable version;
- *   6. wait for the first HTTP answer, open the browser, keep the server alive until Ctrl+C;
- *   7. on SIGINT/SIGTERM/SIGHUP (closing the terminal window) the server *and its workers* are
+ *   4. add-ons (`desktop/addons.php`, skipped until the app is configured): installs and updates
+ *      the packages the licence grants, before the server starts;
+ *   5. daily `VACUUM INTO` backup of the SQLite file (7 kept);
+ *   6. `php -S 127.0.0.1:<port> -t public public/router.php` on the newest usable version;
+ *   7. wait for the first HTTP answer, open the browser, keep the server alive until Ctrl+C;
+ *   8. on SIGINT/SIGTERM/SIGHUP (closing the terminal window) the server *and its workers* are
  *      terminated, so no orphan process keeps the port and the database.
  *
  * Usage: php desktop/launch.php [--data-dir=<path>] [--port=8080] [--no-browser] [--no-update]
- *                               [--force] [--url] [--lang=it|de|en] [--text]
+ *                               [--no-report] [--force] [--url] [--stop] [--text]
  * Exit codes: 0 = stopped by the operator (or already running), 1 = the start was blocked.
  */
 
@@ -59,7 +67,7 @@ const LAUNCH_BACKUP_KEEP = 7;
 const LAUNCH_BACKUP_INTERVAL = 86400;
 const LAUNCH_LOG_MAX_BYTES = 5 * 1024 * 1024;
 
-/** @return array{data_dir:string,port:int,browser:bool,force:bool,update:bool,url_only:bool,stop:bool} */
+/** @return array{data_dir:string,port:int,browser:bool,force:bool,update:bool,report:bool,url_only:bool,stop:bool} */
 function launch_options(array $argv): array
 {
     $opts = [
@@ -68,6 +76,7 @@ function launch_options(array $argv): array
         'browser' => true,
         'force' => false,
         'update' => true,
+        'report' => true,
         'url_only' => false,
         'stop' => false,
     ];
@@ -82,6 +91,8 @@ function launch_options(array $argv): array
             $opts['browser'] = false;
         } elseif ($arg === '--no-update') {
             $opts['update'] = false;
+        } elseif ($arg === '--no-report') {
+            $opts['report'] = false;
         } elseif ($arg === '--force') {
             $opts['force'] = true;
         } elseif ($arg === '--url') {
@@ -99,6 +110,120 @@ function launch_options(array $argv): array
         }
     }
     return $opts;
+}
+
+/**
+ * True when a failure may be reported to socly.it: `--no-report`, or `SOCLY_DESKTOP_REPORT=0` in the
+ * environment or in the instance `.env`, turn the reports off.
+ */
+function launch_report_enabled(bool $option, string $dataDir): bool
+{
+    if (!$option) {
+        return false;
+    }
+    $flag = getenv('SOCLY_DESKTOP_REPORT');
+    if (!is_string($flag) || trim($flag) === '') {
+        $env = desktop_env_read(rtrim($dataDir, '/\\') . '/.env');
+        $flag = (string) ($env['SOCLY_DESKTOP_REPORT'] ?? '');
+    }
+    return !in_array(strtolower(trim((string) $flag)), ['0', 'false', 'off', 'no'], true);
+}
+
+/**
+ * What the operator should do with a failed check (`hint_<step>`), generic advice otherwise.
+ */
+function launch_hint(string $step): string
+{
+    $key = 'hint_' . $step;
+    return desktop_t(desktop_has($key) ? $key : 'hint_default');
+}
+
+/**
+ * Prints the advice of every failed row of the last section, once per step.
+ *
+ * @param list<array<string,mixed>> $rows
+ */
+function launch_hints(array $rows): void
+{
+    $seen = [];
+    foreach ($rows as $row) {
+        if ((string) ($row['status'] ?? '') !== 'fail') {
+            continue;
+        }
+        $step = (string) ($row['step'] ?? '');
+        if ($step === '' || isset($seen[$step])) {
+            continue;
+        }
+        $seen[$step] = true;
+        fwrite(STDOUT, '         -> ' . launch_hint($step) . "\n");
+    }
+}
+
+/**
+ * Sends the report of a failed start to the socly.it relay (the same endpoint the application uses
+ * for its crash reports) and prints the outcome: the Socly administrator receives the checks, the
+ * versions and the error text as a ticket. Offline the operator is told the report did not leave
+ * the computer — the start is blocked either way.
+ *
+ * @param list<array<string,mixed>> $rows   rows printed by the steps before the failure
+ * @param array<string,string> $facts       extra facts (code root, versions, log file, …)
+ */
+function launch_report(string $summary, array $rows, array $facts = []): void
+{
+    launch_say('report', 'run', 'report_sending');
+
+    $lines = ['## Stand-alone edition: start failed', '', $summary, ''];
+    $context = [];
+    foreach ($facts as $key => $value) {
+        if ($value === '') {
+            continue;
+        }
+        $context[$key] = $value;
+    }
+    foreach (['version' => 'Application version', 'program' => 'Program version', 'target' => 'Platform',
+        'php' => 'Bundled PHP', 'data_dir' => 'Data folder', 'code_dir' => 'Code folder', 'log' => 'Log file',
+    ] as $key => $label) {
+        if (isset($context[$key])) {
+            $lines[] = '- **' . $label . ':** ' . $context[$key];
+        }
+    }
+    $lines[] = '';
+    $lines[] = '## Checks';
+    $lines[] = '```';
+    $failedSteps = [];
+    if ($rows === []) {
+        $lines[] = '(no check rows)';
+    }
+    foreach ($rows as $row) {
+        $lines[] = desktop_row_line($row);
+        // `desktop_row_line()` already prints `detail` when the row carries no translated text.
+        $detail = (string) ($row['detail'] ?? '');
+        if ($detail !== '' && isset($row['text'])) {
+            $lines[] = '        ' . $detail;
+        }
+        if ((string) ($row['status'] ?? '') === 'fail') {
+            $failedSteps[] = (string) ($row['step'] ?? '');
+        }
+    }
+    $lines[] = '```';
+    if (isset($context['log_tail']) && $context['log_tail'] !== '') {
+        $lines[] = '';
+        $lines[] = '## Server log (last lines)';
+        $lines[] = '```';
+        $lines[] = $context['log_tail'];
+        $lines[] = '```';
+    }
+    $body = implode("\n", $lines);
+    $dedup = hash('sha256', $summary . '|' . implode(',', $failedSteps) . '|' . ($context['version'] ?? ''));
+
+    $result = desktop_report_error('[desktop] ' . $summary, $body, $context, $dedup);
+    if ($result['ok']) {
+        $result['url'] !== ''
+            ? launch_say('report', 'ok', 'report_sent_url', ['url' => $result['url']])
+            : launch_say('report', 'ok', 'report_sent');
+        return;
+    }
+    launch_say('report', 'warn', 'report_failed');
 }
 
 /** One row of the launcher itself: the terminal is the UI, so it is always the human form. */
@@ -119,14 +244,15 @@ function launch_title(string $key): void
 }
 
 /**
- * Runs a helper script (`preloader.php`, `instance.php`, `update.php`) with the bundled PHP and
- * prints its rows in the operator's language. The rows are also returned so the launcher can
- * take the facts it needs from them (data folder, version, installed update).
+ * Runs a helper script (`preloader.php`, `instance.php`, `update.php`, `addons.php`) with the
+ * bundled PHP and prints its rows. The rows are also returned so the launcher can take the facts
+ * it needs from them (data folder, version, installed update).
  *
  * @param list<string> $args
+ * @param array<string,string>|null $env  full environment for the child (default: inherited)
  * @return array{code:int,rows:list<array<string,mixed>>}
  */
-function launch_run(string $php, string $script, array $args, ?string $ini = null): array
+function launch_run(string $php, string $script, array $args, ?string $ini = null, ?array $env = null): array
 {
     $command = array_merge(
         [$php],
@@ -135,7 +261,7 @@ function launch_run(string $php, string $script, array $args, ?string $ini = nul
         $args
     );
     $pipes = [];
-    $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname($script, 2));
+    $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname($script, 2), $env);
     if (!is_resource($process)) {
         launch_say('launch', 'fail', 'launch_server_failed', [
             'url' => $script,
@@ -192,6 +318,17 @@ function launch_free_port(int $start): int
 function launch_http_ready(int $port): bool
 {
     return desktop_socly_on_port($port, 1.5);
+}
+
+/** Last lines of the server log: they say why the built-in server did not answer. */
+function launch_log_tail(string $log, int $lines = 20): string
+{
+    if (!is_file($log)) {
+        return '';
+    }
+    $raw = file($log, FILE_IGNORE_NEW_LINES) ?: [];
+    $tail = array_slice($raw, -$lines);
+    return trim(implode("\n", array_map('strval', $tail)));
 }
 
 /** Rotates the server log when it grows past the cap (desktop runs never rotate it). */
@@ -356,14 +493,17 @@ function launch_rollback(string $dataDir, string $failedRoot, string $bundleRoot
 // ---------------------------------------------------------------------------------------------
 
 $opts = launch_options($argv);
-$bundleRoot = dirname(__DIR__);
+// `desktop/boot.php` sets SOCLY_BUNDLE_ROOT: the program (wrappers + bundled runtime) stays where
+// it was installed while the code of an OTA update lives in the data folder.
+$bundleRoot = defined('SOCLY_BUNDLE_ROOT') ? (string) SOCLY_BUNDLE_ROOT : dirname(__DIR__);
 $php = PHP_BINARY;
 $ini = $bundleRoot . '/runtime/php.ini';
 $lang = desktop_lang();
 
 $dataDir = $opts['data_dir'] !== '' ? $opts['data_dir'] : desktop_default_data_dir();
 if (!is_dir($dataDir) && !mkdir($dataDir, 0775, true) && !is_dir($dataDir)) {
-    launch_say('folders', 'fail', 'launch_no_data_dir', ['path' => $dataDir]);
+    launch_say('folders', 'fail', 'launch_no_data_dir', ['detail' => $dataDir]);
+    launch_hints([['step' => 'folders', 'status' => 'fail']]);
     exit(1);
 }
 
@@ -441,14 +581,21 @@ $codeRoot = launch_code_root($bundleRoot, $dataDir);
 
 $codeVersion = desktop_version_of($codeRoot);
 $bundleVersion = desktop_version_of($bundleRoot);
-fwrite(STDOUT, desktop_t('title', ['version' => $codeVersion]) . "\n");
-if ($codeRoot !== $bundleRoot && $bundleVersion !== $codeVersion) {
-    // An OTA update lives in the data folder while the installed program stays where it was: say
-    // which version is actually running and which one is installed.
-    fwrite(STDOUT, desktop_t('code_ota', ['version' => $codeVersion, 'bundle' => $bundleVersion]) . "\n");
+// The big SOCLY banner (version of the desktop program, website, repository): plain lines, no
+// terminal sequences, the same on every OS.
+foreach (desktop_banner($codeVersion, $bundleVersion) as $line) {
+    fwrite(STDOUT, $line . "\n");
 }
-fwrite(STDOUT, desktop_t('code_dir', ['path' => $codeRoot]) . "\n");
-fwrite(STDOUT, desktop_t('data_dir', ['path' => $dataDir]) . "\n");
+$reportFacts = [
+    'version' => $codeVersion,
+    'program' => $bundleVersion,
+    'target' => desktop_target(),
+    'php' => PHP_VERSION,
+    'data_dir' => $dataDir,
+    'code_dir' => $codeRoot,
+    'log' => $dataDir . '/storage/logs/server.log',
+];
+$reportStart = $opts['report'] && launch_report_enabled(true, $dataDir);
 
 // 0. single instance ----------------------------------------------------------------------------
 $lockFile = $dataDir . '/run/socly.lock';
@@ -485,7 +632,19 @@ if ($lock === false) {
         }
     }
     if ($lock === false) {
-        launch_say('launch', 'fail', 'launch_locked', ['path' => $lockFile]);
+        // A data folder that cannot be written fails here too (the lock file cannot be created):
+        // say which of the two it is, the advice is different.
+        if (!is_writable($dataDir) || (is_dir(dirname($lockFile)) && !is_writable(dirname($lockFile)))) {
+            launch_say('folders', 'fail', 'data_not_writable');
+            launch_hints([['step' => 'data_dir', 'status' => 'fail']]);
+            $rows = [['step' => 'data_dir', 'status' => 'fail', 'detail' => $dataDir . ' (not writable)']];
+        } else {
+            launch_say('launch', 'fail', 'launch_locked');
+            $rows = [['step' => 'launch', 'status' => 'fail', 'detail' => $lockFile]];
+        }
+        if ($reportStart) {
+            launch_report('the data folder is not usable', $rows, $reportFacts);
+        }
         exit(1);
     }
 }
@@ -515,9 +674,11 @@ if ($opts['update'] && is_file($updateScript)) {
     }
     $update = launch_run($php, $updateScript, $updateArgs, $ini);
     if ($update['code'] !== 0) {
-        launch_say('update_check', 'warn', 'upd_failed', ['error' => 'exit ' . $update['code']]);
+        launch_say('update_check', 'warn', 'upd_failed');
     }
     $codeRoot = launch_code_root($bundleRoot, $dataDir);
+    $reportFacts['code_dir'] = $codeRoot;
+    $reportFacts['version'] = desktop_version_of($codeRoot);
 } else {
     launch_say('update_check', 'warn', 'upd_disabled');
 }
@@ -552,6 +713,10 @@ if ($preflight['code'] !== 0) {
 }
 if ($preflight['code'] !== 0) {
     launch_say('ready', 'fail', 'launch_preflight_failed');
+    launch_hints($preflight['rows']);
+    if ($reportStart) {
+        launch_report('one or more startup checks failed', $preflight['rows'], $reportFacts);
+    }
     exit(1);
 }
 
@@ -560,25 +725,51 @@ launch_title('sec_instance');
 $instance = launch_run($php, launch_script($codeRoot, $bundleRoot, 'instance.php'), $helperArgs, $ini);
 if ($instance['code'] !== 0) {
     launch_say('env', 'fail', 'launch_instance_failed');
+    launch_hints($instance['rows']);
+    if ($reportStart) {
+        launch_report('the data folder could not be prepared', $instance['rows'], $reportFacts);
+    }
     exit(1);
 }
 $resolved = launch_row_detail($instance['rows'], 'folders', 'ok');
 if ($resolved !== '') {
     $dataDir = rtrim($resolved, '/\\');
+    $reportFacts['data_dir'] = $dataDir;
+    $reportFacts['log'] = $dataDir . '/storage/logs/server.log';
 }
 
-// 4. daily database backup ----------------------------------------------------------------------
+// 4. add-ons ------------------------------------------------------------------------------------
+// Only once the app is configured: the helper boots the application to ask the licence which
+// packages are granted, so it is skipped on a first start and when add-ons are not installed.
+$addonsScript = launch_script($codeRoot, $bundleRoot, 'addons.php');
+if (is_file($addonsScript) && is_file($dataDir . '/storage/installed.lock')) {
+    launch_title('sec_addons');
+    launch_run(
+        $php,
+        $addonsScript,
+        ['--data-dir=' . $dataDir],
+        $ini,
+        desktop_child_env([
+            'SOCLY_CODE_PATH' => $codeRoot,
+            'SOCLY_INSTANCE_PATH' => $dataDir,
+            'DB_DRIVER' => 'sqlite',
+            'DB_SQLITE_PATH' => $dataDir . '/storage/socly.sqlite',
+        ])
+    );
+}
+
+// 5. daily database backup ----------------------------------------------------------------------
 $backup = launch_backup($dataDir);
 if ($backup['status'] === 'ok') {
     launch_say('backup', 'ok', 'launch_backup_done', ['file' => $backup['file']]);
 } elseif ($backup['status'] === 'skip') {
     launch_say('backup', 'ok', 'launch_backup_skipped');
 } elseif ($backup['status'] === 'fail') {
-    launch_say('backup', 'warn', 'launch_backup_failed', ['error' => $backup['error']]);
+    launch_say('backup', 'warn', 'launch_backup_failed');
 }
 
 
-// 5. built-in web server ------------------------------------------------------------------------
+// 6. built-in web server ------------------------------------------------------------------------
 launch_title('sec_run');
 $url = 'http://127.0.0.1:' . $port . '/';
 $log = $dataDir . '/storage/logs/server.log';
@@ -666,14 +857,17 @@ $serverProcess = proc_open(
 );
 restore_error_handler();
 if (!is_resource($serverProcess)) {
-    launch_say('launch', 'fail', 'launch_server_failed', ['url' => $url, 'log' => $log]);
+    launch_say('launch', 'fail', 'launch_server_failed');
+    if ($reportStart) {
+        launch_report('the built-in web server could not be started', [], $reportFacts);
+    }
     $shutdown();
     exit(1);
 }
 $serverStatus = proc_get_status($serverProcess);
 $serverPid = (int) ($serverStatus['pid'] ?? 0);
 
-// 6. wait for the first HTTP answer ---------------------------------------------------------------
+// 7. wait for the first HTTP answer ---------------------------------------------------------------
 $deadline = microtime(true) + LAUNCH_READY_TIMEOUT;
 $ready = false;
 while (microtime(true) < $deadline) {
@@ -694,11 +888,16 @@ if (!$ready) {
         launch_say('launch', 'ok', 'launch_stopped');
         exit(0);
     }
-    launch_say('launch', 'fail', 'launch_server_failed', ['url' => $url, 'log' => $log]);
+    launch_say('launch', 'fail', 'launch_server_failed');
+    if ($reportStart) {
+        launch_report('the built-in web server did not answer', [], $reportFacts + [
+            'log_tail' => launch_log_tail($log),
+        ]);
+    }
     exit(1);
 }
 
-// 7. tell the next start where the instance is, then open the browser -----------------------------
+// 8. tell the next start where the instance is, then open the browser -----------------------------
 desktop_state_write($dataDir, [
     'pid' => getmypid(),
     'server_pid' => $serverPid,
@@ -712,12 +911,13 @@ desktop_state_write($dataDir, [
 
 if ($opts['browser']) {
     desktop_open_browser($url)
-        ? launch_say('launch', 'ok', 'launch_opening', ['url' => $url])
+        ? launch_say('launch', 'ok', 'launch_opening')
         : launch_say('launch', 'warn', 'launch_browser_failed', ['url' => $url]);
 }
 launch_say('launch', 'ok', 'launch_running', ['url' => $url]);
+fwrite(STDOUT, '       ' . desktop_t('launch_keepalive') . "\n");
 
-// 8. keep the server alive until the operator (or the OS) stops us --------------------------------
+// 9. keep the server alive until the operator (or the OS) stops us --------------------------------
 while (true) {
     $status = proc_get_status($serverProcess);
     if (!$status['running']) {
@@ -731,7 +931,12 @@ if (launch_stop_requested($dataDir)) {
     launch_say('launch', 'ok', 'launch_stopped');
     exit(0);
 }
-launch_say('launch', 'fail', 'launch_server_failed', ['url' => $url, 'log' => $log]);
+launch_say('launch', 'fail', 'launch_server_failed');
+if ($reportStart) {
+    launch_report('the built-in web server stopped unexpectedly', [], $reportFacts + [
+        'log_tail' => launch_log_tail($log),
+    ]);
+}
 exit(1);
 
 

@@ -45,7 +45,7 @@ declare(strict_types=1);
  * the archive is dropped, only the code is installed.
  *
  * Usage: php desktop/update.php [--check] [--no-install] [--force] [--data-dir=<path>]
- *                               [--lang=it|de|en] [--text]
+ *                               [--lang=xx] [--text]
  * Exit codes: 0 = updated / already up to date / skipped, 1 = the update could not be prepared.
  */
 
@@ -486,7 +486,7 @@ function update_active_write(string $dataDir, string $codeRoot, string $version,
 $opts = update_options($argv);
 $dataDir = $opts['data_dir'] !== '' ? $opts['data_dir'] : desktop_default_data_dir();
 if (!is_dir($dataDir) && !mkdir($dataDir, 0775, true) && !is_dir($dataDir)) {
-    desktop_row_emit('update_check', 'fail', ['text' => 'upd_failed', 'params' => ['error' => $dataDir]]);
+    desktop_row_emit('update_check', 'fail', ['text' => 'upd_failed']);
     exit(1);
 }
 $root = dirname(__DIR__);
@@ -501,12 +501,12 @@ desktop_row_emit('update_check', 'run', ['text' => 'upd_checking']);
 $response = desktop_http(update_releases_url(), 15.0);
 if ($response['status'] !== 200) {
     $error = $response['error'] !== '' ? $response['error'] : 'HTTP ' . (string) ($response['status'] ?? '-');
-    desktop_row_emit('update_check', 'fail', ['text' => 'upd_failed', 'params' => ['error' => $error]], $started);
+    desktop_row_emit('update_check', 'fail', ['text' => 'upd_failed', 'detail' => $error], $started);
     exit(1);
 }
 $releases = json_decode($response['body'], true);
 if (!is_array($releases)) {
-    desktop_row_emit('update_check', 'fail', ['text' => 'upd_manifest_bad', 'params' => ['error' => 'JSON']], $started);
+    desktop_row_emit('update_check', 'fail', ['text' => 'upd_manifest_bad', 'detail' => 'JSON'], $started);
     exit(1);
 }
 if (count($releases) >= UPDATE_PAGE_SIZE) {
@@ -516,7 +516,7 @@ if (count($releases) >= UPDATE_PAGE_SIZE) {
 }
 $release = update_release_pick($releases, $target);
 if ($release === null) {
-    desktop_row_emit('update_check', 'fail', ['text' => 'upd_manifest_bad', 'params' => ['error' => 'desktop-v*']], $started);
+    desktop_row_emit('update_check', 'fail', ['text' => 'upd_manifest_bad', 'detail' => 'desktop-v*'], $started);
     exit(1);
 }
 $version = substr((string) $release['tag_name'], strlen('desktop-v'));
@@ -551,7 +551,7 @@ if (!$opts['install']) {
 
 // 2. download -----------------------------------------------------------------------------------
 if ($asset === null) {
-    desktop_row_emit('update_download', 'warn', ['text' => 'upd_no_asset', 'params' => ['target' => $target]]);
+    desktop_row_emit('update_download', 'warn', ['text' => 'upd_no_asset', 'detail' => $target]);
     exit(0);
 }
 $checksumError = '';
@@ -561,12 +561,12 @@ if ($checksum === '') {
     if ($checksumError === 'SHA256SUMS.sig') {
         // The checksum list is not signed by the OTA key shipped with this launcher: nothing is
         // downloaded, the release is not authentic.
-        desktop_row_emit('update_verify', 'fail', ['text' => 'upd_sign_bad']);
+        desktop_row_emit('update_verify', 'fail', ['text' => 'upd_sign_bad', 'detail' => 'SHA256SUMS.sig']);
         exit(1);
     }
     desktop_row_emit('update_verify', 'warn', [
         'text' => 'upd_manifest_bad',
-        'params' => ['error' => $checksumError !== '' ? $checksumError : 'SHA256SUMS'],
+        'detail' => $checksumError !== '' ? $checksumError : 'SHA256SUMS',
     ]);
     exit(1);
 }
@@ -586,12 +586,12 @@ $archive = $dataDir . '/update/downloads/' . basename($asset['name']);
 if (is_file($archive) && desktop_sha256($archive) === $checksum) {
     desktop_row_emit('update_download', 'ok', [
         'text' => 'upd_cached',
-        'params' => ['name' => basename($archive)],
+        'detail' => basename($archive),
     ]);
 } else {
     desktop_row_emit('update_download', 'run', [
         'text' => 'upd_downloading',
-        'params' => ['name' => basename($archive), 'size' => number_format(max($asset['size'], 1) / 1048576, 1)],
+        'params' => ['version' => $version, 'size' => number_format(max($asset['size'], 1) / 1048576, 1)],
     ]);
     $partial = $archive . '.part';
     if (is_file($partial)) {
@@ -604,7 +604,7 @@ if (is_file($archive) && desktop_sha256($archive) === $checksum) {
         }
         desktop_row_emit('update_download', 'fail', [
             'text' => 'upd_download_failed',
-            'params' => ['error' => basename($asset['name'])],
+            'detail' => basename($asset['name']) . ' ' . $asset['url'],
         ]);
         exit(1);
     }
@@ -614,14 +614,13 @@ if (is_file($archive) && desktop_sha256($archive) === $checksum) {
     if (!rename($partial, $archive)) {
         desktop_row_emit('update_download', 'fail', [
             'text' => 'upd_download_failed',
-            'params' => ['error' => basename($archive)],
+            'detail' => basename($archive),
         ]);
         exit(1);
     }
     desktop_row_emit('update_download', 'ok', [
         'text' => 'upd_downloaded',
         'params' => [
-            'name' => basename($archive),
             'size' => number_format(filesize($archive) / 1048576, 1),
             'sec' => (int) max(1, round(microtime(true) - $tick)),
         ],
@@ -635,7 +634,7 @@ if (strtolower($actual) !== $checksum) {
     unlink($archive);   // a damaged download must not be reused
     desktop_row_emit('update_verify', 'fail', [
         'text' => 'upd_verify_failed',
-        'params' => ['expected' => $checksum, 'actual' => $actual],
+        'detail' => 'expected ' . $checksum . ' got ' . $actual,
     ]);
     exit(1);
 }
@@ -664,7 +663,7 @@ if (!update_version_dir_ok($dest, $version)) {
         desktop_rm_tree($staging);
         desktop_row_emit('update_install', 'warn', [
             'text' => 'upd_install_failed',
-            'params' => ['error' => basename($archive)],
+            'detail' => basename($archive),
         ]);
         exit(1);
     }
@@ -674,7 +673,7 @@ if (!update_version_dir_ok($dest, $version)) {
         desktop_rm_tree($staging);
         desktop_row_emit('update_install', 'warn', [
             'text' => 'upd_install_failed',
-            'params' => ['error' => 'VERSION ' . $version],
+            'detail' => 'VERSION ' . $version,
         ]);
         exit(1);
     }
@@ -682,7 +681,7 @@ if (!update_version_dir_ok($dest, $version)) {
         desktop_rm_tree($staging);
         desktop_row_emit('update_install', 'warn', [
             'text' => 'upd_install_failed',
-            'params' => ['error' => $versions],
+            'detail' => $versions,
         ]);
         exit(1);
     }
@@ -693,7 +692,7 @@ if (!update_version_dir_ok($dest, $version)) {
         desktop_rm_tree($staging);
         desktop_row_emit('update_install', 'warn', [
             'text' => 'upd_install_failed',
-            'params' => ['error' => $dest],
+            'detail' => $dest,
         ]);
         exit(1);
     }
@@ -702,7 +701,7 @@ if (!update_version_dir_ok($dest, $version)) {
 if (!update_active_write($dataDir, $dest, $version, $previousRoot, $previousVersion)) {
     desktop_row_emit('update_install', 'warn', [
         'text' => 'upd_install_failed',
-        'params' => ['error' => 'active.json'],
+        'detail' => 'active.json',
     ]);
     exit(1);
 }

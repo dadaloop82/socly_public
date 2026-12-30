@@ -35,10 +35,10 @@ declare(strict_types=1);
  *
  * Status values: `ok`, `warn` (the app still starts, a feature is limited), `fail` (do not start).
  * The step ids are stable and machine-readable: the wording (`text` + `params`) is a key of
- * `translations.php`, so the launcher prints every row in the operator's language.
+ * `translations.php` (English, one table for every OS), so the launcher prints plain sentences.
  *
  * Usage:
- *   php desktop/preloader.php [--data-dir=<path>] [--port=8080] [--timeout=2] [--lang=it|de|en]
+ *   php desktop/preloader.php [--data-dir=<path>] [--port=8080] [--timeout=2] [--lang=xx]
  *                             [--lock-held] [--json|--text]
  * Exit codes: 0 = ready (warnings allowed), 1 = blocked, 2 = bad usage.
  *
@@ -174,10 +174,16 @@ $failures = 0;
 $warnings = 0;
 $online = false;
 
-/** @param array<string, string|int|float> $params */
-$emit = static function (string $step, string $status, string $text, array $params, float $started)
+/**
+ * One row. `$text` is a key of `desktop/translations.php` (plain words, no technical detail) or
+ * `null` for a check that simply passed: the launcher then prints `OK  <label>`.
+ *
+ * @param array<string, string|int|float> $params
+ */
+$emit = static function (string $step, string $status, ?string $text, array $params, float $started)
     use (&$failures, &$warnings): void {
-    desktop_row_emit($step, $status, ['text' => $text, 'params' => $params], (microtime(true) - $started) * 1000);
+    $fields = $text === null ? [] : ['text' => $text, 'params' => $params];
+    desktop_row_emit($step, $status, $fields, (microtime(true) - $started) * 1000);
     if ($status === 'fail') {
         $failures++;
     } elseif ($status === 'warn') {
@@ -190,15 +196,13 @@ $started = microtime(true);
 $missing = array_values(array_filter(PRELOADER_REQUIRED_EXT, static fn (string $e): bool => !preloader_has_ext($e)));
 $optional = array_values(array_filter(PRELOADER_RECOMMENDED_EXT, static fn (string $e): bool => !preloader_has_ext($e)));
 if (version_compare(PHP_VERSION, PRELOADER_MIN_PHP, '<')) {
-    $emit('php_runtime', 'fail', 'php_too_old', ['version' => PHP_VERSION, 'min' => PRELOADER_MIN_PHP], $started);
+    $emit('php_runtime', 'fail', 'php_too_old', ['min' => PRELOADER_MIN_PHP], $started);
 } elseif ($missing !== []) {
     $emit('php_runtime', 'fail', 'php_missing', ['list' => implode(', ', $missing)], $started);
 } else {
-    $emit('php_runtime', 'ok', 'php_detail', [
-        'version' => PHP_VERSION,
-        'os' => PHP_OS_FAMILY,
-        'bits' => PHP_INT_SIZE * 8,
-    ], $started);
+    // A clean pass: the version facts are not something a normal user can read (and the launcher
+    // puts them in the error report, where they belong).
+    $emit('php_runtime', 'ok', null, [], $started);
     if ($optional !== []) {
         $emit('php_runtime', 'warn', 'php_optional', ['list' => implode(', ', $optional)], $started);
     }
@@ -255,11 +259,11 @@ $freeBytes = (float) (disk_free_space($dataDir) ?: 0);
 $freeMb = (int) round($freeBytes / 1048576);
 $minFreeMb = (int) (PRELOADER_MIN_FREE_BYTES / 1048576);
 if ($createFailed !== '') {
-    $emit('data_dir', 'fail', 'data_cannot_create', ['path' => $createFailed], $started);
+    $emit('data_dir', 'fail', 'data_cannot_create', [], $started);
 } elseif ($notWritable !== '') {
-    $emit('data_dir', 'fail', 'data_not_writable', ['path' => $notWritable], $started);
+    $emit('data_dir', 'fail', 'data_not_writable', [], $started);
 } else {
-    $emit('data_dir', 'ok', 'data_detail', ['path' => $dataDir, 'free' => $freeMb], $started);
+    $emit('data_dir', 'ok', 'data_detail', ['free' => $freeMb], $started);
     if ($freeBytes > 0 && $freeBytes < PRELOADER_MIN_FREE_BYTES) {
         $emit('data_dir', 'warn', 'data_low_space', ['min' => $minFreeMb], $started);
     }
@@ -270,7 +274,7 @@ if ($createFailed !== '') {
 $started = microtime(true);
 $dbFile = $dataDir . '/storage/socly.sqlite';
 if (!is_file($dbFile)) {
-    $emit('database', 'ok', 'db_new', ['count' => $mirrorCount], $started);
+    $emit('database', 'ok', 'db_new', [], $started);
 } else {
     try {
         $pdo = new PDO('sqlite:' . $dbFile, null, null, [
@@ -285,20 +289,19 @@ if (!is_file($dbFile)) {
         )->fetchColumn() > 0;
         $applied = $hasTable ? (int) $pdo->query('SELECT COUNT(*) FROM migrations')->fetchColumn() : 0;
         $pending = max(0, $mirrorCount - $applied);
-        $sizeKb = (int) round(((float) filesize($dbFile)) / 1024);
         $pdo = null;
         if ($check !== 'ok') {
-            $emit('database', 'fail', 'db_integrity', ['result' => $check], $started);
+            $emit('database', 'fail', 'db_integrity', [], $started);
         } elseif ($applied === 0) {
-            $emit('database', 'ok', 'db_new', ['count' => $mirrorCount], $started);
+            $emit('database', 'ok', 'db_new', [], $started);
         } else {
-            $emit('database', 'ok', 'db_detail', ['size' => $sizeKb, 'pending' => $pending], $started);
+            $emit('database', 'ok', 'db_detail', ['pending' => $pending], $started);
             if ($applied > $mirrorCount) {
                 $emit('database', 'warn', 'db_newer', [], $started);
             }
         }
     } catch (\Throwable $e) {
-        $emit('database', 'fail', 'db_cannot_open', ['error' => $e->getMessage()], $started);
+        $emit('database', 'fail', 'db_cannot_open', [], $started);
     }
 }
 
