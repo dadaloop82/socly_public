@@ -55,6 +55,14 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Caricamento delle fatture: il caricamento a mano non si ferma più al secondo documento**: con
+  una selezione grande (centinaia di PDF) la lettura si interrompeva con «Connessione interrotta
+  durante la lettura: ricarica i file.» e andava ricominciata da capo. La causa era il confronto con
+  i movimenti di prima cassa: il numero di fattura normalizzato finiva in numeri interi e il
+  confronto andava in errore fatale appena un movimento scritto a mano (senza numero di fattura)
+  veniva valutato (add-on Fatture Agenzia delle Entrate 2.3.4). Ora i numeri restano testo, un
+  documento illeggibile resta nell'elenco con l'errore generico senza fermare gli altri e un
+  confronto che fallisce lascia la fattura «senza proposta» invece di interrompere il caricamento.
 - **La versione dell'add-on nel menù laterale corrisponde a quella installata**: la voce di menù
   di un add-on (Fatture Agenzia delle Entrate, Votazioni del direttivo, Forum interno) stampava la
   versione scritta a mano in `plugin.php`, rimasta indietro rispetto al pacchetto: dopo

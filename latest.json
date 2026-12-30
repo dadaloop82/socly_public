@@ -1,6 +1,6 @@
 {
-    "version": "1.17.69",
-    "released_at": "2026-12-30T17:49:23+00:00",
+    "version": "1.17.71",
+    "released_at": "2026-12-30T18:10:18+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -13,10 +13,10 @@
         "**Importazione manuale delle fatture elettroniche nell'add-on Agenzia delle Entrate**: la pagina dell'add-on ha due schede, «Importazione dal sito AdE» (estensione Chrome) e «Importazione manuale». La scheda manuale è…",
         "**Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti», subito dopo «Consuntiv…",
         "**Bottoni di testa con l'etichetta, non più la sola icona**: «Esporta PDF», «Scarica il modello», «Scarica il report» e gli altri comandi in testa alle pagine dicono cosa fanno invece di mostrare un foglio o una freccia.",
+        "**Caricamento delle fatture: il caricamento a mano non si ferma più al secondo documento**: con una selezione grande (centinaia di PDF) la lettura si interrompeva con «Connessione interrotta durante la lettura: ricari…",
         "**La versione dell'add-on nel menù laterale corrisponde a quella installata**: la voce di menù di un add-on (Fatture Agenzia delle Entrate, Votazioni del direttivo, Forum interno) stampava la versione scritta a mano i…",
         "**Quota volontari: il tetto di cassa segue i due bottoni del decreto**: con «Quota volontari inclusa» il **Tetto di cassa** è la spesa ammessa **meno** la quota volontari (quanto resta da coprire con denaro reale), co…",
         "**Scadenze nella barra laterale — niente più elenco intero a ogni ricarica**: la pagina arrivava con tutte le scadenze in arrivo (fino a dodici righe) e solo dopo il caricamento dello script restava la prima con il co…",
-        "**La lingua scelta per un PDF non cambia più quella dell'interfaccia**: nel builder dei documenti la lingua del foglio viaggiava come `lang=` sulla stessa URL della pagina e il middleware della lingua la scambiava per…",
-        "**Wizard di configurazione — il browser non chiede più «Vuoi uscire dal sito?» a ogni passaggio**: il modulo del wizard porta la protezione «modifiche non salvate» delle form dell’app, ma il wizard salva il passaggio …"
+        "**La lingua scelta per un PDF non cambia più quella dell'interfaccia**: nel builder dei documenti la lingua del foglio viaggiava come `lang=` sulla stessa URL della pagina e il middleware della lingua la scambiava per…"
     ]
 }
