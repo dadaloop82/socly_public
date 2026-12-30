@@ -98,6 +98,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Previsioni del preventivo — salvataggio di nuovo possibile**: salvando una previsione di spesa o
+  di entrata Socly rispondeva con la pagina di errore «Si è verificato un problema tecnico interno»
+  (codice di riferimento da indicare all’assistenza): il modulo chiamava un metodo che esisteva solo
+  nel preventivo e non nella gestione delle previsioni. Ora il salvataggio, la modifica,
+  l’eliminazione, il cambio di stato e l’abbinamento con un movimento funzionano e registrano chi li
+  ha fatti. Un controllo automatico di rilascio verifica che ogni metodo chiamato dai moduli esista
+  davvero, così l’errore non può ripresentarsi in silenzio.
 - **Il documento della fattura arriva sul movimento abbinato**: abbinando una fattura dell'Agenzia
   delle Entrate il movimento riceveva i campi (numero, data, titolo, beneficiario) ma non il
   documento: il PDF di una fattura elettronica è un file a sé e nell'importazione manuale arriva

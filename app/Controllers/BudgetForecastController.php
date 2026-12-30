@@ -189,4 +189,11 @@ final class BudgetForecastController extends BaseController
 
         return $target;
     }
+
+    private function userId(): ?int
+    {
+        $id = (int) (auth_user()['id'] ?? 0);
+
+        return $id > 0 ? $id : null;
+    }
 }

@@ -1,6 +1,6 @@
 {
-    "version": "1.17.98",
-    "released_at": "2026-12-30T21:09:32+00:00",
+    "version": "1.18.0",
+    "released_at": "2026-12-30T21:23:51+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -17,6 +17,6 @@
         "**Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o data del movimento non tor…",
         "**Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti», subito dopo «Consuntiv…",
         "**Bottoni di testa con l'etichetta, non più la sola icona**: «Esporta PDF», «Scarica il modello», «Scarica il report» e gli altri comandi in testa alle pagine dicono cosa fanno invece di mostrare un foglio o una freccia.",
-        "**Il documento della fattura arriva sul movimento abbinato**: abbinando una fattura dell'Agenzia delle Entrate il movimento riceveva i campi (numero, data, titolo, beneficiario) ma non il documento: il PDF di una fatt…"
+        "**Previsioni del preventivo — salvataggio di nuovo possibile**: salvando una previsione di spesa o di entrata Socly rispondeva con la pagina di errore «Si è verificato un problema tecnico interno» (codice di riferimen…"
     ]
 }
