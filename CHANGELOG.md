@@ -59,6 +59,17 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Importazione manuale: l'anteprima si apre dalla lente in fondo alla riga, il movimento si sceglie
+  a mano e la conferma dice fattura per fattura a quale movimento è abbinata**: nell'add-on Fatture
+  Agenzia delle Entrate il nome del file non è più un collegamento di testo: accanto c'è una lente
+  (anche nella tabella delle fatture archiviate) che apre lo stesso popup di anteprima. Nei sotto-passi
+  «Proposti» e «Non trovati» di «Abbinamenti», e nelle righe «Da correggere», l'operatore sceglie il
+  movimento con «Abbina» tra al massimo 6 movimenti entro ±15 giorni dalla data della fattura con
+  controparte e importo uguali o simili (quelli già proposti a un'altra fattura del lotto sono segnati);
+  la scelta diventa un abbinamento «Scelto a mano» e si annulla con «Annulla scelta». Il passo di
+  conferma non è più un elenco di frasi: due tabelle con «Fatture e movimento scelto» (file, fattura,
+  movimento, esito) e «Restano senza movimento», con i conteggi in testa (Fatture Agenzia delle
+  Entrate 2.5.0).
 - **Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il
   passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o
   data del movimento non tornano), poi gli abbinamenti proposti (più movimenti compatibili), infine

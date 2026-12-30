@@ -1,6 +1,6 @@
 {
-    "version": "1.17.80",
-    "released_at": "2026-12-30T19:37:15+00:00",
+    "version": "1.17.82",
+    "released_at": "2026-12-30T19:39:13+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -13,10 +13,10 @@
         "**Rendiconto di preventivo su misura: colonne delle entrate e voci da stampare**: nel builder del PDF del piano finanziario si sceglie quali colonne stampare nelle righe di entrata (Preventivo, Consuntivo, Residuo — l…",
         "**Lingua e sezioni del verbale**: nel passo finale della creazione del verbale si sceglie la lingua del PDF e quali sezioni stampare (presenze e quorum, ordine del giorno ed esiti, note, chiusura, firme); il documento…",
         "**Importazione manuale delle fatture elettroniche nell'add-on Agenzia delle Entrate**: la pagina dell'add-on ha due schede, «Importazione dal sito AdE» (estensione Chrome) e «Importazione manuale». La scheda manuale è…",
+        "**Importazione manuale: l'anteprima si apre dalla lente in fondo alla riga, il movimento si sceglie a mano e la conferma dice fattura per fattura a quale movimento è abbinata**: nell'add-on Fatture Agenzia delle Entra…",
         "**Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o data del movimento non tor…",
         "**Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti», subito dopo «Consuntiv…",
         "**Bottoni di testa con l'etichetta, non più la sola icona**: «Esporta PDF», «Scarica il modello», «Scarica il report» e gli altri comandi in testa alle pagine dicono cosa fanno invece di mostrare un foglio o una freccia.",
-        "**Nessun errore di caricamento dopo l'aggiornamento a 1.17.78**: il servizio delle previsioni del preventivo era stato pubblicato con qualche carattere spurio prima di `<?php`, quindi il file non si compilava e le pag…",
-        "**Scheda utente: la pagina non va più in errore**: aprendo «Utenti → modifica» l'app si fermava su «Si è verificato un problema tecnico interno a SOCLY» (riferimento `Class \"Socly\\Controllers\\PlatformMasterAccess\" not…"
+        "**Nessun errore di caricamento dopo l'aggiornamento a 1.17.78**: il servizio delle previsioni del preventivo era stato pubblicato con qualche carattere spurio prima di `<?php`, quindi il file non si compilava e le pag…"
     ]
 }
