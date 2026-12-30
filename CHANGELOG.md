@@ -39,6 +39,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Quota volontari: il tetto di cassa segue i due bottoni del decreto**: con «Quota volontari
+  inclusa» il **Tetto di cassa** è la spesa ammessa **meno** la quota volontari (quanto resta da
+  coprire con denaro reale), con «Quota volontari esclusa» il tetto è la spesa ammessa intera. I due
+  casi erano scambiati: la quota inclusa mostrava la spesa ammessa intera e la quota esclusa scendeva
+  alla differenza. Di conseguenza anche lo scostamento dice «su … (ammessa − quota volontari)»
+  quando la quota è inclusa e «su … (spesa ammessa)» quando è esclusa, e la riga «quota volontari …
+  non passano dalla cassa» compare solo con la quota inclusa.
 - **Scadenze nella barra laterale — niente più elenco intero a ogni ricarica**: la pagina arrivava
   con tutte le scadenze in arrivo (fino a dodici righe) e solo dopo il caricamento dello script
   restava la prima con il collegamento «+N altre»; nell'attesa la barra laterale si riempiva di
@@ -145,10 +152,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
 - **Quota volontari inclusa / esclusa — due bottoni**: nel riquadro del decreto (confronto
   preventivo/consuntivo) l’etichetta e il pulsante «Escludi quota volontari» diventano **due
   bottoni uguali**: quello **attivo è verde pieno** e mostra la lettura in corso, l’altro è il
-  bottone che la cambia. Cambia anche il significato, che prima era rovesciato: **«Quota volontari
-  inclusa»** vuol dire quota **dentro** il tetto (tetto = spesa ammessa intera, es. 60.250,00 €),
-  **«Quota volontari esclusa»** vuol dire quota **fuori** dal tetto (tetto = quanto resta da coprire
-  in cassa, es. 45.187,50 €).
+  bottone che la cambia. **«Quota volontari inclusa»** vuol dire quota **dentro** il calcolo: il tetto
+  di cassa scende a quanto resta da coprire con denaro reale (es. 45.187,50 € = spesa ammessa −
+  quota). **«Quota volontari esclusa»** vuol dire quota **fuori** dal calcolo: il tetto di cassa è la
+  spesa ammessa intera (es. 60.250,00 €).
 - **«Prestito infruttifero ricevuto da socio»**: la categoria dei movimenti di cassa (gruppo
   «Rapporti finanziari con i soci») non si chiama più «Finanziamento infruttifero ricevuto da
   socio»: è un **prestito** del socio all’associazione da restituire, non un contributo. Stessa
@@ -158,8 +165,8 @@ every 100 patches bump the series, and each bump is published to this rep come o
   **negativo** quando l’anno ha speso oltre il tetto (prima usciva `+25.610,82 €` anche se erano
   soldi spesi in più) e positivo solo quando mancano spese documentate per arrivare al tetto. Il
   box del decreto dice a chiare lettere se la **quota volontari** è **inclusa** o **esclusa** e
-  mostra il **Tetto di cassa** in grande: la spesa ammessa intera (es. 60.250,00 €) con la quota
-  **inclusa** nel tetto, quanto resta da coprire in cassa (es. 45.187,50 € = ammessa − quota) con la
+  mostra il **Tetto di cassa** in grande: quanto resta da coprire in cassa (es. 45.187,50 € = ammessa
+  − quota) con la quota **inclusa** nel calcolo, la spesa ammessa intera (es. 60.250,00 €) con la
   quota **esclusa** — con la **quota volontari** in piccolo sotto (es. 25% = 15.062,50 €). Il
   **Consuntivo prima cassa** dichiara di essere «tutte le uscite dell’anno, anche fuori dal
   progetto»: è il motivo per cui lo scostamento può essere molto ampio. Tolto il box **Fabbisogno

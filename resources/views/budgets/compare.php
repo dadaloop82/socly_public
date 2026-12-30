@@ -114,11 +114,12 @@ $decreeQuota = (float) ($decree['volunteer_quota'] ?? 0);
 $decreeQuotaRate = (float) ($decree['volunteer_quota_rate'] ?? 0);
 $decreeCash = (float) ($totals['cash_expense'] ?? 0);
 $includeQuota = !isset($include_volunteer_quota) || (bool) $include_volunteer_quota;
-// The volunteer quota is a notional cost inside the admitted expense: with the quota "included"
-// the ceiling is the whole admitted expense, with it "excluded" the ceiling drops to the part to
-// cover in cash (admitted expense net of the quota).
+// The volunteer quota is a notional cost inside the admitted expense: when the quota is counted
+// ("Quota volontari inclusa") the cash ceiling drops to what is left to cover with real money
+// (admitted expense net of the quota); when the quota is left out ("Quota volontari esclusa")
+// the ceiling is the whole admitted expense.
 $decreeQuotaApplied = $decreeQuotaEnabled && $includeQuota;
-$decreeTarget = $decreeQuotaApplied ? $decreeAdmitted : (float) ($decree['admitted_net'] ?? 0);
+$decreeTarget = $decreeQuotaApplied ? (float) ($decree['admitted_net'] ?? 0) : $decreeAdmitted;
 // Gap = ceiling − cash: negative when the year went past the ceiling, positive when documented
 // expense is still missing to reach it.
 $decreeGap = round($decreeTarget - $decreeCash, 2);
@@ -200,7 +201,7 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                 <strong><?= e(($decreeGap > 0 ? '+' : '') . $currency->format($decreeGap)) ?></strong>
                 <span class="budget-kpi-meta">
                     <?= e(__($decreeQuotaEnabled
-                        ? ($decreeQuotaApplied ? 'budget.decree_compare_target_admitted' : 'budget.decree_compare_target_net')
+                        ? ($decreeQuotaApplied ? 'budget.decree_compare_target_net' : 'budget.decree_compare_target_admitted')
                         : 'budget.decree_compare_target', ['target' => $currency->format($decreeTarget)])) ?>
                 </span>
             </div>
@@ -220,7 +221,7 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                 ])) ?>
             </p>
         <?php endif; ?>
-        <?php if ($decreeQuotaEnabled): ?>
+        <?php if ($decreeQuotaApplied): ?>
             <p class="setup-hint muted">
                 <?= e(__('budget.decree_compare_quota_note', [
                     'rate' => number_format((float) ($decree['volunteer_quota_rate'] ?? 0), 0, ',', '.'),
