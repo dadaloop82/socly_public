@@ -13992,6 +13992,43 @@ tr.doc-row-editable:focus-visible {
   margin-top: 0;
   align-self: auto;
 }
+/* PDF builder nel passo finale del verbale: lingua + sezioni del PDF generato. */
+.minutes-pdf-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--border-subtle, #e3e0dd);
+  border-radius: 12px;
+  background: var(--surface-soft, #faf8f7);
+}
+.minutes-pdf-builder .section-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.minutes-pdf-builder .section-lede {
+  margin: 0;
+}
+.minutes-pdf-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.3rem 0.9rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.minutes-pdf-sections legend {
+  padding: 0;
+  margin-bottom: 0.2rem;
+}
+.minutes-pdf-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
 
 /* Upload documento: riquadro tratteggiato con drag & drop. */
 .doc-file-field {

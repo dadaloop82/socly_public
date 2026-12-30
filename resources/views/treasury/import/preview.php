@@ -84,8 +84,7 @@ foreach ($rows as $row) {
     </div>
     <div class="actions">
         <a class="btn btn-ghost" href="<?= e(url('/treasury/import/normalize')) ?>"><?= e(__('treasury.import.back_normalize')) ?></a>
-        <?= page_action_icon([
-            'icon' => 'sheet',
+        <?= page_action_link([
             'label' => (string) __('treasury.import.preview_download_report'),
             'href' => url('/treasury/import/check'),
         ]) ?>

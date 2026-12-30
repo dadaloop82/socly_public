@@ -52,6 +52,26 @@ $showResidence = !empty($columns['residence']);
 $summary = is_array($summary ?? null) ? $summary : ['total' => (int) $total, 'active' => 0];
 $generatedAt = trim((string) ($generated_at ?? ''));
 $generatedAt = $generatedAt !== '' ? $generatedAt : date('d/m/Y H:i');
+// Language + sections builder: the book is generated only after the operator confirms it.
+$columnSections = [];
+if ($showBirth) {
+    $columnSections[] = ['key' => 'col_birth', 'label' => __('pdfbuilder.col_birth'), 'group' => 'sections'];
+}
+if ($showResidence) {
+    $columnSections[] = ['key' => 'col_residence', 'label' => __('pdfbuilder.col_residence'), 'group' => 'sections'];
+}
+if ($showFiscalCode) {
+    $columnSections[] = ['key' => 'col_fiscal', 'label' => __('pdfbuilder.col_fiscal'), 'group' => 'sections'];
+}
+$columnSections[] = ['key' => 'qr', 'label' => __('pdfbuilder.col_qr'), 'group' => 'sections'];
+if (\Socly\Support\PdfBuilder::gate('members_registry', $columnSections)) {
+    return;
+}
+$pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('members_registry', $section);
+$showBirth = $showBirth && $pdf('col_birth');
+$showResidence = $showResidence && $pdf('col_residence');
+$showFiscalCode = $showFiscalCode && $pdf('col_fiscal');
+$showQr = $pdf('qr');
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(app_locale()) ?>">
@@ -293,14 +313,16 @@ $generatedAt = $generatedAt !== '' ? $generatedAt : date('d/m/Y H:i');
         <?php endif; ?>
     </header>
 
+    <?php if ($pdf('lede')): ?>
     <p class="lede">
         <?= e(__('members.registry_subtitle', ['count' => (string) $total])) ?>
         <span class="lede-count"><?= e(__('members.registry_total_active', ['count' => (string) ($summary['total'] ?? $total), 'active' => (string) ($summary['active'] ?? 0)])) ?></span>
     </p>
+    <?php endif; ?>
 
     <?php if ($rows === []): ?>
         <p class="empty"><?= e(__('members.registry_empty')) ?></p>
-    <?php else: ?>
+    <?php elseif ($pdf('table')): ?>
         <table>
             <thead>
             <tr>
@@ -328,7 +350,7 @@ $generatedAt = $generatedAt !== '' ? $generatedAt : date('d/m/Y H:i');
                 $admitted = trim((string) ($row['admitted_at'] ?? ''));
                 // Card QR: only when the membership card actually stores a code.
                 $qrPayload = trim((string) ($row['qr_code'] ?? ''));
-                $qrSvg = $qrPayload !== '' ? \Socly\Support\QrCode::svg($qrPayload, 1, 1, 'L') : '';
+                $qrSvg = $qrPayload !== '' && $showQr ? \Socly\Support\QrCode::svg($qrPayload, 1, 1, 'L') : '';
                 ?>
                 <tr<?= empty($row['missing']) ? '' : ' class="row-incomplete" title="' . e(implode(', ', (array) $row['missing'])) . '"' ?>>
                     <td><?= (int) ($row['progressive'] ?? 0) ?></td>
@@ -369,13 +391,17 @@ $generatedAt = $generatedAt !== '' ? $generatedAt : date('d/m/Y H:i');
             </tbody>
         </table>
     <?php endif; ?>
+    <?php if ($pdf('signature')): ?>
     <div class="signature">
         <p class="signature-place"><?= e(__('members.registry_place_date')) ?> ______________________</p>
         <p class="signature-line"><?= e(__('members.registry_signature')) ?></p>
     </div>
+    <?php endif; ?>
 
+    <?php if ($pdf('legal')): ?>
     <p class="meta"><?= e(__('members.registry_generated', ['date' => $generatedAt])) ?></p>
     <p class="legal"><?= e(__('members.registry_legal_note')) ?></p>
+    <?php endif; ?>
 </div>
 
 <script>

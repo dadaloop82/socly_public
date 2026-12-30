@@ -50,6 +50,19 @@ $incomplete = is_array($incomplete ?? null) ? $incomplete : [];
 $totalOfficers = (int) ($totalOfficers ?? 0);
 $generatedAt = trim((string) ($generatedAt ?? ''));
 $generatedAt = $generatedAt !== '' ? $generatedAt : date('d/m/Y H:i');
+// Language + sections builder; every organ is a section of its own (organ_0, organ_1, …).
+$organSections = [];
+foreach ($groups as $organIndex => $organGroup) {
+    $organSections[] = [
+        'key' => 'organ_' . (string) $organIndex,
+        'label' => (string) ($organGroup['title'] ?? ('#' . ((int) $organIndex + 1))),
+        'group' => 'sections',
+    ];
+}
+if (\Socly\Support\PdfBuilder::gate('org_officers', $organSections)) {
+    return;
+}
+$pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('org_officers', $section);
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(app_locale()) ?>">
@@ -274,15 +287,18 @@ $generatedAt = $generatedAt !== '' ? $generatedAt : date('d/m/Y H:i');
         <?php endif; ?>
     </header>
 
+    <?php if ($pdf('lede')): ?>
     <p class="lede">
         <?= e(__('org.export_doc_lede', ['date' => format_date(date('Y-m-d'))])) ?>
         <span class="lede-count"><?= e(__('org.export_total', ['count' => (string) $totalOfficers])) ?></span>
     </p>
+    <?php endif; ?>
 
     <?php if ($groups === []): ?>
         <p class="empty"><?= e(__('org.export_empty')) ?></p>
-    <?php else: ?>
-        <?php foreach ($groups as $group): ?>
+    <?php elseif ($pdf('organs')): ?>
+        <?php foreach ($groups as $groupIndex => $group): ?>
+            <?php if (!$pdf('organ_' . (string) $groupIndex)) { continue; } ?>
             <section class="organ">
                 <h2><?= e((string) $group['title']) ?></h2>
                 <?php if (trim((string) $group['lede']) !== ''): ?>
@@ -324,13 +340,17 @@ $generatedAt = $generatedAt !== '' ? $generatedAt : date('d/m/Y H:i');
         <?php endforeach; ?>
     <?php endif; ?>
 
+    <?php if ($pdf('signature')): ?>
     <div class="signature">
         <p class="signature-place"><?= e(__('org.export_place_date')) ?> ______________________</p>
         <p class="signature-line"><?= e(__('org.export_signature')) ?></p>
     </div>
+    <?php endif; ?>
 
+    <?php if ($pdf('legal')): ?>
     <p class="meta"><?= e(__('org.export_generated', ['date' => $generatedAt])) ?></p>
     <p class="legal"><?= e(__('org.export_legal_note')) ?></p>
+    <?php endif; ?>
 </div>
 
 <script src="<?= e(asset('js/print.js')) ?>?v=<?= e((string) (@filemtime(base_path('public/assets/js/print.js')) ?: time())) ?>"></script>

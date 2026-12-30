@@ -625,6 +625,38 @@ $convocationHint = $convocationNoticeDays > 0
                         ],
                     ],
                 ]) ?>
+                <?php
+                // PDF builder: language and sections of the minute before it is generated.
+                $pdfLanguages = \Socly\Support\PdfBuilder::LANGUAGES;
+                $pdfLanguage = (string) old('minutes_pdf_lang', \Socly\Support\PdfBuilder::locale());
+                $pdfSectionKeys = array_column(\Socly\Support\PdfBuilder::minutesSections(), 'key');
+                $pdfChosen = old('pdf_sections', null);
+                $pdfChosenKeys = is_array($pdfChosen) ? array_map('strval', $pdfChosen) : $pdfSectionKeys;
+                ?>
+                <div class="minutes-pdf-builder">
+                    <h3 class="section-title"><?= e(__('pdfbuilder.title')) ?></h3>
+                    <p class="section-lede"><?= e(__('pdfbuilder.lede')) ?></p>
+                    <input type="hidden" name="minutes_pdf_builder" value="1">
+                    <label class="sf-field">
+                        <span class="sf-field__label"><?= e(__('pdfbuilder.language')) ?></span>
+                        <select class="sf-field__control" name="minutes_pdf_lang">
+                            <?php foreach ($pdfLanguages as $pdfCode => $pdfLabel): ?>
+                                <option value="<?= e($pdfCode) ?>" <?= $pdfCode === $pdfLanguage ? 'selected' : '' ?>><?= e($pdfLabel) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+                    <fieldset class="minutes-pdf-sections">
+                        <legend class="sf-field__label"><?= e(__('pdfbuilder.sections')) ?></legend>
+                        <?php foreach (\Socly\Support\PdfBuilder::minutesSections() as $pdfSection): ?>
+                            <label class="minutes-pdf-check">
+                                <input type="checkbox" name="pdf_sections[]" value="<?= e($pdfSection['key']) ?>"
+                                    <?= in_array($pdfSection['key'], $pdfChosenKeys, true) ? 'checked' : '' ?>>
+                                <span><?= e($pdfSection['label']) ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </fieldset>
+                    <p class="setup-hint muted"><?= e(__('pdfbuilder.minutes_hint')) ?></p>
+                </div>
                 <p class="setup-hint muted"><?= e(__('documents.minutes_pdf_hint')) ?></p>
             </div>
             <aside class="wizard-panel-side wizard-panel-side--spacer" aria-hidden="true"></aside>

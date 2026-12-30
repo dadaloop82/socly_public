@@ -39,6 +39,11 @@ $assocName = trim((string) ($assocName ?? '')) !== '' ? (string) $assocName : 'S
 $assocLegalCode = strtoupper(trim((string) ($assocLegalCode ?? '')));
 $assocLegalLabel = trim((string) ($assocLegalLabel ?? ''));
 $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null);
+// Language + sections builder: the sheet is generated only after the operator confirms it.
+if (\Socly\Support\PdfBuilder::gate('budget_annual')) {
+    return;
+}
+$pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('budget_annual', $section);
 $money = static fn (float $value): string => $currency->format($value);
 $planned = is_array($report['planned'] ?? null) ? $report['planned'] : ['expense' => 0.0, 'income' => 0.0];
 $actual = is_array($report['actual'] ?? null) ? $report['actual'] : ['expense' => 0.0, 'income' => 0.0];
@@ -87,9 +92,9 @@ $listOf = static function (mixed $values): array {
 };
 $palette = ['#0D6E66', '#B84A1B', '#2A8F85', '#C56A3A', '#4A6B66', '#8B3A16', '#6FA8A1', '#E08A5C'];
 $svgCards = [];
-$addCard = static function (string $title, string $svg) use (&$svgCards): void {
-    if ($svg !== '') {
-        $svgCards[] = ['title' => $title, 'svg' => $svg];
+$addCard = static function (string $key, string $title, string $svg) use (&$svgCards): void {
+    if ($svg !== '' && \Socly\Support\PdfBuilder::enabled('budget_annual', $key)) {
+        $svgCards[] = ['key' => $key, 'title' => $title, 'svg' => $svg];
     }
 };
 $numbers = static function (mixed $values): array {
@@ -100,7 +105,7 @@ $numbers = static function (mixed $values): array {
 $flow = $chartOf($charts, 'flow');
 $flowValues = $numbers($flow['values'] ?? []);
 if ($hasValues($flowValues)) {
-    $addCard(__('budget.annual_flow'), \Socly\Support\SvgChart::donut(
+    $addCard('chart_flow', __('budget.annual_flow'), \Socly\Support\SvgChart::donut(
         $listOf($flow['labels'] ?? []),
         $flowValues,
         ['#0D6E66', '#B84A1B'],
@@ -111,8 +116,8 @@ if ($hasValues($flowValues)) {
 
 // Categorie di spesa e di entrata (prime otto, come nel grafico a schermo).
 foreach ([
-    ['key' => 'expense_by_category', 'title' => __('budget.annual_categories'), 'shift' => 0],
-    ['key' => 'income_by_category', 'title' => __('budget.annual_categories_income'), 'shift' => 2],
+    ['key' => 'expense_by_category', 'card' => 'chart_categories_expense', 'title' => __('budget.annual_categories'), 'shift' => 0],
+    ['key' => 'income_by_category', 'card' => 'chart_categories_income', 'title' => __('budget.annual_categories_income'), 'shift' => 2],
 ] as $categoryChart) {
     $chart = $chartOf($charts, $categoryChart['key']);
     $values = $numbers($chart['values'] ?? []);
@@ -123,7 +128,7 @@ foreach ([
     foreach (array_keys($values) as $index) {
         $colors[] = $palette[($index + $categoryChart['shift']) % count($palette)];
     }
-    $addCard($categoryChart['title'], \Socly\Support\SvgChart::donut(
+    $addCard($categoryChart['card'], $categoryChart['title'], \Socly\Support\SvgChart::donut(
         $listOf($chart['labels'] ?? []),
         $values,
         $colors,
@@ -137,7 +142,7 @@ $monthly = $chartOf($charts, 'monthly');
 $monthlyIncome = $numbers($monthly['income'] ?? []);
 $monthlyExpense = $numbers($monthly['expense'] ?? []);
 if ($hasValues($monthlyIncome) || $hasValues($monthlyExpense)) {
-    $addCard(__('budget.annual_monthly'), \Socly\Support\SvgChart::bars(
+    $addCard('chart_monthly', __('budget.annual_monthly'), \Socly\Support\SvgChart::bars(
         $listOf($monthly['labels'] ?? []),
         [
             ['label' => __('budget.annual_income'), 'values' => $monthlyIncome, 'color' => '#0D6E66'],
@@ -153,7 +158,7 @@ $plannedChart = $chartOf($charts, 'planned_vs_actual');
 $plannedValues = $numbers($plannedChart['planned'] ?? []);
 $actualValues = $numbers($plannedChart['actual'] ?? []);
 if ($hasValues($plannedValues) || $hasValues($actualValues)) {
-    $addCard(__('budget.annual_planned_vs_actual'), \Socly\Support\SvgChart::bars(
+    $addCard('chart_planned_vs_actual', __('budget.annual_planned_vs_actual'), \Socly\Support\SvgChart::bars(
         [
             __('budget.planned_income'),
             __('budget.actual_income'),
@@ -178,7 +183,7 @@ if ($hasValues($plannedValues) || $hasValues($actualValues)) {
 $balanceChart = $chartOf($charts, 'balance_trend');
 $balanceValues = $numbers($balanceChart['values'] ?? []);
 if ($hasValues($balanceValues)) {
-    $addCard(__('dashboard.treasury_chart_balance_title'), \Socly\Support\SvgChart::line(
+    $addCard('chart_balance', __('dashboard.treasury_chart_balance_title'), \Socly\Support\SvgChart::line(
         $listOf($balanceChart['labels'] ?? []),
         $balanceValues,
         '#0D6E66',
@@ -192,7 +197,7 @@ $historyChart = $chartOf($charts, 'history');
 $historyIncome = $numbers($historyChart['income'] ?? []);
 $historyExpense = $numbers($historyChart['expense'] ?? []);
 if ($hasValues($historyIncome) || $hasValues($historyExpense)) {
-    $addCard(__('budget.annual_history'), \Socly\Support\SvgChart::bars(
+    $addCard('chart_history', __('budget.annual_history'), \Socly\Support\SvgChart::bars(
         $listOf($historyChart['labels'] ?? []),
         [
             ['label' => __('budget.annual_income'), 'values' => $historyIncome, 'color' => '#0D6E66'],
@@ -208,7 +213,7 @@ $runtsChart = $chartOf($charts, 'runts_sections');
 $runtsExpense = $numbers($runtsChart['expense'] ?? []);
 $runtsIncome = $numbers($runtsChart['income'] ?? []);
 if ($hasValues($runtsExpense) || $hasValues($runtsIncome)) {
-    $addCard(__('budget.annual_runts_summary'), \Socly\Support\SvgChart::horizontalBars(
+    $addCard('chart_runts', __('budget.annual_runts_summary'), \Socly\Support\SvgChart::horizontalBars(
         $listOf($runtsChart['labels'] ?? []),
         [
             ['label' => __('budget.annual_expense'), 'values' => $runtsExpense, 'color' => '#B84A1B'],
@@ -227,7 +232,7 @@ if ($hasValues($accountsBalances)) {
     foreach ($accountsBalances as $balance) {
         $accountColors[] = $balance < 0 ? '#B84A1B' : '#0D6E66';
     }
-    $addCard(__('budget.annual_accounts'), \Socly\Support\SvgChart::bars(
+    $addCard('chart_accounts', __('budget.annual_accounts'), \Socly\Support\SvgChart::bars(
         $listOf($accountsChart['labels'] ?? []),
         [['values' => $accountsBalances, 'color' => $accountColors]],
         __('budget.annual_accounts'),
@@ -314,6 +319,7 @@ if ($hasValues($accountsBalances)) {
         <div class="doc-meta"><?= e(__('budget.rendiconto_generated', ['date' => (string) $generatedAt])) ?></div>
     </header>
 
+    <?php if ($pdf('kpis')): ?>
     <section>
         <div class="kpis">
             <div class="kpi">
@@ -363,6 +369,7 @@ if ($hasValues($accountsBalances)) {
             </div>
         </div>
     </section>
+    <?php endif; ?>
 
     <?php if ($svgCards !== []): ?>
         <section class="section">
@@ -378,6 +385,7 @@ if ($hasValues($accountsBalances)) {
         </section>
     <?php endif; ?>
 
+    <?php if ($pdf('planned_vs_actual')): ?>
     <section class="section">
         <h2><?= e(__('budget.annual_planned_vs_actual')) ?></h2>
         <table>
@@ -405,7 +413,9 @@ if ($hasValues($accountsBalances)) {
             </tbody>
         </table>
     </section>
+    <?php endif; ?>
 
+    <?php if ($pdf('categories')): ?>
     <section class="section">
         <div class="grid-2">
             <div>
@@ -466,7 +476,9 @@ if ($hasValues($accountsBalances)) {
             </div>
         </div>
     </section>
+    <?php endif; ?>
 
+    <?php if ($pdf('accounts')): ?>
     <section class="section">
         <h2><?= e(__('budget.annual_accounts')) ?></h2>
         <?php if ($accounts === []): ?>
@@ -498,7 +510,9 @@ if ($hasValues($accountsBalances)) {
             </table>
         <?php endif; ?>
     </section>
+    <?php endif; ?>
 
+    <?php if ($pdf('withholding')): ?>
     <section class="section">
         <h2><?= e(__('treasury.withholding_f24_title')) ?></h2>
         <?php if ($withholdingRows === []): ?>
@@ -551,7 +565,9 @@ if ($hasValues($accountsBalances)) {
             </table>
         <?php endif; ?>
     </section>
+    <?php endif; ?>
 
+    <?php if ($pdf('runts')): ?>
     <section class="section">
         <h2><?= e(__('budget.annual_runts_summary')) ?></h2>
         <?php if ($runtsSections === []): ?>
@@ -577,7 +593,9 @@ if ($hasValues($accountsBalances)) {
             </table>
         <?php endif; ?>
     </section>
+    <?php endif; ?>
 
+    <?php if ($pdf('history')): ?>
     <section class="section">
         <h2><?= e(__('budget.annual_history')) ?></h2>
         <?php if ($history === []): ?>
@@ -611,7 +629,9 @@ if ($hasValues($accountsBalances)) {
             </table>
         <?php endif; ?>
     </section>
+    <?php endif; ?>
 
+    <?php if ($pdf('signatures')): ?>
     <div class="signature-grid">
         <div class="signature">
             <?= e(__('budget.annual_signature_legal')) ?>
@@ -622,8 +642,11 @@ if ($hasValues($accountsBalances)) {
             <small>________________</small>
         </div>
     </div>
+    <?php endif; ?>
 
+    <?php if ($pdf('note')): ?>
     <p class="note"><?= e(__('budget.annual_lede')) ?></p>
+    <?php endif; ?>
 </div>
 <script src="<?= e(asset('js/print.js')) ?>?v=<?= e((string) (@filemtime(base_path('public/assets/js/print.js')) ?: time())) ?>"></script>
 </body>

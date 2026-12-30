@@ -147,8 +147,7 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                             <?= e($isApproved ? __('budget.status_approved') : __('budget.status_draft')) ?>
                         </span>
                         <?php if ($canManage): ?>
-                            <?= page_action_icon([
-                                'icon' => 'edit',
+                            <?= page_action_link([
                                 'label' => (string) __('budget.decree_add'),
                                 'href' => url('/budgets/' . $budgetId) . '#budget-decree',
                             ]) ?>

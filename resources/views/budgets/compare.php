@@ -69,8 +69,7 @@ $categoryText = static function (string $key) use ($categoryLabels): string {
     </div>
     <div class="actions budget-header-actions">
         <a class="btn btn-ghost btn-sm" href="<?= e(url('/budgets/' . $budgetId)) ?>"><?= e(__('budget.open')) ?></a>
-        <?= page_action_icon([
-            'icon' => 'file',
+        <?= page_action_link([
             'label' => (string) __('budget.rendiconto_export'),
             'href' => url('/budgets/' . $budgetId . '/rendiconto'),
             'target' => '_blank',

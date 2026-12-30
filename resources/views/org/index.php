@@ -259,20 +259,17 @@ $votingMembersCount = (int) ($votingMembersCount ?? 0);
         <?php if (can('settings.manage')): ?>
             <a class="btn btn-ghost" href="<?= e(url('/settings#org')) ?>"><?= e(__('org.settings_link')) ?></a>
         <?php endif; ?>
-        <?= page_action_icon([
-            'icon' => 'image',
+        <?= page_action_link([
             'label' => (string) __('org.export_chart'),
             'href' => url('/org/export.chart'),
             'target' => '_blank',
             'rel' => 'noopener',
         ]) ?>
-        <?= page_action_icon([
-            'icon' => 'sheet',
+        <?= page_action_link([
             'label' => (string) __('org.export_csv'),
             'href' => url('/org/export.csv'),
         ]) ?>
-        <?= page_action_icon([
-            'icon' => 'file',
+        <?= page_action_link([
             'label' => (string) __('org.export_pdf'),
             'href' => url('/org/export.pdf'),
             'target' => '_blank',

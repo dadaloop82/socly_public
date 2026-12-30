@@ -72,8 +72,7 @@ $decreePrevDiff = $decreePlanned > 0 ? round((float) ($decree['admitted_expense'
         <a class="btn btn-ghost btn-sm" href="<?= e(ledger_url(['year' => (int) ($budget['fiscal_year'] ?? 0)])) ?>"
            title="<?= e(__('budget.open_year_movements', ['year' => (string) ($budget['fiscal_year'] ?? '')])) ?>"><?= e(__('budget.open_year_movements', ['year' => (string) ($budget['fiscal_year'] ?? '')])) ?></a>
         <a class="btn btn-ghost btn-sm" href="<?= e(url('/budgets/' . $budgetId . '/compare')) ?>"><?= e(__('budget.compare')) ?></a>
-        <?= page_action_icon([
-            'icon' => 'file',
+        <?= page_action_link([
             'label' => (string) __('budget.rendiconto_export'),
             'href' => url('/budgets/' . $budgetId . '/rendiconto'),
             'target' => '_blank',

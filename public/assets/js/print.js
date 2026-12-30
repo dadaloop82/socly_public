@@ -43,4 +43,13 @@
     // Works only for windows opened by script; a regular tab simply stays open.
     window.close();
   });
+
+  // PDF builder confirmed (`?pdf_build=1`): the operator already pressed “Genera PDF”,
+  // open the print dialog (→ “Save as PDF”) without asking for a second click.
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('pdf_build') === '1') {
+    window.addEventListener('load', () => {
+      window.setTimeout(() => window.print(), 300);
+    });
+  }
 })();

@@ -6,7 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow the automatic `1.<series>.<patch>` scheme: every commit on `main` bumps the patch,
 every 100 patches bump the series, and each bump is published to this rep come ository by the release sync.
 
+
 ## [Unreleased]
+
+### Added
+
+- **Builder dei PDF: lingua e sezioni prima di generare**: ogni documento stampabile (rendiconto di
+  preventivo, bilancio annuale, dichiarazione degli organi sociali, organigramma, libro soci, domanda di
+  iscrizione, rendiconto Modello D) chiede prima la lingua del documento (italiano, tedesco, inglese) e
+  quali sezioni e grafici includere: il PDF nasce già senza le parti non spuntate. Dopo «Genera PDF» si
+  apre la stampa del browser; con `?pdf_build=1` si salta il builder (tutte le sezioni).
+- **Lingua e sezioni del verbale**: nel passo finale della creazione del verbale si sceglie la lingua
+  del PDF e quali sezioni stampare (presenze e quorum, ordine del giorno ed esiti, note, chiusura,
+  firme); il documento archiviato conserva la lingua scelta.
+- **Caricamento manuale delle fatture elettroniche nell'add-on Agenzia delle Entrate**: la scheda
+  «Carica fatture (XML/PDF)» accetta più file in un colpo (XML FatturaPA, P7M o PDF), legge numero,
+  data, totale e fornitore, ricava la direzione dall'anagrafica dell'associazione, archivia i
+  documenti, abbina i movimenti di prima cassa con lo stesso numero e applica subito gli abbinamenti
+  univoci (numero, data e documento scritti sul movimento). I PDF senza testo vengono letti con OCR.
+
+### Changed
+
+- **Bottoni di testa con l'etichetta, non più la sola icona**: «Esporta PDF», «Scarica il modello»,
+  «Scarica il report» e gli altri comandi in testa alle pagine dicono cosa fanno invece di mostrare
+  un foglio o una freccia.
 
 ### Fixed
 

@@ -45,6 +45,11 @@ $assocName = trim((string) ($assocName ?? '')) !== '' ? (string) $assocName : 'S
 $assocLegalCode = strtoupper(trim((string) ($assocLegalCode ?? '')));
 $assocLegalLabel = trim((string) ($assocLegalLabel ?? ''));
 $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null);
+// Language + sections builder: the sheet is generated only after the operator confirms it.
+if (\Socly\Support\PdfBuilder::gate('budget_rendiconto')) {
+    return;
+}
+$pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('budget_rendiconto', $section);
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(app_locale()) ?>">
@@ -153,6 +158,7 @@ $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null
         <div class="doc-meta"><?= e(__('budget.rendiconto_generated', ['date' => (string) ($generatedAt ?? '')])) ?></div>
     </header>
 
+    <?php if ($pdf('plan')): ?>
     <?php foreach ($sections as $section): ?>
         <h2><?= e((string) ($section['title'] ?? '')) ?></h2>
         <table>
@@ -203,8 +209,9 @@ $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null
             </tbody>
         </table>
     <?php endforeach; ?>
+    <?php endif; ?>
 
-    <?php if ($unallocated !== []): ?>
+    <?php if ($unallocated !== [] && $pdf('unallocated')): ?>
         <h2><?= e(__('budget.unallocated_title', ['year' => (string) ($budget['fiscal_year'] ?? '')])) ?></h2>
         <table>
             <thead>
@@ -228,6 +235,7 @@ $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null
         </table>
     <?php endif; ?>
 
+    <?php if ($pdf('totals')): ?>
     <table>
         <tbody>
         <tr class="grand-total">
@@ -256,6 +264,7 @@ $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null
         </tr>
         </tbody>
     </table>
+    <?php endif; ?>
 
     <?php
     // Appendix: the supporting documents in a readable table (code, document date/number,
@@ -273,7 +282,7 @@ $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null
         return (string) (format_date($value) ?: $value);
     };
     ?>
-    <?php if ($evidenceCount > 0): ?>
+    <?php if ($evidenceCount > 0 && $pdf('evidence')): ?>
         <h2><?= e(__('budget.evidence_annex_title')) ?></h2>
         <table class="evidence-table">
             <thead>
@@ -326,7 +335,7 @@ $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null
     <?php
     $withholdingRows = is_array($withholding['rows'] ?? null) ? $withholding['rows'] : [];
     ?>
-    <?php if ($withholdingRows !== []): ?>
+    <?php if ($withholdingRows !== [] && $pdf('withholding')): ?>
         <h2><?= e(__('treasury.withholding_f24_title')) ?></h2>
         <p class="doc-meta">
             <?= e(__('treasury.withholding_f24_tax')) ?>: <?= e($currency->format((float) ($withholding['tax_total'] ?? 0))) ?>
@@ -371,14 +380,18 @@ $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null
         </table>
     <?php endif; ?>
 
+    <?php if ($pdf('signatures')): ?>
     <div class="sign">
         <div>
             <?= e(__('budget.sign_place')) ?><?= trim((string) ($assocCity ?? '')) !== '' ? ': ' . e((string) $assocCity) : '' ?>
         </div>
         <div><?= e(__('budget.sign_role')) ?></div>
     </div>
+    <?php endif; ?>
 
+    <?php if ($pdf('note')): ?>
     <p class="doc-note"><?= e(__('budget.rendiconto_note')) ?></p>
+    <?php endif; ?>
 </div>
 <script src="<?= e(asset('js/print.js')) ?>?v=<?= e((string) (@filemtime(base_path('public/assets/js/print.js')) ?: time())) ?>"></script>
 </body>

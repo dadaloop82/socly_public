@@ -94,8 +94,7 @@ $sourceName = trim((string) ($report['source_name'] ?? ''));
         </div>
         <?php if ($failed > 0): ?>
             <div class="actions">
-                <?= page_action_icon([
-                    'icon' => 'download',
+                <?= page_action_link([
                     'label' => (string) __('treasury.import.report_download'),
                     'href' => url('/treasury/import/errors'),
                 ]) ?>

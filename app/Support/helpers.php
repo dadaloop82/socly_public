@@ -1020,6 +1020,13 @@ if (!function_exists('sanitize_app_version')) {
 if (!function_exists('app_locale')) {
     function app_locale(): string
     {
+        // LocaleMiddleware resolves the request locale (user choice, `?lang=` switch, app
+        // default) into the session: dates and number formats must follow the same language
+        // the labels are rendered in.
+        $session = (string) ($_SESSION['locale'] ?? '');
+        if (in_array($session, ['it', 'de', 'en'], true)) {
+            return $session;
+        }
         return (string) (auth_user()['locale'] ?? config('app.locale', 'it'));
     }
 }
@@ -1593,6 +1600,52 @@ if (!function_exists('row_action_icon_svg')) {
         ];
         $path = $icons[$key] ?? $icons['view'];
         return '<svg class="row-action-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $path . '</svg>';
+    }
+}
+
+if (!function_exists('page_action_link')) {
+    /**
+     * Page-header text action: a ghost button that says what it does (“Esporta PDF”,
+     * “Scarica il modello”, …). A bare glyph in the header is unreadable: the label is the control.
+     *
+     * @param array{
+     *   label?:string,
+     *   href?:string,
+     *   target?:string,
+     *   rel?:string,
+     *   confirm?:string,
+     *   attrs?:array<string,scalar|null|bool>
+     * } $opts
+     */
+    function page_action_link(array $opts): string
+    {
+        $href = trim((string) ($opts['href'] ?? ''));
+        $label = trim((string) ($opts['label'] ?? ''));
+        if ($href === '' || $label === '') {
+            return '';
+        }
+        $attributes = '';
+        if (!empty($opts['target'])) {
+            $attributes .= ' target="' . e((string) $opts['target']) . '"';
+        }
+        if (!empty($opts['rel'])) {
+            $attributes .= ' rel="' . e((string) $opts['rel']) . '"';
+        }
+        if (!empty($opts['confirm'])) {
+            $attributes .= ' data-confirm="' . e((string) $opts['confirm']) . '"';
+        }
+        foreach (($opts['attrs'] ?? []) as $name => $value) {
+            $name = (string) $name;
+            if ($name === '' || $value === null || $value === false) {
+                continue;
+            }
+            if ($value === true) {
+                $attributes .= ' ' . e($name);
+                continue;
+            }
+            $attributes .= ' ' . e($name) . '="' . e((string) $value) . '"';
+        }
+        return '<a class="btn btn-ghost btn-sm" href="' . e($href) . '"' . $attributes . '>' . e($label) . '</a>';
     }
 }
 

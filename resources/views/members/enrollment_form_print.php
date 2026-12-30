@@ -65,6 +65,11 @@ $clipText = static function (string $text, int $maxLines = 10) use ($siteUrl): a
 };
 $statuteBlock = $clipText((string) ($statute_text ?? ''));
 $privacyBlock = $clipText((string) ($privacy_text ?? ''));
+// Language + sections builder: the form is generated only after the operator confirms it.
+if (\Socly\Support\PdfBuilder::gate('members_enrollment')) {
+    return;
+}
+$pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('members_enrollment', $section);
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(app_locale()) ?>">
@@ -189,13 +194,16 @@ $privacyBlock = $clipText((string) ($privacy_text ?? ''));
     </header>
 
     <h2><?= e(__('members.enrollment_print_form_title')) ?></h2>
+    <?php if ($pdf('intro')): ?>
     <p><?= e(__('members.enrollment_form_intro', [
         'name' => $memberName !== '' ? $memberName : '________________________',
         'type' => $type_label !== '' ? $type_label : '—',
         'period' => $period_label !== '' ? $period_label : '—',
         'number' => (string) ($member['member_number'] ?? '—'),
     ])) ?></p>
+    <?php endif; ?>
 
+    <?php if ($pdf('data')): ?>
     <h2><?= e(__('members.enrollment_form_data')) ?></h2>
     <table>
         <tbody>
@@ -219,9 +227,10 @@ $privacyBlock = $clipText((string) ($privacy_text ?? ''));
         </tr>
         </tbody>
     </table>
+    <?php endif; ?>
 
     <h2><?= e(__('members.enrollment_form_declarations')) ?></h2>
-    <?php if ($statuteBlock['text'] !== ''): ?>
+    <?php if ($statuteBlock['text'] !== '' && $pdf('statute')): ?>
         <div class="declaration">
             <strong><?= e(__('members.enrollment_form_statute_ack')) ?></strong>
             <p style="margin:0.5rem 0 0;white-space:pre-wrap"><?= e($statuteBlock['text']) ?></p>
@@ -230,7 +239,7 @@ $privacyBlock = $clipText((string) ($privacy_text ?? ''));
             <?php endif; ?>
         </div>
     <?php endif; ?>
-    <?php if ($privacyBlock['text'] !== ''): ?>
+    <?php if ($privacyBlock['text'] !== '' && $pdf('privacy')): ?>
         <div class="declaration">
             <strong><?= e(__('members.enrollment_form_privacy_ack')) ?></strong>
             <p style="margin:0.5rem 0 0;white-space:pre-wrap"><?= e($privacyBlock['text']) ?></p>
@@ -239,8 +248,11 @@ $privacyBlock = $clipText((string) ($privacy_text ?? ''));
             <?php endif; ?>
         </div>
     <?php endif; ?>
+    <?php if ($pdf('declaration')): ?>
     <p><?= e(__('members.enrollment_form_declaration_body')) ?></p>
+    <?php endif; ?>
 
+    <?php if ($pdf('signatures')): ?>
     <div class="signatures">
         <div>
             <p class="sign-label"><?= e(__('members.enrollment_form_place_date')) ?></p>
@@ -257,8 +269,11 @@ $privacyBlock = $clipText((string) ($privacy_text ?? ''));
             </div>
         </div>
     </div>
+    <?php endif; ?>
 
+    <?php if ($pdf('meta')): ?>
     <p class="meta"><?= e(__('members.enrollment_form_generated', ['date' => $generated_at])) ?></p>
+    <?php endif; ?>
 </div>
 <script src="<?= e(asset('js/print.js')) ?>?v=<?= e((string) (@filemtime(base_path('public/assets/js/print.js')) ?: time())) ?>"></script>
 </body>

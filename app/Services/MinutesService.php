@@ -728,7 +728,32 @@ final class MinutesService
             'association' => (string) $this->settings->get('association.name', ''),
         ];
 
-        $pdfBytes = $this->pdf->render($this->pdfDocument($minutes));
+        // PDF builder (closing step of the wizard): the operator chooses the language and which
+        // sections the minute carries. Without the marker the full document is generated.
+        $pdfSections = null;
+        if (!empty($input['minutes_pdf_builder'])) {
+            $rawSections = $input['pdf_sections'] ?? [];
+            $pdfSections = is_array($rawSections) ? array_values(array_map('strval', $rawSections)) : [];
+        }
+        $pdfLanguage = (string) ($input['minutes_pdf_lang'] ?? '');
+        if (!in_array($pdfLanguage, DocumentService::LANGUAGES, true)) {
+            $pdfLanguage = \Socly\Support\PdfBuilder::locale();
+        }
+        $minutes['pdf_sections'] = \Socly\Support\PdfBuilder::selected($pdfSections);
+
+        // The PDF is rendered while the translator speaks the chosen language, then the UI
+        // language is restored so the flash messages keep the operator's locale.
+        $uiLocale = \Socly\Support\PdfBuilder::locale();
+        if ($pdfLanguage !== $uiLocale) {
+            app('translator')->setLocale($pdfLanguage);
+        }
+        try {
+            $pdfBytes = $this->pdf->render($this->pdfDocument($minutes));
+        } finally {
+            if ($pdfLanguage !== $uiLocale) {
+                app('translator')->setLocale($uiLocale);
+            }
+        }
         // Structured snapshot for the detail page: the PDF stays the legal file, this is the
         // readable record (who chaired, who took the minutes, who was there, what was decided).
         $minutesMeta = [
@@ -762,15 +787,8 @@ final class MinutesService
             return ['ok' => false, 'errors' => ['minutes_type' => __('documents.minutes_pdf_failed')]];
         }
 
-        $locale = 'it';
-        try {
-            $candidate = (string) app('translator')->getLocale();
-            if (in_array($candidate, DocumentService::LANGUAGES, true)) {
-                $locale = $candidate;
-            }
-        } catch (\Throwable) {
-            $locale = 'it';
-        }
+        // The archive record keeps the language the PDF was generated in (PDF builder).
+        $locale = in_array($pdfLanguage, DocumentService::LANGUAGES, true) ? $pdfLanguage : 'it';
 
         $result = $this->documents->create([
             'title' => $title,
@@ -1230,9 +1248,15 @@ final class MinutesService
         $meta[] = ['label' => (string) __('documents.minutes_field_president'), 'value' => (string) ($minutes['president'] ?? '')];
         $meta[] = ['label' => (string) __('documents.minutes_field_secretary'), 'value' => (string) ($minutes['secretary'] ?? '')];
 
+        // PDF builder: sections chosen in the closing step (everything when the key is absent).
+        $pdfSections = \Socly\Support\PdfBuilder::selected(
+            is_array($minutes['pdf_sections'] ?? null) ? array_map('strval', $minutes['pdf_sections']) : null
+        );
+        $keep = static fn (string $key): bool => in_array($key, $pdfSections, true);
+
         $sections = [];
         $mode = (string) ($minutes['mode'] ?? 'free');
-        if (in_array($mode, ['board', 'assembly'], true)) {
+        if (in_array($mode, ['board', 'assembly'], true) && $keep('attendance')) {
             $lines = [];
             if ($mode === 'board') {
                 foreach ((array) ($minutes['board'] ?? []) as $row) {
@@ -1299,13 +1323,13 @@ final class MinutesService
             ]);
             $agendaLines[] = '';
         }
-        if ($agendaLines !== []) {
+        if ($agendaLines !== [] && $keep('agenda')) {
             $sections[] = ['title' => (string) __('documents.minutes_pdf_agenda'), 'lines' => $agendaLines];
         }
 
 
         $notes = trim((string) ($minutes['notes'] ?? ''));
-        if ($notes !== '') {
+        if ($notes !== '' && $keep('notes')) {
             $sections[] = ['title' => (string) __('documents.minutes_pdf_notes'), 'lines' => [$notes]];
         }
 
@@ -1333,11 +1357,11 @@ final class MinutesService
             'logo_path' => (string) $this->settings->get('branding.logo', ''),
             'meta' => $meta,
             'sections' => $sections,
-            'closing' => trim($closing),
-            'signatures' => [
+            'closing' => $keep('closing') ? trim($closing) : '',
+            'signatures' => $keep('signatures') ? [
                 ['role' => (string) __('documents.minutes_signature_president'), 'name' => $this->signatureName((string) ($minutes['president'] ?? ''))],
                 ['role' => (string) __('documents.minutes_signature_secretary'), 'name' => $this->signatureName((string) ($minutes['secretary'] ?? ''))],
-            ],
+            ] : [],
         ];
     }
 

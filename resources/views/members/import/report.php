@@ -88,8 +88,7 @@ $failed = (int) ($report['failed'] ?? 0);
         </div>
         <?php if ($failed > 0): ?>
             <div class="actions">
-                <?= page_action_icon([
-                    'icon' => 'sheet',
+                <?= page_action_link([
                     'label' => (string) __('members.import.report_download'),
                     'href' => url('/members/import/errors'),
                 ]) ?>

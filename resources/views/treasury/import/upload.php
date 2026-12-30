@@ -53,8 +53,7 @@ $knowItems = [
         <p class="page-lede"><?= e(__('treasury.import.lede')) ?></p>
     </div>
     <div class="actions">
-        <?= page_action_icon([
-            'icon' => 'sheet',
+        <?= page_action_link([
             'label' => (string) __('treasury.import.template_download'),
             'href' => url('/treasury/import/template'),
         ]) ?>

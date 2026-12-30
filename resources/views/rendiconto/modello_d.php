@@ -49,6 +49,11 @@ $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null
 $money = static fn (float $value): string => $currency->format($value);
 $sections = $report['sections'] ?? [];
 $prospect = $report['prospect'] ?? ['opening' => [], 'closing' => []];
+// Language + sections builder: the sheet is generated only after the operator confirms it.
+if (\Socly\Support\PdfBuilder::gate('modello_d')) {
+    return;
+}
+$pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('modello_d', $section);
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(app_locale()) ?>">
@@ -152,6 +157,7 @@ $prospect = $report['prospect'] ?? ['opening' => [], 'closing' => []];
         </section>
     <?php else: ?>
         <?php foreach (['expense' => 'runts.expenses', 'income' => 'runts.incomes'] as $dir => $headingKey): ?>
+            <?php if (!$pdf($dir === 'income' ? 'incomes' : 'expenses')) { continue; } ?>
             <h2><?= e(__($headingKey)) ?></h2>
             <table>
                 <thead>
@@ -184,6 +190,9 @@ $prospect = $report['prospect'] ?? ['opening' => [], 'closing' => []];
 
         <?php
         $investments = is_array($report['investments'] ?? null) ? $report['investments'] : null;
+        if ($investments !== null && !$pdf('investments')) {
+            $investments = null;
+        }
         if ($investments !== null):
             ?>
             <h2><?= e((string) ($investments['label'] ?? __('runts.section_investments'))) ?></h2>
@@ -221,6 +230,7 @@ $prospect = $report['prospect'] ?? ['opening' => [], 'closing' => []];
             </table>
         <?php endif; ?>
 
+        <?php if ($pdf('balances')): ?>
         <table>
             <tbody>
             <tr class="section-total">
@@ -239,7 +249,9 @@ $prospect = $report['prospect'] ?? ['opening' => [], 'closing' => []];
             <?php endif; ?>
             </tbody>
         </table>
+        <?php endif; ?>
 
+        <?php if ($pdf('notices')): ?>
         <?php if ((float) ($report['internal'] ?? 0) > 0): ?>
             <p class="notice"><?= e(__('runts.internal', ['amount' => $money((float) $report['internal'])])) ?></p>
         <?php endif; ?>
@@ -258,7 +270,9 @@ $prospect = $report['prospect'] ?? ['opening' => [], 'closing' => []];
                 </ul>
             </section>
         <?php endif; ?>
+        <?php endif; ?>
 
+        <?php if ($pdf('prospect')): ?>
         <h2><?= e(__('runts.prospect_title')) ?></h2>
         <table>
             <thead>
@@ -288,7 +302,9 @@ $prospect = $report['prospect'] ?? ['opening' => [], 'closing' => []];
             </tr>
             </tbody>
         </table>
+        <?php endif; ?>
 
+        <?php if ($pdf('figurative')): ?>
         <h2><?= e(__('runts.figurative_title')) ?></h2>
         <table>
             <thead>
@@ -303,7 +319,9 @@ $prospect = $report['prospect'] ?? ['opening' => [], 'closing' => []];
             </tbody>
         </table>
         <p class="doc-note"><?= e(__('runts.figurative_note')) ?></p>
+        <?php endif; ?>
 
+        <?php if ($pdf('signature')): ?>
         <div class="sign">
             <div>
                 <?= e(__('runts.signature_place')) ?>:
@@ -312,6 +330,7 @@ $prospect = $report['prospect'] ?? ['opening' => [], 'closing' => []];
             </div>
             <div><?= e(__('runts.signature_role')) ?></div>
         </div>
+        <?php endif; ?>
     <?php endif; ?>
 </div>
 <script src="<?= e(asset('js/print.js')) ?>?v=<?= e((string) (@filemtime(base_path('public/assets/js/print.js')) ?: time())) ?>"></script>

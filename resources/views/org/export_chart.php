@@ -55,6 +55,11 @@ $boardLabel = trim((string) ($boardLabel ?? '')) !== '' ? (string) $boardLabel :
 $boardLede = trim((string) ($boardLede ?? ''));
 $generatedAt = trim((string) ($generatedAt ?? ''));
 $generatedAt = $generatedAt !== '' ? $generatedAt : date('d/m/Y H:i');
+// Language + sections builder: the diagram is generated only after the operator confirms it.
+if (\Socly\Support\PdfBuilder::gate('org_chart')) {
+    return;
+}
+$pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('org_chart', $section);
 
 $directorsMonocratic = [];
 $directorsBoard = [];
@@ -373,16 +378,19 @@ $personName = static function (array $person): string {
         <?php endif; ?>
     </header>
 
+    <?php if ($pdf('lede')): ?>
     <p class="lede">
         <?= e(__('org.export_chart_lede', ['date' => format_date(date('Y-m-d'))])) ?>
         <span class="lede-count"><?= e(__('org.export_total', ['count' => (string) $totalOfficers])) ?></span>
     </p>
+    <?php endif; ?>
 
     <?php if ($totalOfficers === 0): ?>
         <p class="empty"><?= e(__('org.export_empty')) ?></p>
     <?php endif; ?>
 
     <div class="chart">
+        <?php if ($pdf('root')): ?>
         <div class="chart-tier">
             <article class="cnode cnode--root">
                 <p class="cnode-role"><?= e(__('org.association')) ?></p>
@@ -407,9 +415,10 @@ $personName = static function (array $person): string {
                     : __('org.voting_members_empty')) ?></span>
             </article>
         </div>
-
         <div class="chart-link" aria-hidden="true"></div>
+        <?php endif; ?>
 
+        <?php if ($pdf('board')): ?>
         <section class="chart-tier">
             <h2 class="tier-title"><?= e(__('org.board_of_directors')) ?></h2>
             <?php if ($boardLede !== ''): ?>
@@ -469,8 +478,9 @@ $personName = static function (array $person): string {
                 </div>
             <?php endif; ?>
         </section>
+        <?php endif; ?>
 
-        <?php if ($tiers['control'] !== []): ?>
+        <?php if ($tiers['control'] !== [] && $pdf('control')): ?>
             <div class="chart-link" aria-hidden="true"></div>
             <section class="chart-tier">
                 <h2 class="tier-title"><?= e(__('org.independent_organs')) ?></h2>
@@ -502,7 +512,7 @@ $personName = static function (array $person): string {
             </section>
         <?php endif; ?>
 
-        <?php if ($tiers['commissions'] !== []): ?>
+        <?php if ($tiers['commissions'] !== [] && $pdf('commissions')): ?>
             <div class="chart-link" aria-hidden="true"></div>
             <section class="chart-tier">
                 <h2 class="tier-title"><?= e(__('org.operational_commissions')) ?></h2>
@@ -530,13 +540,17 @@ $personName = static function (array $person): string {
         <?php endif; ?>
     </div>
 
+    <?php if ($pdf('signature')): ?>
     <div class="signature">
         <p class="signature-place"><?= e(__('org.export_place_date')) ?> ______________________</p>
         <p class="signature-line"><?= e(__('org.export_signature')) ?></p>
     </div>
+    <?php endif; ?>
 
+    <?php if ($pdf('legal')): ?>
     <p class="meta"><?= e(__('org.export_generated', ['date' => $generatedAt])) ?></p>
     <p class="legal"><?= e(__('org.export_legal_note')) ?></p>
+    <?php endif; ?>
 </div>
 
 
