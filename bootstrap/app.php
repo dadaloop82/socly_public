@@ -50,6 +50,7 @@ use Socly\Controllers\UpdateController;
 use Socly\Controllers\UserController;
 use Socly\Controllers\WidgetController;
 use Socly\Core\App;
+use Socly\Core\Addon\AddonCatalogueService;
 use Socly\Core\Addon\AddonManager;
 use Socly\Core\Addon\AddonPackage;
 use Socly\Core\Addon\LicenseService;
@@ -273,6 +274,9 @@ $app->bind(AddonManager::class, fn (App $a) => new AddonManager(
     $a->get(AddonPackage::class),
     $a->get(Migrator::class),
     $a->get(AuditService::class),
+    $a->get(SettingsService::class)
+));
+$app->bind(AddonCatalogueService::class, fn (App $a) => new AddonCatalogueService(
     $a->get(SettingsService::class)
 ));
 $app->bind(AuthService::class, fn (App $a) => new AuthService(

@@ -331,6 +331,8 @@ $router->get('/audit', [AuditController::class, 'index'], 'audit.view', ['mw.loc
 
 // Paid add-ons: licence, offline codes, signed packages and updates.
 $router->get('/settings/addons', [AddonController::class, 'index'], 'addons.manage', ['mw.locale', 'mw.install', 'mw.auth']);
+// Offer page of an add-on that is not owned yet (permission declared by the signed catalogue).
+$router->get('/addons/offer/{id}', [AddonController::class, 'offer'], null, ['mw.locale', 'mw.install', 'mw.auth']);
 $router->post('/settings/addons/activate', [AddonController::class, 'activate'], 'addons.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/addons/import', [AddonController::class, 'import'], 'addons.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/addons/install', [AddonController::class, 'install'], 'addons.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);

@@ -25,6 +25,7 @@ declare(strict_types=1);
 
 namespace Socly\Controllers;
 
+use Socly\Core\Addon\AddonCatalogueService;
 use Socly\Core\Addon\AddonKeys;
 use Socly\Core\Addon\AddonManager;
 use Socly\Core\Addon\LicenseService;
@@ -39,7 +40,8 @@ final class AddonController extends BaseController
     public function __construct(
         View $view,
         private readonly AddonManager $addons,
-        private readonly LicenseService $license
+        private readonly LicenseService $license,
+        private readonly AddonCatalogueService $catalogue
     ) {
         parent::__construct($view);
     }
@@ -87,6 +89,65 @@ final class AddonController extends BaseController
             'incoming_dir' => 'storage/addons/incoming',
             'available' => $this->addons->availableAddons(),
             'updates' => $this->addons->updatesSummary(),
+        ]);
+    }
+
+    /**
+     * Offer page of an add-on that is not owned yet. Title, image, texts, price and purchase
+     * links come only from the signed catalogue published by socly.it: without a verified
+     * catalogue there is no page at all, so the entry can never invent a way to buy.
+     */
+    public function offer(Request $request, string $id): void
+    {
+        $entry = $this->catalogue->entry($id);
+        if ($entry === null) {
+            $this->render('errors/404');
+
+            return;
+        }
+        $menu = is_array($entry['menu'] ?? null) ? $entry['menu'] : [];
+        $permission = trim((string) ($menu['permission'] ?? ''));
+        if ($permission !== '' && !can($permission)) {
+            $this->render('errors/403');
+
+            return;
+        }
+        if (in_array($id, $this->license->licensedAddonIds(), true)) {
+            // Licensed: nothing to buy here, the add-on lives in Settings → Add-ons.
+            redirect('/settings/addons');
+        }
+        $locale = app('translator')->getLocale();
+        $offer = is_array($entry['offer'] ?? null) ? $entry['offer'] : [];
+        $buttons = [];
+        foreach (is_array($offer['buttons'] ?? null) ? $offer['buttons'] : [] as $button) {
+            if (!is_array($button)) {
+                continue;
+            }
+            $url = trim((string) ($button['url'] ?? ''));
+            if ($url === '' || preg_match('#^https?://#i', $url) !== 1) {
+                continue;
+            }
+            $buttons[] = [
+                'url' => $url,
+                'label' => localized($button['label'] ?? '', $locale),
+            ];
+        }
+        $image = trim((string) ($offer['image'] ?? ''));
+        $this->render('addons/offer', [
+            'title' => localized($menu['label'] ?? '', $locale) ?: (string) ($entry['name'] ?? $id),
+            'addon_id' => $id,
+            'addon_name' => (string) ($entry['name'] ?? $id),
+            'version' => (string) ($entry['version'] ?? ''),
+            'min_core' => (string) ($entry['min_core'] ?? ''),
+            'offer' => [
+                'image' => preg_match('#^https?://#i', $image) === 1 ? $image : '',
+                'price' => trim((string) ($offer['price'] ?? '')),
+                'title' => localized($offer['title'] ?? '', $locale),
+                'premise' => localized($offer['premise'] ?? '', $locale),
+                'body' => localized($offer['body'] ?? '', $locale),
+                'footer' => localized($offer['footer'] ?? '', $locale),
+            ],
+            'buttons' => $buttons,
         ]);
     }
 

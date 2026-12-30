@@ -55,6 +55,35 @@ foreach ($pluginMenu as $item) {
     }
     $pluginStandalone[] = $item;
 }
+// Add-ons that are on sale but not owned yet: the entry is always visible and opens the
+// offer page. Labels, icons and permissions come from the signed catalogue; when the
+// catalogue cannot be fetched or verified the list is empty and nothing is shown.
+$catalogueLocale = 'it';
+$lockedSubItems = [];
+$lockedStandalone = [];
+try {
+    $catalogueLocale = app('translator')->getLocale();
+    if (app()->isInstalled()) {
+        $ownedIds = array_merge(
+            array_map('strval', array_keys(app('plugins')->discover())),
+            app(\Socly\Core\Addon\LicenseService::class)->licensedAddonIds()
+        );
+        $componentKeys = array_map(static fn (array $row): string => (string) ($row['key'] ?? ''), $componentMenu);
+        foreach (app(\Socly\Core\Addon\AddonCatalogueService::class)->lockedEntries($ownedIds) as $locked) {
+            if ($locked['permission'] !== '' && !can($locked['permission'])) {
+                continue;
+            }
+            $locked['label'] = (string) ($locked['labels'][$catalogueLocale] ?? $locked['labels']['it']);
+            $group = $locked['group'];
+            if ($group !== '' && in_array($group, $componentKeys, true)) {
+                $lockedSubItems[$group][] = $locked;
+                continue;
+            }
+            $lockedStandalone[] = $locked;
+        }
+    }
+} catch (\Throwable) {
+}
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(app('translator')->getLocale()) ?>">
@@ -304,6 +333,13 @@ $showVersionFooter = true;
                         <?php endif; ?>
                     </a>
                 <?php endforeach; ?>
+                <?php foreach ($lockedSubItems[(string) ($item['key'] ?? '')] ?? [] as $sub): ?>
+                    <a class="nav-sub nav-addon nav-addon-locked <?= e($navActive($sub['path'])) ?>" href="<?= e(url($sub['path'])) ?>" title="<?= e($sub['label']) ?>">
+                        <?= nav_icon_svg((string) $sub['icon'], 'nav-addon-icon') ?>
+                        <span class="nav-text"><?= e($sub['label']) ?></span>
+                        <span class="nav-addon-badge"><?= e(__('nav.addon_buy')) ?></span>
+                    </a>
+                <?php endforeach; ?>
                 <?php if (($item['key'] ?? '') === 'treasury' && can('treasury.view')): ?>
                     <?php $budgetNavClass = trim($navActive('/budgets') . ' ' . $navActive('/rendiconto')); ?>
                     <a href="<?= e(url('/budgets')) ?>" class="<?= e($budgetNavClass) ?>" title="<?= e(__('nav.bilanci')) ?>">
@@ -320,6 +356,13 @@ $showVersionFooter = true;
                     <?php if (trim((string) ($item['version'] ?? '')) !== ''): ?>
                         <span class="nav-addon-version">(<?= e((string) $item['version']) ?>)</span>
                     <?php endif; ?>
+                </a>
+            <?php endforeach; ?>
+            <?php foreach ($lockedStandalone as $item): ?>
+                <a class="nav-addon nav-addon-locked <?= e($navActive($item['path'])) ?>" href="<?= e(url($item['path'])) ?>" title="<?= e($item['label']) ?>">
+                    <?= nav_icon_svg((string) $item['icon'], 'nav-addon-icon') ?>
+                    <span class="nav-text"><?= e($item['label']) ?></span>
+                    <span class="nav-addon-badge"><?= e(__('nav.addon_buy')) ?></span>
                 </a>
             <?php endforeach; ?>
             <?php if (can('members.view')): ?>

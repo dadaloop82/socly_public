@@ -158,6 +158,7 @@ return [
         'open_settings' => 'Apri configurazione',
         'back_to_dashboard' => 'Torna alla panoramica',
         'logout' => 'Esci',
+        'addon_buy' => 'Acquista',
     ],
     'auth' => [
         'login' => 'Accedi',
@@ -4285,6 +4286,14 @@ return [
             'user' => 'Utenti',
             'workflow' => 'Workflow',
         ],
+    ],
+    'addon_offer' => [
+        'price_label' => 'Prezzo',
+        'price_missing' => "Non disponibile all'acquisto",
+        'buy_default' => 'Acquista ora',
+        'no_link' => 'Il link di acquisto non è ancora disponibile.',
+        'license_hint' => 'Hai già una licenza per questo add-on?',
+        'open_settings' => 'Apri Add-on',
     ],
     'addons' => [
         'title' => 'Add-on',

@@ -112,6 +112,16 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Voci «Acquista» nella barra laterale e pagina di offerta degli add-on**: gli add-on a pagamento
+  messi in vendita dal catalogo ufficiale compaiono nel menu con il lucchetto e il distintivo
+  «Acquista» e aprono `/addons/offer/{id}`, una pagina di offerta con titolo, premessa, testo,
+  immagine, prezzo e i pulsanti d’acquisto configurati dal catalogo (i testi mancanti ricadono sul
+  nome e sulla descrizione dell’add-on). Un add-on già compreso nella propria licenza non ha più la
+  voce «Acquista» e l’indirizzo rimanda a Impostazioni → Add-on. Il catalogo arriva **firmato**
+  (Ed25519) e viene verificato prima dell’uso: se il sito non risponde o la firma non torna le voci
+  «Acquista» **non compaiono affatto** e la pagina d’offerta risponde 404, senza rallentare le
+  pagine (un tentativo fallito non si ripete per 15 minuti e una copia verificata più vecchia di
+  7 giorni non viene usata).
 - **Edizione desktop (nessun server)**: Socly si installa come un normale programma su Windows e
   Linux — l’installer porta con sé il runtime PHP e un database **SQLite**, quindi non serve né web
   server né configurazione: doppio clic, si apre il browser, si compila il wizard. I dati stanno in

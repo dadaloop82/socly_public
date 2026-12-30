@@ -155,6 +155,7 @@ return [
         'plugins' => 'Plugins',
         'open_settings' => 'Einstellungen öffnen',
         'back_to_dashboard' => 'Zurück zur Übersicht',
+        'addon_buy' => 'Kaufen',
         'logout' => 'Abmelden',
     ],
     'auth' => [
@@ -2678,6 +2679,14 @@ return [
             'user' => 'Benutzer',
             'workflow' => 'Workflow',
         ],
+    ],
+    'addon_offer' => [
+        'price_label' => 'Preis',
+        'price_missing' => 'Derzeit nicht käuflich erhältlich',
+        'buy_default' => 'Jetzt kaufen',
+        'no_link' => 'Der Kauf-Link ist noch nicht verfügbar.',
+        'license_hint' => 'Sie haben bereits eine Lizenz für dieses Add-on?',
+        'open_settings' => 'Add-ons öffnen',
     ],
     'addons' => [
         'title' => 'Add-ons',
