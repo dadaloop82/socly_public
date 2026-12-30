@@ -1,6 +1,6 @@
 {
-    "version": "1.17.94",
-    "released_at": "2026-12-30T20:48:50+00:00",
+    "version": "1.17.96",
+    "released_at": "2026-12-30T20:57:38+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -17,6 +17,6 @@
         "**Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o data del movimento non tor…",
         "**Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti», subito dopo «Consuntiv…",
         "**Bottoni di testa con l'etichetta, non più la sola icona**: «Esporta PDF», «Scarica il modello», «Scarica il report» e gli altri comandi in testa alle pagine dicono cosa fanno invece di mostrare un foglio o una freccia.",
-        "**Add-on non acquistati: la pagina mostra sempre i testi aggiornati e nel menu sparisce «Acquista»**: la voce dell'add-on in vendita nel menu di sinistra non porta più l'etichetta «Acquista» (resta una voce come le al…"
+        "**Il documento della fattura arriva sul movimento abbinato**: abbinando una fattura dell'Agenzia delle Entrate il movimento riceveva i campi (numero, data, titolo, beneficiario) ma non il documento: il PDF di una fatt…"
     ]
 }

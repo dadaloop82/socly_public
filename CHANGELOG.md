@@ -98,6 +98,16 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Il documento della fattura arriva sul movimento abbinato**: abbinando una fattura dell'Agenzia
+  delle Entrate il movimento riceveva i campi (numero, data, titolo, beneficiario) ma non il
+  documento: il PDF di una fattura elettronica è un file a sé e nell'importazione manuale arriva
+  all'archivio qualche istante dopo l'abbinamento, quindi al momento del collegamento non c'era
+  ancora nulla da allegare. Ora il documento viene messo sul movimento appena è disponibile — il PDF
+  se c'è, altrimenti l'XML della fattura elettronica — e la scheda del movimento lo mostra: il
+  documento è lo stesso file dell'archivio (non una copia) ed è collegato al movimento in «Verbali
+  e documenti», con il numero del documento sul movimento. Vale per l'importazione manuale, per
+  «Abbina» dalla scheda della fattura e per gli abbinamenti già fatti senza documento: un movimento
+  che ha già un documento non viene toccato (Fatture Agenzia delle Entrate 2.5.3).
 - **Add-on non acquistati: la pagina mostra sempre i testi aggiornati e nel menu sparisce «Acquista»**:
   la voce dell'add-on in vendita nel menu di sinistra non porta più l'etichetta «Acquista» (resta una
   voce come le altre); aprendola, la pagina d'offerta rilegge il catalogo da socly.it a ogni visita,
