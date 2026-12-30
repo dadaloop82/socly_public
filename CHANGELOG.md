@@ -19,11 +19,17 @@ every 100 patches bump the series, and each bump is published to this rep come o
 - **Lingua e sezioni del verbale**: nel passo finale della creazione del verbale si sceglie la lingua
   del PDF e quali sezioni stampare (presenze e quorum, ordine del giorno ed esiti, note, chiusura,
   firme); il documento archiviato conserva la lingua scelta.
-- **Caricamento manuale delle fatture elettroniche nell'add-on Agenzia delle Entrate**: la scheda
-  «Carica fatture (XML/PDF)» accetta più file in un colpo (XML FatturaPA, P7M o PDF), legge numero,
-  data, totale e fornitore, ricava la direzione dall'anagrafica dell'associazione, archivia i
-  documenti, abbina i movimenti di prima cassa con lo stesso numero e applica subito gli abbinamenti
-  univoci (numero, data e documento scritti sul movimento). I PDF senza testo vengono letti con OCR.
+- **Importazione manuale delle fatture elettroniche nell'add-on Agenzia delle Entrate**: la pagina
+  dell'add-on ha due schede, «Importazione dal sito AdE» (estensione Chrome) e «Importazione
+  manuale». La scheda manuale è un wizard in quattro passaggi: carichi più file anche misti (XML
+  FatturaPA, P7M, PDF delle fatture cartacee, con OCR quando il PDF è una scansione), Socly ti dice
+  cosa ha letto in ogni file e cosa non torna (data o totale mancanti, direzione non riconosciuta,
+  totale del PDF diverso da quello in archivio, stessa fattura o stesso movimento due volte nel
+  lotto), poi ti mostra per ogni fattura il movimento di prima cassa proposto — quelli già abbinati
+  sono segnati come «già assegnata» e restano intatti — e alla fine confermi: solo allora le fatture
+  vengono archiviate, i documenti aggiunti e i movimenti selezionati aggiornati (numero, data,
+  titolo, beneficiario e PDF allegato). Il PDF che è la copia cartacea di una fattura elettronica
+  viene collegato alla fattura già presente invece di crearne una seconda.
 
 ### Changed
 
