@@ -96,7 +96,8 @@ every 100 patches bump the series, and each bump is published to this rep come o
   verificato un problema tecnico interno a SOCLY · strict_types declaration must be the very first
   statement in the script». Il file ora si apre correttamente e il guard di aggiornamento controlla
   che tutti i file PHP di `app/`, `bootstrap/`, `public/`, `plugins/`, `bin/` e `tools/` inizino
-  davvero con `<?php` (o con la riga `#!` negli script CLI).
+  davvero con `<?php` (o con la riga `#!` negli script CLI), e che anche le viste di `resources/`
+  inizino con `<?php` (restano escluse solo le tre viste che aprono direttamente con l'HTML).
 - **Scheda utente: la pagina non va più in errore**: aprendo «Utenti → modifica» l'app si fermava su
   «Si è verificato un problema tecnico interno a SOCLY» (riferimento `Class
   "Socly\Controllers\PlatformMasterAccess" not found`). Mancava l'import della classe nel
