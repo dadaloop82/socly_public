@@ -106,7 +106,9 @@ sent from the machine and the check simply does not answer when offline.
   warn on first run, and the authenticity of the package rests on the signature above.
 
 Stop a running Socly with `Ctrl+C` in its window, or with `socly --stop` (`socly.bat --stop` on
-Windows): the launcher stops the server and exits cleanly.
+Windows): the launcher stops the server and exits cleanly. Starting Socly again while it is open
+closes the running instance and runs all the checks again (updates, checks, data folder, add-ons,
+backup), exactly like a first start.
 
 ## Limits
 

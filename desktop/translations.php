@@ -152,8 +152,7 @@ return [
         'addon_error' => 'The add-ons could not be checked: Socly starts anyway',
         'addon_pending' => 'Add-on :id needs a newer version of Socly (:min)',
         // launcher ------------------------------------------------------------------------------
-        'launch_already_browser' => 'Socly is already running: opening it in your browser',
-        'launch_already' => 'Socly is already running: :url',
+        'launch_restart' => 'Socly is already open: closing it and running every check again',
         'launch_opening' => 'Opening Socly in your browser…',
         'launch_browser_failed' => 'Open this address in your browser: :url',
         'launch_running' => 'Socly is running: :url',

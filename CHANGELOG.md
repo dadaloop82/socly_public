@@ -256,6 +256,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 - **Riconciliazione ordini Amazon** (add-on 1.3.3): stessa causa nella ricerca per articolo/ASIN
   della Panoramica ordini — la query sugli articoli usava un solo segnaposto per titolo e ASIN e
   veniva rifiutata, quindi gli ordini trovati per articolo restavano fuori dal filtro.
+- **Edizione desktop — avvio con Socly già aperto**: avviando Socly mentre un’istanza è già aperta,
+  il launcher chiude quella precedente (prima il server, poi la finestra, che si chiude senza
+  errori) e ripete **tutti** i controlli come a un primo avvio: ricerca degli aggiornamenti,
+  controlli di avvio, cartella dati, add-on, copia di sicurezza del database, server e apertura del
+  browser. Prima si limitava ad aprire il browser sulla finestra già in esecuzione, senza rifare
+  nessun controllo.
 
 ### Changed
 

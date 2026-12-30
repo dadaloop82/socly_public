@@ -36,9 +36,11 @@ declare(strict_types=1);
  * website and the repository, then one plain-English row per check (the same sentences on Windows,
  * Linux and macOS), and a report of any failure sent to socly.it. Steps:
  *
- *   0. single instance: the launcher holds `<data>/run/socly.lock` for its whole life; a second
- *      start opens the browser on the running instance instead of spawning another server;
- *      a server left over by a killed launcher is terminated through the pid in `launcher.json`;
+ *   0. single instance: the launcher holds `<data>/run/socly.lock` for its whole life; starting
+ *      Socly again while it is open closes the running instance (server, then its launcher) and
+ *      repeats **every** step from the top, exactly like a first start — never two windows on the
+ *      same data; a server left over by a killed launcher is terminated through the pid in
+ *      `launcher.json`;
  *   1. update check (`desktop/update.php`, skipped with `--no-update`): the desktop channel
  *      looks for a newer `desktop-v*` release — application *and* launcher — and prepares it under
  *      `<data>/versions/<version>`; the next start runs it;
@@ -55,7 +57,7 @@ declare(strict_types=1);
  *
  * Usage: php desktop/launch.php [--data-dir=<path>] [--port=8080] [--no-browser] [--no-update]
  *                               [--no-report] [--force] [--url] [--stop] [--text]
- * Exit codes: 0 = stopped by the operator (or already running), 1 = the start was blocked.
+ * Exit codes: 0 = stopped by the operator (or `--url`/`--stop`), 1 = the start was blocked.
  */
 
 require_once __DIR__ . '/support.php';
@@ -487,42 +489,15 @@ function launch_rollback(string $dataDir, string $failedRoot, string $bundleRoot
     return null;
 }
 
-
-// ---------------------------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------------------------
-
-$opts = launch_options($argv);
-// `desktop/boot.php` sets SOCLY_BUNDLE_ROOT: the program (wrappers + bundled runtime) stays where
-// it was installed while the code of an OTA update lives in the data folder.
-$bundleRoot = defined('SOCLY_BUNDLE_ROOT') ? (string) SOCLY_BUNDLE_ROOT : dirname(__DIR__);
-$php = PHP_BINARY;
-$ini = $bundleRoot . '/runtime/php.ini';
-$lang = desktop_lang();
-
-$dataDir = $opts['data_dir'] !== '' ? $opts['data_dir'] : desktop_default_data_dir();
-if (!is_dir($dataDir) && !mkdir($dataDir, 0775, true) && !is_dir($dataDir)) {
-    launch_say('folders', 'fail', 'launch_no_data_dir', ['detail' => $dataDir]);
-    launch_hints([['step' => 'folders', 'status' => 'fail']]);
-    exit(1);
-}
-
-// `--url`: the address of the instance already running, for wrappers and scripts.
-if ($opts['url_only']) {
-    $running = desktop_state_read($dataDir);
-    if ($running['url'] !== '' && $running['pid'] > 0 && desktop_pid_alive($running['pid'])) {
-        fwrite(STDOUT, $running['url'] . "\n");
-        exit(0);
-    }
-    launch_say('launch', 'warn', 'launch_no_url');
-    exit(1);
-}
-
-// `--stop`: stops the instance recorded in the data folder (uninstallers, scripts). It never takes
-// the lock — the launcher of the running instance holds it — and never touches the user data.
-// Idempotent: exit 0 both when the instance was stopped and when nothing was running, so a wrapper
-// (`socly.bat --stop`, the NSIS uninstaller) never reads "already stopped" as a failure.
-if ($opts['stop']) {
+/**
+ * Stops the instance recorded in the data folder: the web server first, so its launcher notices
+ * and ends by itself with exit code 0 (a clean end, not a failure), then the launcher if it did
+ * not. The stop marker tells that launcher to close quietly. `--stop` uses it, and so does a
+ * second start: it closes the running instance before repeating every check from the top.
+ * Returns false when nothing was running, so the caller can tell the two apart.
+ */
+function launch_stop_instance(string $dataDir): bool
+{
     $running = desktop_state_read($dataDir);
     $pids = [];
     foreach ([$running['server_pid'], $running['pid']] as $candidate) {
@@ -532,8 +507,7 @@ if ($opts['stop']) {
     }
     if ($pids === []) {
         desktop_state_clear($dataDir);
-        launch_say('launch', 'warn', 'launch_no_url');
-        exit(0);
+        return false;
     }
     // The marker asks the launcher to end by itself: when its server disappears it prints
     // `stopped` and exits 0 — the terminal window and `socly.bat` then close without an error,
@@ -573,7 +547,48 @@ if ($opts['stop']) {
         unlink($marker);
     }
     desktop_state_clear($dataDir);
-    launch_say('launch', 'ok', 'launch_stopped');
+    return true;
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------------------------
+
+$opts = launch_options($argv);
+// `desktop/boot.php` sets SOCLY_BUNDLE_ROOT: the program (wrappers + bundled runtime) stays where
+// it was installed while the code of an OTA update lives in the data folder.
+$bundleRoot = defined('SOCLY_BUNDLE_ROOT') ? (string) SOCLY_BUNDLE_ROOT : dirname(__DIR__);
+$php = PHP_BINARY;
+$ini = $bundleRoot . '/runtime/php.ini';
+$lang = desktop_lang();
+
+$dataDir = $opts['data_dir'] !== '' ? $opts['data_dir'] : desktop_default_data_dir();
+if (!is_dir($dataDir) && !mkdir($dataDir, 0775, true) && !is_dir($dataDir)) {
+    launch_say('folders', 'fail', 'launch_no_data_dir', ['detail' => $dataDir]);
+    launch_hints([['step' => 'folders', 'status' => 'fail']]);
+    exit(1);
+}
+
+// `--url`: the address of the instance already running, for wrappers and scripts.
+if ($opts['url_only']) {
+    $running = desktop_state_read($dataDir);
+    if ($running['url'] !== '' && $running['pid'] > 0 && desktop_pid_alive($running['pid'])) {
+        fwrite(STDOUT, $running['url'] . "\n");
+        exit(0);
+    }
+    launch_say('launch', 'warn', 'launch_no_url');
+    exit(1);
+}
+
+// `--stop`: stops the instance recorded in the data folder (uninstallers, scripts). It never takes
+// the lock — the launcher of the running instance holds it — and never touches the user data.
+// Idempotent: exit 0 both when the instance was stopped and when nothing was running, so a wrapper
+// (`socly.bat --stop`, the NSIS uninstaller) never reads "already stopped" as a failure.
+if ($opts['stop']) {
+    launch_stop_instance($dataDir)
+        ? launch_say('launch', 'ok', 'launch_stopped')
+        : launch_say('launch', 'warn', 'launch_no_url');
     exit(0);
 }
 
@@ -598,30 +613,17 @@ $reportFacts = [
 $reportStart = $opts['report'] && launch_report_enabled(true, $dataDir);
 
 // 0. single instance ----------------------------------------------------------------------------
+// Starting Socly while another instance is open on this data folder never leaves two windows on
+// the same data: the running instance is closed (its server, then its launcher) and this start
+// repeats every step from the top — update check, pre-flight, data folder, add-ons, backup,
+// server — exactly like a first start.
 $lockFile = $dataDir . '/run/socly.lock';
 $lock = desktop_lock_try($lockFile);
 if ($lock === false) {
     $running = desktop_state_read($dataDir);
     if ($running['url'] !== '' && $running['pid'] > 0 && desktop_pid_alive($running['pid'])) {
-        $opened = $opts['browser'] && desktop_open_browser($running['url']);
-        $opened
-            ? launch_say('launch', 'ok', 'launch_already_browser', ['url' => $running['url']])
-            : launch_say('launch', 'ok', 'launch_already', ['url' => $running['url']]);
-        exit(0);
-    }
-    // The launcher is gone but its server survived (terminal closed, crash, kill -9): the child
-    // inherited the lock handle, so it still holds the lock and the port. It goes first.
-    $orphans = [];
-    foreach ([$running['server_pid'], $running['pid']] as $candidate) {
-        if ($candidate > 0 && $candidate !== getmypid() && desktop_pid_alive($candidate)) {
-            $orphans[] = $candidate;
-        }
-    }
-    if ($orphans !== []) {
-        launch_say('cleanup', 'warn', 'launch_orphan', ['pid' => $orphans[0]]);
-        foreach ($orphans as $orphan) {
-            desktop_kill_tree($orphan);
-        }
+        launch_say('cleanup', 'ok', 'launch_restart', ['url' => $running['url']]);
+        launch_stop_instance($dataDir);
         $deadline = microtime(true) + 5.0;
         while (microtime(true) < $deadline) {
             $lock = desktop_lock_try($lockFile);
@@ -629,6 +631,30 @@ if ($lock === false) {
                 break;
             }
             usleep(250000);
+        }
+    }
+    // The launcher is gone but its server survived (terminal closed, crash, kill -9): the child
+    // inherited the lock handle, so it still holds the lock and the port. It goes first.
+    if ($lock === false) {
+        $orphans = [];
+        foreach ([$running['server_pid'], $running['pid']] as $candidate) {
+            if ($candidate > 0 && $candidate !== getmypid() && desktop_pid_alive($candidate)) {
+                $orphans[] = $candidate;
+            }
+        }
+        if ($orphans !== []) {
+            launch_say('cleanup', 'warn', 'launch_orphan', ['pid' => $orphans[0]]);
+            foreach ($orphans as $orphan) {
+                desktop_kill_tree($orphan);
+            }
+            $deadline = microtime(true) + 5.0;
+            while (microtime(true) < $deadline) {
+                $lock = desktop_lock_try($lockFile);
+                if ($lock !== false) {
+                    break;
+                }
+                usleep(250000);
+            }
         }
     }
     if ($lock === false) {
