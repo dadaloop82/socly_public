@@ -157,6 +157,9 @@ final class TreasuryController extends BaseController
         $this->render('treasury/index', [
             'title' => __('treasury.title'),
             'ledger' => $ledger,
+            // “Spese previste” entry in the page header: the forecasts of the chosen exercise live in
+            // its estimate, so the button opens that document (0 = no estimate for the year yet).
+            'forecast_budget_id' => (int) ($budgetSummary['id'] ?? 0),
             'movement_groups' => $groupByCategory
                 ? $this->treasury->groupedByCategory($perPage, $query, $sort, $filters, $offset)
                 : [[

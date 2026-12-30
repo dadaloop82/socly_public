@@ -223,6 +223,16 @@ $supplierResetUrl = url('/treasury') . ($supplierResetParams !== [] ? '?' . http
 $noCounterpartyResetParams = $ledgerParams;
 unset($noCounterpartyResetParams['no_counterparty'], $noCounterpartyResetParams['beneficiary'], $noCounterpartyResetParams['names']);
 $noCounterpartyResetUrl = url('/treasury') . ($noCounterpartyResetParams !== [] ? '?' . http_build_query($noCounterpartyResetParams) : '');
+// “Spese previste”: the forecasts of the exercise live in its estimate — the header button opens
+// that panel directly; without an estimate the budgets page is where the document is created.
+$forecastBudgetId = (int) ($forecast_budget_id ?? 0);
+$forecastYearLabel = (string) (int) ($overview['year'] ?? date('Y'));
+$forecastButtonHref = $forecastBudgetId > 0
+    ? url('/budgets/' . $forecastBudgetId) . '#budget-previsioni'
+    : url('/budgets');
+$forecastButtonHint = $forecastBudgetId > 0
+    ? (string) __('treasury.forecasts_button_hint', ['year' => $forecastYearLabel])
+    : (string) __('treasury.forecasts_button_no_budget', ['year' => $forecastYearLabel]);
 ?>
 <div class="page-header">
     <div class="titles">
@@ -230,6 +240,7 @@ $noCounterpartyResetUrl = url('/treasury') . ($noCounterpartyResetParams !== [] 
         <p class="page-lede"><?= e(__('treasury.lede')) ?></p>
     </div>
     <div class="actions">
+        <a class="btn btn-ghost" href="<?= e($forecastButtonHref) ?>" title="<?= e($forecastButtonHint) ?>"><?= e(__('treasury.forecasts_button')) ?></a>
         <a class="btn btn-ghost" href="<?= e(url('/treasury/f24')) ?>"><?= e(__('treasury.f24_title')) ?></a>
         <a class="btn btn-ghost" href="<?= e(url('/treasury/loans')) ?>"><?= e(__('treasury.loans_manage')) ?></a>
         <a class="btn btn-ghost" href="<?= e(url('/treasury/deposits')) ?>"><?= e(__('treasury.deposits_manage')) ?></a>

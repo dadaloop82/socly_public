@@ -25,9 +25,10 @@ every 100 patches bump the series, and each bump is published to this rep come o
   consuntivo, il Modello D né i totali di cassa. L'abbinamento con i movimenti che le chiudono è
   sempre confermato a mano: Socly propone i candidati (importo lordo, controparte, descrizione, data)
   sia dal preventivo sia dalla scheda del movimento, un movimento chiude una sola previsione e
-  l'abbinamento si può sempre togliere. Su preventivo approvato le previsioni sono congelate: per
-  modificarle serve riaprire il preventivo indicando il motivo (che resta sul documento), mentre gli
-  abbinamenti restano possibili.
+  l'abbinamento si può sempre togliere. Le previsioni si inseriscono e si modificano sia sul preventivo
+  in bozza sia su quello approvato: gli importi approvati delle voci restano congelati, la previsione
+  aggiunge solo informazione. L'ingresso «Spese previste» è in alto nella pagina Prima cassa e apre il
+  preventivo dell'anno direttamente sul pannello Previsioni.
 - **Ricerca per controparte nel libro cassa**: il filtro «Controparte» è sempre visibile accanto alla
   ricerca generale e lavora sul testo libero del beneficiario o sul nome del socio collegato, parola
   per parola («rossi mario» trova «Mario Rossi»); il filtro esatto dentro «Filtri» resta per i

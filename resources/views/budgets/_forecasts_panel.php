@@ -42,7 +42,9 @@ $forecastItemOptions = is_array($forecast_item_options ?? null) ? $forecast_item
 $budgetId = (int) ($budgetId ?? 0);
 $canManage = (bool) ($canManage ?? false);
 $forecastIsApproved = (string) ($forecastData['budget']['status'] ?? '') === 'approved';
-$forecastEditable = $canManage && !$forecastIsApproved;
+// A forecast is an expectation, not the approved document: it is editable on a draft and on an
+// approved estimate alike (an approved estimate keeps its line amounts, see recomputeItemAmount).
+$forecastEditable = $canManage;
 $forecastBackPath = '/budgets/' . $budgetId . '#budget-previsioni';
 $forecastStatusOptions = [];
 foreach (['hypothesis', 'planned', 'approved', 'cancelled'] as $forecastStatusKey) {
@@ -71,7 +73,7 @@ foreach (['hypothesis', 'planned', 'approved', 'cancelled'] as $forecastStatusKe
         <?php endforeach; ?>
     </dl>
     <?php if ($forecastIsApproved && $canManage): ?>
-        <p class="setup-hint muted"><?= e(__('budget.forecasts_locked_note')) ?></p>
+        <p class="setup-hint muted"><?= e(__('budget.forecasts_approved_note')) ?></p>
     <?php endif; ?>
     <?php if ($forecastRows === []): ?>
         <p class="setup-hint muted"><?= e(__('budget.forecasts_none')) ?></p>

@@ -310,8 +310,10 @@ final class BudgetForecastService
     }
 
     /**
-     * Create or update a forecast. The estimate of an approved budget is frozen: it must be
-     * reopened (with a written reason) before its forecasts can change.
+     * Create or update a forecast. A forecast is an expectation, not the approved document: it can
+     * be recorded on a draft estimate and on an approved one alike. On an approved estimate the
+     * amounts of its lines stay frozen (see recomputeItemAmount()), the forecast only adds
+     * information.
      *
      * @param array<string,mixed> $input
      * @param array{name?:string,type?:string,tmp_name?:string,error?:int,size?:int}|null $file
@@ -322,9 +324,6 @@ final class BudgetForecastService
         $budget = $this->budgetMeta($budgetId);
         if ($budget === null) {
             return ['ok' => false, 'error' => 'not_found'];
-        }
-        if ($budget['status'] === BudgetService::STATUS_APPROVED) {
-            return ['ok' => false, 'error' => 'budget_approved'];
         }
         $forecastId = (int) ($input['forecast_id'] ?? 0);
         $existing = null;
@@ -490,9 +489,6 @@ final class BudgetForecastService
         if ($budget === null) {
             return ['ok' => false, 'error' => 'not_found'];
         }
-        if ($budget['status'] === BudgetService::STATUS_APPROVED) {
-            return ['ok' => false, 'error' => 'budget_approved'];
-        }
         $links = (int) ($this->db->fetch(
             'SELECT COUNT(*) AS c FROM budget_forecast_links WHERE forecast_id = :id',
             ['id' => $id]
@@ -531,9 +527,6 @@ final class BudgetForecastService
         if ($budget === null) {
             return ['ok' => false, 'error' => 'not_found'];
         }
-        if ($budget['status'] === BudgetService::STATUS_APPROVED) {
-            return ['ok' => false, 'error' => 'budget_approved'];
-        }
         $before = (string) ($row['status'] ?? '');
         if ($before === $status) {
             return ['ok' => true, 'status' => $status];
@@ -570,14 +563,27 @@ final class BudgetForecastService
         return round((float) ($row['total'] ?? 0), 2);
     }
 
-    /** Keep the amount of a forecast-driven line aligned with its forecasts. */
+    /**
+     * Keep the amount of a forecast-driven line aligned with its forecasts. An approved estimate is
+     * frozen: its line amounts are the ones the members approved, so a forecast recorded later
+     * never rewrites them.
+     */
     public function recomputeItemAmount(int $itemId): void
     {
         if ($itemId < 1) {
             return;
         }
-        $item = $this->db->fetch('SELECT id, amount_source FROM budget_items WHERE id = :id', ['id' => $itemId]);
+        $item = $this->db->fetch(
+            'SELECT i.id, i.amount_source, b.status AS budget_status
+               FROM budget_items i
+               INNER JOIN budgets b ON b.id = i.budget_id
+              WHERE i.id = :id',
+            ['id' => $itemId]
+        );
         if ($item === null || (string) ($item['amount_source'] ?? 'manual') !== 'forecasts') {
+            return;
+        }
+        if ((string) ($item['budget_status'] ?? '') === BudgetService::STATUS_APPROVED) {
             return;
         }
         $this->db->update(

@@ -165,7 +165,6 @@ final class BudgetForecastController extends BaseController
     private function errorMessage(string $error, array $extra = []): string
     {
         return match ($error) {
-            'budget_approved' => (string) __('budget.forecast_error_budget_approved'),
             'movement_linked' => (string) __('budget.forecast_error_movement_linked', [
                 'title' => (string) ($extra['forecast_title'] ?? ''),
             ]),
