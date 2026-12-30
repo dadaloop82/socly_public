@@ -4348,6 +4348,22 @@ function initSetupWizard() {
   const hasProgress = root.dataset.hasProgress === '1';
   const isIncremental = root.dataset.setupIncremental === '1';
 
+  // Every deliberate wizard navigation (step CTA, deferred step, exit, discard) submits with
+  // form.submit(), so the `data-leave-guard` forms never see a `submit` event: their own
+  // `data-leaving` marker is the only signal that keeps the browser's "leave site?" prompt away.
+  // Mark every form of the wizard, not just the one being posted: the guard watches the step form.
+  const markLeaving = () => {
+    root.querySelectorAll('form').forEach((form) => { form.dataset.leaving = '1'; });
+  };
+
+  // Back/forward cache: a restored page keeps its fields, so it must guard the form again.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    root.querySelectorAll('form[data-leaving]').forEach((form) => {
+      delete form.dataset.leaving;
+    });
+  });
+
   if (setupForm) {
     initPlaceSuggest(setupForm);
     initFiscalCodeAuto(setupForm);
@@ -4392,6 +4408,7 @@ function initSetupWizard() {
       if (!setupForm) return;
       setupForm.dataset.geoResolved = '1';
       setupForm.noValidate = true;
+      markLeaving();
       HTMLFormElement.prototype.submit.call(setupForm);
     });
   });
@@ -4512,7 +4529,7 @@ function initSetupWizard() {
 
   const leaveThen = (submitForm) => {
     if (submitForm.dataset.leaving === '1') return;
-    submitForm.dataset.leaving = '1';
+    markLeaving();
     panel.classList.remove('is-enter');
     panel.classList.add('is-leave');
 

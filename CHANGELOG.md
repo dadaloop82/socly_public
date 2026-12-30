@@ -50,9 +50,11 @@ every 100 patches bump the series, and each bump is published to this rep come o
   il modulo del wizard porta la protezione «modifiche non salvate» delle form dell’app, ma il
   wizard salva il passaggio con un invio programmatico (dopo aver annullato l’evento di invio):
   la protezione non vedeva l’invio, alzava l’avviso nativo del browser e, se si rispondeva
-  «Annulla», la pagina restava bloccata sull’attesa e bisognava ricaricare. Ora l’invio del wizard
-  (marcato `data-leaving` sul modulo) non fa scattare l’avviso: il passaggio va avanti da solo, e
-  la protezione resta attiva per indietro/chiusura della scheda.
+  «Annulla», la pagina restava bloccata sull’attesa e bisognava ricaricare. Ora ogni invio del
+  wizard (passaggio successivo, «Compila più tardi» che rimanda il passaggio, uscita e annullamento)
+  viene marcato `data-leaving` su tutti i moduli del wizard e non fa scattare l’avviso: il
+  passaggio va avanti da solo, e la protezione resta attiva per indietro/chiusura della scheda
+  (si riattiva anche quando il browser ripristina la pagina dalla cache).
 - **Edizione desktop — installazione Linux di nuovo utilizzabile**: da 1.17.29 il runtime Linux
   veniva dalla build static-php-cli `bulk`, che porta Swoole al posto di `pdo_sqlite`: manca
   `PDO::sqliteCreateFunction()`, le funzioni MySQL emulate sulla connessione SQLite non si
