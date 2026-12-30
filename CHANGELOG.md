@@ -39,6 +39,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Scadenze nella barra laterale — niente più elenco intero a ogni ricarica**: la pagina arrivava
+  con tutte le scadenze in arrivo (fino a dodici righe) e solo dopo il caricamento dello script
+  restava la prima con il collegamento «+N altre»; nell'attesa la barra laterale si riempiva di
+  tutte le scadenze e poi si richiudeva di colpo. Ora la pagina nasce già ridotta alla scadenza più
+  vicina (o già scaduta) con «+N altre» sotto: lo script continua a farle ruotare e a espandere
+  l'elenco, ma non c'è più nessuno scatto al ricaricamento.
 - **La lingua scelta per un PDF non cambia più quella dell'interfaccia**: nel builder dei documenti
   la lingua del foglio viaggiava come `lang=` sulla stessa URL della pagina e il middleware della
   lingua la scambiava per il cambio di lingua dell'interfaccia, tenendola in sessione: dopo un

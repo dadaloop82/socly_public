@@ -410,6 +410,7 @@ $showVersionFooter = true;
                     <a class="sidebar-deadlines-link" href="<?= e(url('/deadlines')) ?>"><?= e(__('nav.all_deadlines')) ?></a>
                 </div>
                 <ul class="sidebar-deadlines-list" data-sidebar-deadlines-list>
+                    <?php $sidebarFirst = true; ?>
                     <?php foreach ($sidebarDeadlines as $item): ?>
                         <?php
                         $due = (string) ($item['due_date'] ?? '');
@@ -426,7 +427,7 @@ $showVersionFooter = true;
                             ? url('/deadlines/' . $itemId . '/edit')
                             : url('/deadlines');
                         ?>
-                        <li class="sidebar-deadline-item is-<?= e($state) ?>" data-sidebar-deadline-item>
+                        <li class="sidebar-deadline-item is-<?= e($state) ?><?= $sidebarFirst ? ' is-active' : '' ?>" data-sidebar-deadline-item<?= $sidebarFirst ? '' : ' hidden' ?>>
                             <a href="<?= e($href) ?>" class="sidebar-deadline-link">
                                 <span class="sidebar-deadline-title"><?= e((string) ($item['title'] ?? '')) ?></span>
                                 <span class="sidebar-deadline-meta">
@@ -442,15 +443,17 @@ $showVersionFooter = true;
                                 </span>
                             </a>
                         </li>
+                        <?php $sidebarFirst = false; ?>
                     <?php endforeach; ?>
                 </ul>
+                <?php $sidebarMore = count($sidebarDeadlines) - 1; ?>
                 <a
                     class="sidebar-deadlines-more"
                     href="<?= e(url('/deadlines')) ?>"
                     data-sidebar-deadlines-more
                     data-collapse-label="<?= e(__('nav.all_deadlines')) ?>"
-                    hidden
-                ></a>
+                    <?= $sidebarMore > 0 ? '' : 'hidden' ?>
+                ><?= $sidebarMore > 0 ? e(__('deadlines.sidebar_more', ['count' => (string) $sidebarMore])) : '' ?></a>
             </section>
         <?php endif; ?>
 
