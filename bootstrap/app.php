@@ -724,7 +724,8 @@ $app->bind(AuditController::class, fn (App $a) => new AuditController(
 $app->bind(AddonController::class, fn (App $a) => new AddonController(
     $a->get(View::class),
     $a->get(AddonManager::class),
-    $a->get(LicenseService::class)
+    $a->get(LicenseService::class),
+    $a->get(AddonCatalogueService::class)
 ));
 
 if (function_exists('socly_register_fatal_error_page')) {
