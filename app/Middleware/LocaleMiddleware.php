@@ -49,7 +49,20 @@ final class LocaleMiddleware
             ?? $request->input('locale')
             ?? '');
 
-        if (in_array($requested, self::ALLOWED, true)) {
+        // The PDF builder page submits the language of the sheet (`pdf_lang`) on the document
+        // URL itself: it must not be taken for the interface switch and stick in the session.
+        $pdfBuild = (string) ($request->input('pdf_build') ?? '') === '1';
+
+        if ($pdfBuild) {
+            $locale = $this->resolveStoredLocale();
+            $documentLocale = (string) ($request->input('pdf_lang') ?? '');
+            foreach ([$documentLocale, $requested] as $candidate) {
+                if (in_array($candidate, self::ALLOWED, true)) {
+                    $locale = $candidate;
+                    break;
+                }
+            }
+        } elseif (in_array($requested, self::ALLOWED, true)) {
             $_SESSION['locale'] = $requested;
             $locale = $requested;
         } else {

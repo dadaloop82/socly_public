@@ -1,6 +1,6 @@
 {
-    "version": "1.17.47",
-    "released_at": "2026-12-30T13:00:51+00:00",
+    "version": "1.17.49",
+    "released_at": "2026-12-30T13:19:54+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -10,13 +10,13 @@
         "**Lingua e sezioni del verbale**: nel passo finale della creazione del verbale si sceglie la lingua del PDF e quali sezioni stampare (presenze e quorum, ordine del giorno ed esiti, note, chiusura, firme); il documento…",
         "**Importazione manuale delle fatture elettroniche nell'add-on Agenzia delle Entrate**: la pagina dell'add-on ha due schede, «Importazione dal sito AdE» (estensione Chrome) e «Importazione manuale». La scheda manuale è…",
         "**Bottoni di testa con l'etichetta, non più la sola icona**: «Esporta PDF», «Scarica il modello», «Scarica il report» e gli altri comandi in testa alle pagine dicono cosa fanno invece di mostrare un foglio o una freccia.",
+        "**La lingua scelta per un PDF non cambia più quella dell'interfaccia**: nel builder dei documenti la lingua del foglio viaggiava come `lang=` sulla stessa URL della pagina e il middleware della lingua la scambiava per…",
         "**Wizard di configurazione — il browser non chiede più «Vuoi uscire dal sito?» a ogni passaggio**: il modulo del wizard porta la protezione «modifiche non salvate» delle form dell’app, ma il wizard salva il passaggio …",
         "**Edizione desktop — installazione Linux di nuovo utilizzabile**: da 1.17.29 il runtime Linux veniva dalla build static-php-cli `bulk`, che porta Swoole al posto di `pdo_sqlite`: manca `PDO::sqliteCreateFunction()`, l…",
         "**Voci «Acquista» degli add-on anche senza estensione `sodium`**: il catalogo firmato (Ed25519) non veniva verificato nei runtime senza `sodium` (build desktop `common` e Windows `spc-max`), quindi nella barra lateral…",
         "**Reset della configurazione associativa — nessun errore più nel log**: la pulizia cancellava anche da una tabella `association_officers` che la migrazione 005 ha sostituito con `association_roles`/`association_people…",
         "**Backup automatico — messaggio corretto**: il launcher salta il backup se ne esiste già uno nelle ultime 24 ore, ma scriveva «Today’s backup is already saved» anche quando il backup in cartella era di ieri; ora dice …",
         "**«Dati del decreto» — modulo in ordine**: nel preventivo i due moduli del decreto stavano su griglie diverse (il primo su quattro colonne che si allargavano a riempire, il secondo su tre), così «Quota volontari (%)» …",
-        "**Movimenti :year fuori dal preventivo — segni e colori**: la colonna **Effettivo** stampava gli importi senza segno e tutti dello stesso colore, così entrate e uscite fuori dal preventivo si assomigliavano. Ora l’**e…",
-        "**Schede dei preventivi nell’elenco (Preventivo)**: le schede dell’anno sono affiancate ma di altezza diversa — quella dell’anno in corso non ha il blocco del decreto — e gli elementi si sparpagliavano: le cifre scend…"
+        "**Movimenti :year fuori dal preventivo — segni e colori**: la colonna **Effettivo** stampava gli importi senza segno e tutti dello stesso colore, così entrate e uscite fuori dal preventivo si assomigliavano. Ora l’**e…"
     ]
 }

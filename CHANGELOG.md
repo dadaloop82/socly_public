@@ -39,6 +39,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **La lingua scelta per un PDF non cambia più quella dell'interfaccia**: nel builder dei documenti
+  la lingua del foglio viaggiava come `lang=` sulla stessa URL della pagina e il middleware della
+  lingua la scambiava per il cambio di lingua dell'interfaccia, tenendola in sessione: dopo un
+  rendiconto generato in tedesco l'app restava in tedesco anche con «Lingua predefinita» su
+  italiano, finché non si svuotava la sessione. Ora il builder manda `pdf_lang`: la lingua del
+  documento vale solo per quella stampa e l'interfaccia resta quella dell'utente (i vecchi link con
+  `?pdf_build=1&lang=…` funzionano ancora e non toccano più la sessione).
 - **Wizard di configurazione — il browser non chiede più «Vuoi uscire dal sito?» a ogni passaggio**:
   il modulo del wizard porta la protezione «modifiche non salvate» delle form dell’app, ma il
   wizard salva il passaggio con un invio programmatico (dopo aver annullato l’evento di invio):

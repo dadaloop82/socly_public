@@ -254,7 +254,8 @@ final class PdfBuilder
 
     /**
      * Standalone builder page: same document URL, submitted with `pdf_build=1` plus the chosen
-     * `lang` and `pdf_sections[]`.
+     * `pdf_lang` and `pdf_sections[]`. The document language travels as `pdf_lang` so it is never
+     * confused with the interface switch (`lang`).
      *
      * @param list<array{key:string,label:string,group:string}> $sections
      */
@@ -263,7 +264,7 @@ final class PdfBuilder
         $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
         $path = (string) (parse_url($uri, PHP_URL_PATH) ?: '');
         parse_str((string) (parse_url($uri, PHP_URL_QUERY) ?: ''), $params);
-        foreach (['pdf_build', 'pdf_sections', 'lang', 'locale'] as $drop) {
+        foreach (['pdf_build', 'pdf_sections', 'pdf_lang', 'lang', 'locale'] as $drop) {
             unset($params[$drop]);
         }
         $locale = self::locale();
@@ -316,7 +317,7 @@ final class PdfBuilder
             <div class="pb-grid">
                 <?php foreach (self::LANGUAGES as $code => $label): ?>
                     <label class="pb-option">
-                        <input type="radio" name="lang" value="<?= e($code) ?>" <?= $code === $locale ? 'checked' : '' ?>>
+                        <input type="radio" name="pdf_lang" value="<?= e($code) ?>" <?= $code === $locale ? 'checked' : '' ?>>
                         <span><?= e($label) ?></span>
                     </label>
                 <?php endforeach; ?>
