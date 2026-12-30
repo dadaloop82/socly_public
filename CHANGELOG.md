@@ -72,7 +72,9 @@ every 100 patches bump the series, and each bump is published to this rep come o
   la scelta diventa un abbinamento «Scelto a mano» e si annulla con «Annulla scelta». Quando il
   movimento compatibile è uno solo la fattura non è più «ambigua» ma una proposta come le altre — se
   la somiglianza è bassa lo dice l'avviso «somiglianza bassa» — e il movimento già proposto alla
-  fattura ha sempre il suo «Abbina», anche quando cade fuori dai ±15 giorni. Se la fattura ha già un
+  fattura ha sempre il suo «Abbina», anche quando cade fuori dai ±15 giorni (tranne quando l'importo è
+  palesemente un altro: lì il picker lo segnala e al posto di «Abbina» c'è «Elimina abbinamento»). Se
+  la fattura ha già un
   movimento il pulsante dice «Mostra il movimento» (non più «Abbina») e apre la fattura con il
   movimento abbinato in cima: data, importo, descrizione, beneficiario, numero fattura e «Annulla
   abbinamento». Il passo di
@@ -105,6 +107,16 @@ every 100 patches bump the series, and each bump is published to this rep come o
   l’eliminazione, il cambio di stato e l’abbinamento con un movimento funzionano e registrano chi li
   ha fatti. Un controllo automatico di rilascio verifica che ogni metodo chiamato dai moduli esista
   davvero, così l’errore non può ripresentarsi in silenzio.
+- **Abbinamento proposto a una fattura di importo completamente diverso: niente «Abbina», si elimina**:
+  nell'add-on Fatture Agenzia delle Entrate una fattura da 2.000 € poteva ritrovarsi abbinata a un
+  movimento da 87 € perché il numero della fattura combaciava solo in parte. Ora un numero parziale non
+  basta più a giustificare un importo diverso (stessa soglia dell'avviso «importo diverso»): quel
+  movimento non viene proposto né dalla ricerca automatica né dall'elenco manuale, e quando la proposta
+  sbagliata è già in elenco il picker lo dice in rosso (data, importo del movimento e importo della
+  fattura) e al posto di «Abbina» offre «Elimina abbinamento»: la fattura resta senza movimento, il
+  movimento torna libero e alla conferma la fattura viene archiviata da sola. La proposta eliminata
+  finisce tra quelle senza movimento con l'etichetta «Abbinamento eliminato» e si può riportare indietro
+  con «Ripristina proposta» (Fatture Agenzia delle Entrate 2.6.0).
 - **Il documento della fattura arriva sul movimento abbinato**: abbinando una fattura dell'Agenzia
   delle Entrate il movimento riceveva i campi (numero, data, titolo, beneficiario) ma non il
   documento: il PDF di una fattura elettronica è un file a sé e nell'importazione manuale arriva
