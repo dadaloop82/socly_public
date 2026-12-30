@@ -46,6 +46,8 @@ final class AddonCatalogueService
     private const FRESH_SECONDS = 3600;
     /** After a failed round-trip (socly.it down, signature rejected) wait this long to retry. */
     private const RETRY_SECONDS = 900;
+    /** Same throttle for the offer page, which revalidates on every visit (shorter: texts change). */
+    private const OFFER_RETRY_SECONDS = 300;
     /** A verified copy older than this is not trusted anymore (hide the entries). */
     private const STALE_SECONDS = 604800;
 
@@ -60,26 +62,57 @@ final class AddonCatalogueService
     /**
      * Verified catalogue (`v`, `generated_at`, `addons` keyed by add-on id). A previously
      * verified copy stays usable for a week while socly.it is unreachable; after that the
-     * entries are hidden instead of being served stale.
+     * entries are hidden instead of being served stale. The sidebar list revalidates at most
+     * once an hour; the offer page calls refresh() instead (see below).
      *
      * @return array<string,mixed>|null
      */
     public function catalogue(): ?array
+    {
+        return $this->resolve(self::FRESH_SECONDS, self::RETRY_SECONDS);
+    }
+
+    /**
+     * Revalidate against socly.it and return the catalogue, ignoring the hourly window: the
+     * offer page must show the texts the site admin published now, not a copy from an hour
+     * ago. A failing site is still throttled (OFFER_RETRY_SECONDS), so an offline
+     * installation never waits for a timeout on every page view.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function refresh(): ?array
+    {
+        $this->resolved = false;
+        $this->memo = null;
+
+        return $this->resolve(0, self::OFFER_RETRY_SECONDS);
+    }
+
+    /**
+     * Verified catalogue with two windows: inside `$freshSeconds` the stored copy is returned
+     * without touching the network; after a failed round-trip the next attempt waits
+     * `$retrySeconds`. A successful round-trip (fresh `SET_CATALOGUE_AT`) is never throttled.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function resolve(int $freshSeconds, int $retrySeconds): ?array
     {
         if ($this->resolved) {
             return $this->memo;
         }
         $this->resolved = true;
         $cached = $this->cachedCatalogue();
-        $age = $cached !== null ? time() - (int) $this->settings->get(self::SET_CATALOGUE_AT, 0) : PHP_INT_MAX;
-        if ($cached !== null && $age < self::FRESH_SECONDS) {
+        $fetchedAt = (int) $this->settings->get(self::SET_CATALOGUE_AT, 0);
+        $age = $cached !== null ? time() - $fetchedAt : PHP_INT_MAX;
+        if ($cached !== null && $age < $freshSeconds) {
             return $this->memo = $cached;
         }
-        // Same throttle as the add-on update check: after a failed round-trip wait
-        // RETRY_SECONDS before calling socly.it again, so an unreachable site never adds
-        // its timeout to every page render.
+        // Same throttle as the add-on update check: only a failing site (last attempt left no
+        // verified copy) waits `$retrySeconds` before being called again, so an unreachable
+        // socly.it never adds its timeout to every page render.
         $triedAt = (int) $this->settings->get(self::SET_CATALOGUE_TRY, 0);
-        if ($triedAt <= 0 || (time() - $triedAt) >= self::RETRY_SECONDS) {
+        $lastAttemptFailed = $triedAt > $fetchedAt;
+        if (!$lastAttemptFailed || (time() - $triedAt) >= $retrySeconds) {
             $this->settings->set(self::SET_CATALOGUE_TRY, (string) time());
             $fresh = $this->fetchCatalogue();
             if ($fresh !== null) {
@@ -217,7 +250,9 @@ final class AddonCatalogueService
         if ($url === '') {
             return null;
         }
-        $target = $url . (str_contains($url, '?') ? '&' : '?') . 'action=catalogue';
+        // Cache-buster: socly.it answers `Cache-Control: public, max-age=600`, a proxy in front
+        // of it would hand back a ten-minute-old catalogue on every retry of `refresh()`.
+        $target = $url . (str_contains($url, '?') ? '&' : '?') . 'action=catalogue&_=' . time();
         $body = $this->get($target);
         if ($body === null) {
             return null;
@@ -265,7 +300,7 @@ final class AddonCatalogueService
                 return null;
             }
             curl_setopt_array($ch, [
-                CURLOPT_HTTPHEADER => ['Accept: application/json'],
+                CURLOPT_HTTPHEADER => ['Accept: application/json', 'Cache-Control: no-cache'],
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_CONNECTTIMEOUT => 4,
                 CURLOPT_TIMEOUT => 8,
@@ -284,7 +319,7 @@ final class AddonCatalogueService
         $context = stream_context_create([
             'http' => [
                 'method' => 'GET',
-                'header' => "Accept: application/json\r\n",
+                'header' => "Accept: application/json\r\nCache-Control: no-cache\r\n",
                 'timeout' => 8,
             ],
         ]);

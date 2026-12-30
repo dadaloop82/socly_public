@@ -94,14 +94,26 @@ final class AddonController extends BaseController
 
     /**
      * Offer page of an add-on that is not owned yet. Title, image, texts, price and purchase
-     * links come only from the signed catalogue published by socly.it: without a verified
-     * catalogue there is no page at all, so the entry can never invent a way to buy.
+     * links come only from the signed catalogue published by socly.it, and the catalogue is
+     * revalidated on every visit: what the site admin published is what the visitor reads.
+     * Without a verified catalogue the page does not invent anything: it simply points to
+     * socly.it for details and purchase.
      */
     public function offer(Request $request, string $id): void
     {
+        if (in_array($id, $this->license->licensedAddonIds(), true)) {
+            // Licensed: nothing to buy here, the add-on lives in Settings → Add-ons.
+            redirect('/settings/addons');
+        }
+        $this->catalogue->refresh();
         $entry = $this->catalogue->entry($id);
         if ($entry === null) {
-            $this->render('errors/404');
+            // No verified catalogue (offline, refused signature) or add-on not published yet:
+            // the visitor gets a plain page pointing at socly.it instead of a 404.
+            $this->render('addons/offer_unavailable', [
+                'title' => __('addon_offer.unavailable_title'),
+                'site_url' => socly_site_url() . '/#addons',
+            ]);
 
             return;
         }
@@ -111,10 +123,6 @@ final class AddonController extends BaseController
             $this->render('errors/403');
 
             return;
-        }
-        if (in_array($id, $this->license->licensedAddonIds(), true)) {
-            // Licensed: nothing to buy here, the add-on lives in Settings → Add-ons.
-            redirect('/settings/addons');
         }
         $locale = app('translator')->getLocale();
         $offer = is_array($entry['offer'] ?? null) ? $entry['offer'] : [];
@@ -148,6 +156,7 @@ final class AddonController extends BaseController
                 'footer' => localized($offer['footer'] ?? '', $locale),
             ],
             'buttons' => $buttons,
+            'site_url' => socly_site_url() . '/#addons',
         ]);
     }
 

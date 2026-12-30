@@ -27,8 +27,13 @@
 /** @var string $min_core */
 /** @var array{image:string,price:string,title:string,premise:string,body:string,footer:string} $offer */
 /** @var list<array{url:string,label:string}> $buttons */
+/** @var string $site_url */
 $offer = is_array($offer ?? null) ? $offer : [];
 $buttons = is_array($buttons ?? null) ? $buttons : [];
+$siteUrl = trim((string) ($site_url ?? ''));
+if ($siteUrl === '' || preg_match('#^https?://#i', $siteUrl) !== 1) {
+    $siteUrl = 'https://socly.it/';
+}
 $offerTitle = trim((string) ($offer['title'] ?? '')) !== '' ? (string) $offer['title'] : (string) $title;
 $offerPrice = trim((string) ($offer['price'] ?? '')) !== ''
     ? (string) $offer['price']
@@ -78,6 +83,9 @@ $offerPrice = trim((string) ($offer['price'] ?? '')) !== ''
         <?php else: ?>
             <div class="alert alert-warn">
                 <span class="alert-body"><?= e(__('addon_offer.no_link')) ?></span>
+            </div>
+            <div class="addon-offer-actions">
+                <a class="btn" href="<?= e($siteUrl) ?>" target="_blank" rel="noopener noreferrer"><?= e(__('addon_offer.site_cta')) ?></a>
             </div>
         <?php endif; ?>
         <?php if (can('addons.manage')): ?>

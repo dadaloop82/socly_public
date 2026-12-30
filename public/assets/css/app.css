@@ -615,21 +615,6 @@ html.is-app-busy body {
 }
 .nav a.nav-addon:hover .nav-addon-version,
 .nav a.nav-addon.active .nav-addon-version { opacity: 0.85; }
-/* Add-on on sale but not owned yet: the entry opens the offer page. */
-.nav a.nav-addon.nav-addon-locked .nav-addon-badge {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 0.05rem 0.42rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--brand-accent) 16%, transparent);
-  color: var(--brand-accent-ink);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.nav a.nav-addon.nav-addon-locked:hover .nav-addon-badge { background: color-mix(in srgb, var(--brand-accent) 26%, transparent); }
 .nav a .nav-icon {
   flex: 0 0 auto;
   width: 1.15rem;
@@ -671,7 +656,6 @@ html.is-app-busy body {
   .app-shell.is-sidebar-rail .sidebar-deadlines,
   .app-shell.is-sidebar-rail .sidebar-update,
   .app-shell.is-sidebar-rail .nav-addon-version,
-  .app-shell.is-sidebar-rail .nav-addon-badge,
   .app-shell.is-sidebar-rail .nav-history-version { display: none; }
   .app-shell.is-sidebar-rail .nav-text,
   .app-shell.is-sidebar-rail .nav-history > span {

@@ -93,6 +93,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Add-on non acquistati: la pagina mostra sempre i testi aggiornati e nel menu sparisce «Acquista»**:
+  la voce dell'add-on in vendita nel menu di sinistra non porta più l'etichetta «Acquista» (resta una
+  voce come le altre); aprendola, la pagina d'offerta rilegge il catalogo da socly.it a ogni visita,
+  quindi titolo, premessa, testo, immagine, prezzo e bottoni sono quelli pubblicati poco prima in
+  admin, senza attendere l'ora di cache (e senza che una cache intermedia possa servirne una copia
+  vecchia). Se il catalogo non si riesce a leggere o l'add-on non è ancora pubblicato, la pagina non
+  risponde più 404: invita ad aprire socly.it per i dettagli e l'acquisto.
 - **Nessun errore di caricamento dopo l'aggiornamento a 1.17.78**: il servizio delle previsioni del
   preventivo era stato pubblicato con qualche carattere spurio prima di `<?php`, quindi il file non
   si compilava e le pagine che lo usano (Bilanci e la scheda di un movimento) rispondevano «Si è

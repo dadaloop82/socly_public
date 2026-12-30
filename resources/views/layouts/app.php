@@ -337,7 +337,6 @@ $showVersionFooter = true;
                     <a class="nav-sub nav-addon nav-addon-locked <?= e($navActive($sub['path'])) ?>" href="<?= e(url($sub['path'])) ?>" title="<?= e($sub['label']) ?>">
                         <?= nav_icon_svg((string) $sub['icon'], 'nav-addon-icon') ?>
                         <span class="nav-text"><?= e($sub['label']) ?></span>
-                        <span class="nav-addon-badge"><?= e(__('nav.addon_buy')) ?></span>
                     </a>
                 <?php endforeach; ?>
                 <?php if (($item['key'] ?? '') === 'treasury' && can('treasury.view')): ?>
@@ -362,7 +361,6 @@ $showVersionFooter = true;
                 <a class="nav-addon nav-addon-locked <?= e($navActive($item['path'])) ?>" href="<?= e(url($item['path'])) ?>" title="<?= e($item['label']) ?>">
                     <?= nav_icon_svg((string) $item['icon'], 'nav-addon-icon') ?>
                     <span class="nav-text"><?= e($item['label']) ?></span>
-                    <span class="nav-addon-badge"><?= e(__('nav.addon_buy')) ?></span>
                 </a>
             <?php endforeach; ?>
             <?php if (can('members.view')): ?>
