@@ -11,6 +11,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Anteprima dei documenti dentro la pagina, con l'XML che si legge come fattura**: nell'add-on
+  Fatture Agenzia delle Entrate il nome di ogni file caricato è il collegamento all'anteprima, che
+  si apre in un popup dentro la pagina (non più in una scheda nuova) e si chiude con «Chiudi», con
+  Esc o cliccando fuori. L'XML di una fattura elettronica non si vede più come testo: viene
+  rappresentato come fattura secondo lo schema FatturaPA (cedente e cessionario, dati generali,
+  righe, riepilogo IVA, pagamento, allegati) con il collegamento per scaricare il file originale.
+  Lo stesso popup vale per i documenti delle fatture già archiviate.
 - **Ricerca per controparte nel libro cassa**: il filtro «Controparte» è sempre visibile accanto alla
   ricerca generale e lavora sul testo libero del beneficiario o sul nome del socio collegato, parola
   per parola («rossi mario» trova «Mario Rossi»); il filtro esatto dentro «Filtri» resta per i
@@ -42,6 +49,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il
+  passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o
+  data del movimento non tornano), poi gli abbinamenti proposti (più movimenti compatibili), infine
+  le fatture senza movimento; alla conferma vengono applicati tutti gli abbinamenti proposti e le
+  fatture «Già assegnata» restano come sono. I bottoni di ogni passo (indietro, avanti, conferma)
+  stanno in cima al passo e non più in fondo (Fatture Agenzia delle Entrate 2.4.0).
 - **Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più
   dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti»,
   subito dopo «Consuntivo», con un blocco per ogni anno, quanti decreti servono e per ciascuno la
@@ -55,6 +68,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Una fattura è una riga sola, anche se arriva in XML e PDF**: nell'importazione manuale il PDF e
+  l'XML della stessa fattura (o la stessa fattura caricata due volte) sono raggruppati in una sola
+  scheda con tutti i suoi documenti, che vengono archiviati sulla stessa fattura: non nascono più
+  due fatture né due righe negli abbinamenti. Il raggruppamento confronta il numero normalizzato e
+  la data, e unisce i file anche quando il PDF non riporta la data (Fatture Agenzia delle Entrate
+  2.4.0).
 - **Caricamento delle fatture: il caricamento a mano non si ferma più al secondo documento**: con
   una selezione grande (centinaia di PDF) la lettura si interrompeva con «Connessione interrotta
   durante la lettura: ricarica i file.» e andava ricominciata da capo. La causa era il confronto con
@@ -179,6 +198,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il
+  passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o
+  data del movimento non tornano), poi gli abbinamenti proposti (più movimenti compatibili), infine
+  le fatture senza movimento; alla conferma vengono applicati tutti gli abbinamenti proposti e le
+  fatture «Già assegnata» restano come sono. I bottoni di ogni passo (indietro, avanti, conferma)
+  stanno in cima al passo e non più in fondo (Fatture Agenzia delle Entrate 2.4.0).
 - **Quota volontari inclusa / esclusa — due bottoni**: nel riquadro del decreto (confronto
   preventivo/consuntivo) l’etichetta e il pulsante «Escludi quota volontari» diventano **due
   bottoni uguali**: quello **attivo è verde pieno** e mostra la lettura in corso, l’altro è il
@@ -220,6 +245,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Anteprima dei documenti dentro la pagina, con l'XML che si legge come fattura**: nell'add-on
+  Fatture Agenzia delle Entrate il nome di ogni file caricato è il collegamento all'anteprima, che
+  si apre in un popup dentro la pagina (non più in una scheda nuova) e si chiude con «Chiudi», con
+  Esc o cliccando fuori. L'XML di una fattura elettronica non si vede più come testo: viene
+  rappresentato come fattura secondo lo schema FatturaPA (cedente e cessionario, dati generali,
+  righe, riepilogo IVA, pagamento, allegati) con il collegamento per scaricare il file originale.
+  Lo stesso popup vale per i documenti delle fatture già archiviate.
 - **Finestra del launcher desktop in inglese, con il grande marchio SOCLY**: la finestra del
   terminale dell’edizione stand-alone (Windows e Linux, identica) apre con il grande **SOCLY**, la
   versione del programma desktop, il sito `https://socly.it` e il repository; sotto, una riga per
@@ -240,6 +272,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il
+  passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o
+  data del movimento non tornano), poi gli abbinamenti proposti (più movimenti compatibili), infine
+  le fatture senza movimento; alla conferma vengono applicati tutti gli abbinamenti proposti e le
+  fatture «Già assegnata» restano come sono. I bottoni di ogni passo (indietro, avanti, conferma)
+  stanno in cima al passo e non più in fondo (Fatture Agenzia delle Entrate 2.4.0).
 - **Prima configurazione dell’edizione desktop**: all’avvio di un’installazione senza
   configurazione si apre direttamente il wizard (`/setup`), non più la pagina di accesso con il
   pulsante «Riprendi la configurazione». Le installazioni ospitate mantengono la pagina di accesso
@@ -247,12 +285,25 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Una fattura è una riga sola, anche se arriva in XML e PDF**: nell'importazione manuale il PDF e
+  l'XML della stessa fattura (o la stessa fattura caricata due volte) sono raggruppati in una sola
+  scheda con tutti i suoi documenti, che vengono archiviati sulla stessa fattura: non nascono più
+  due fatture né due righe negli abbinamenti. Il raggruppamento confronta il numero normalizzato e
+  la data, e unisce i file anche quando il PDF non riporta la data (Fatture Agenzia delle Entrate
+  2.4.0).
 - **Aggiornamento all’avvio non visibile**: il controllo versione ora si legge nella sezione
   «Aggiornamenti» (ricerca, versione già aggiornata, download, verifica, installazione) e la
   versione appena installata viene usata da quello stesso avvio.
 
 ### Added
 
+- **Anteprima dei documenti dentro la pagina, con l'XML che si legge come fattura**: nell'add-on
+  Fatture Agenzia delle Entrate il nome di ogni file caricato è il collegamento all'anteprima, che
+  si apre in un popup dentro la pagina (non più in una scheda nuova) e si chiude con «Chiudi», con
+  Esc o cliccando fuori. L'XML di una fattura elettronica non si vede più come testo: viene
+  rappresentato come fattura secondo lo schema FatturaPA (cedente e cessionario, dati generali,
+  righe, riepilogo IVA, pagamento, allegati) con il collegamento per scaricare il file originale.
+  Lo stesso popup vale per i documenti delle fatture già archiviate.
 - **Voci «Acquista» nella barra laterale e pagina di offerta degli add-on**: gli add-on a pagamento
   messi in vendita dal catalogo ufficiale compaiono nel menu con il lucchetto e il distintivo
   «Acquista» e aprono `/addons/offer/{id}`, una pagina di offerta con titolo, premessa, testo,
@@ -570,6 +621,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il
+  passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o
+  data del movimento non tornano), poi gli abbinamenti proposti (più movimenti compatibili), infine
+  le fatture senza movimento; alla conferma vengono applicati tutti gli abbinamenti proposti e le
+  fatture «Già assegnata» restano come sono. I bottoni di ogni passo (indietro, avanti, conferma)
+  stanno in cima al passo e non più in fondo (Fatture Agenzia delle Entrate 2.4.0).
 - **Add-on: icona e voce di menù più corta** (agenzia_entrate_invoices 2.0.6,
   amazon_orders_reconciliation 1.3.1, bank_statement_import 1.6.1, board_voting 1.2.6,
   internal_forum 1.1.4, tablet_enrollment 1.0.10): ogni add-on dichiara ora la propria **icona**
@@ -646,6 +703,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il
+  passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o
+  data del movimento non tornano), poi gli abbinamenti proposti (più movimenti compatibili), infine
+  le fatture senza movimento; alla conferma vengono applicati tutti gli abbinamenti proposti e le
+  fatture «Già assegnata» restano come sono. I bottoni di ogni passo (indietro, avanti, conferma)
+  stanno in cima al passo e non più in fondo (Fatture Agenzia delle Entrate 2.4.0).
 - Maintenance SuperAdmin: the hidden account is now labelled **“SuperAdmin www.socly.it -
   Assistenza Remota”** (it was “SOCLY Platform”) in the maintenance console and in the header; the
   users row and an already-open session are refreshed automatically on the next page load, and legacy
@@ -659,6 +722,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il
+  passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o
+  data del movimento non tornano), poi gli abbinamenti proposti (più movimenti compatibili), infine
+  le fatture senza movimento; alla conferma vengono applicati tutti gli abbinamenti proposti e le
+  fatture «Già assegnata» restano come sono. I bottoni di ogni passo (indietro, avanti, conferma)
+  stanno in cima al passo e non più in fondo (Fatture Agenzia delle Entrate 2.4.0).
 - Treasury movement edit: statement excerpt opens in a zoomable popup (same UX as statement
   verify) and the on-form preview is twice as large; open ledger anomalies show the triangle
   mark next to the relevant fields with the reason on hover.
@@ -677,6 +746,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Una fattura è una riga sola, anche se arriva in XML e PDF**: nell'importazione manuale il PDF e
+  l'XML della stessa fattura (o la stessa fattura caricata due volte) sono raggruppati in una sola
+  scheda con tutti i suoi documenti, che vengono archiviati sulla stessa fattura: non nascono più
+  due fatture né due righe negli abbinamenti. Il raggruppamento confronta il numero normalizzato e
+  la data, e unisce i file anche quando il PDF non riporta la data (Fatture Agenzia delle Entrate
+  2.4.0).
 - Gestione prestiti: a settlement linked by hand to a loan now closes that loan even when it is
   dated **before** the loan. The link is kept while the register walks the movements of the
   counterparty and applied when the chosen loan opens, up to its residual and to that loan only: the
@@ -1114,6 +1189,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Una fattura è una riga sola, anche se arriva in XML e PDF**: nell'importazione manuale il PDF e
+  l'XML della stessa fattura (o la stessa fattura caricata due volte) sono raggruppati in una sola
+  scheda con tutti i suoi documenti, che vengono archiviati sulla stessa fattura: non nascono più
+  due fatture né due righe negli abbinamenti. Il raggruppamento confronta il numero normalizzato e
+  la data, e unisce i file anche quando il PDF non riporta la data (Fatture Agenzia delle Entrate
+  2.4.0).
 - Automatic crash reports no longer open GitHub issues for MySQL connection/auth failures
   (misconfigured `.env`, empty password, unreachable host) or for CLI `php -r` / stdin runs.
   `Database::isConnectionException()` no longer treats every `HY000` as a connection error
@@ -1156,6 +1237,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Anteprima dei documenti dentro la pagina, con l'XML che si legge come fattura**: nell'add-on
+  Fatture Agenzia delle Entrate il nome di ogni file caricato è il collegamento all'anteprima, che
+  si apre in un popup dentro la pagina (non più in una scheda nuova) e si chiude con «Chiudi», con
+  Esc o cliccando fuori. L'XML di una fattura elettronica non si vede più come testo: viene
+  rappresentato come fattura secondo lo schema FatturaPA (cedente e cessionario, dati generali,
+  righe, riepilogo IVA, pagamento, allegati) con il collegamento per scaricare il file originale.
+  Lo stesso popup vale per i documenti delle fatture già archiviate.
 - “Gestione controparti”: “Filtra i movimenti” (and the counterparty name) opens the counterparty's
   movements in a dialog with a bare list inside an iframe — the counterparty page stays behind the
   popup, while “Apri in Prima cassa” opens the full filtered ledger. The movement card opens in the
@@ -1285,6 +1373,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il
+  passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o
+  data del movimento non tornano), poi gli abbinamenti proposti (più movimenti compatibili), infine
+  le fatture senza movimento; alla conferma vengono applicati tutti gli abbinamenti proposti e le
+  fatture «Già assegnata» restano come sono. I bottoni di ogni passo (indietro, avanti, conferma)
+  stanno in cima al passo e non più in fondo (Fatture Agenzia delle Entrate 2.4.0).
 - The **Cost centre / project** field of a movement now names the budget **section first and then the
   line** (“Spese di gestione e funzionamento · Affitto della Sede”, with the year in front when the
   line comes from another budget), so the chosen value keeps its context even when the field is
@@ -1312,6 +1406,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Una fattura è una riga sola, anche se arriva in XML e PDF**: nell'importazione manuale il PDF e
+  l'XML della stessa fattura (o la stessa fattura caricata due volte) sono raggruppati in una sola
+  scheda con tutti i suoi documenti, che vengono archiviati sulla stessa fattura: non nascono più
+  due fatture né due righe negli abbinamenti. Il raggruppamento confronta il numero normalizzato e
+  la data, e unisce i file anche quando il PDF non riporta la data (Fatture Agenzia delle Entrate
+  2.4.0).
 - Dashboard charts were broken by the cards card: its legend options read an undefined variable and the
   exception aborted the whole chart init (every later chart stayed empty, then a second pass threw
   “Canvas is already in use”). The options now come from the dataset and a re-init destroys the chart a
