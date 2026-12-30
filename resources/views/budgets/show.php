@@ -43,14 +43,6 @@ $rowPartial = static fn (?array $row, string $sectionKey): string => view_partia
     'category_groups' => $categoryGroups,
     'currencySymbol' => $currencySymbol,
 ]);
-// Public-grant decree: admitted expense, grant awarded, volunteer quota (figurative cost).
-$decree = is_array($decree ?? null) ? $decree : \Socly\Services\BudgetService::decreeFigures($budget);
-$decreeAmount = static fn (float $value): string => number_format($value, 2, ',', '.');
-// Percentages read clean: 20 instead of 20,00 (one decimal kept when the rate has it).
-$decreeRate = static fn (float $value): string => rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',');
-// How much of the estimate the body did not recognise (negative when the decree cuts it).
-$decreePlanned = (float) ($budget['planned_expense'] ?? 0);
-$decreePrevDiff = $decreePlanned > 0 ? round((float) ($decree['admitted_expense'] ?? 0) - $decreePlanned, 2) : null;
 ?>
 <div class="page-header">
     <div class="titles">
@@ -92,123 +84,6 @@ $decreePrevDiff = $decreePlanned > 0 ? round((float) ($decree['admitted_expense'
     </div>
 </div>
 
-
-<section class="panel budget-decree" id="budget-decree">
-    <header class="panel-header">
-        <div>
-            <h2 class="section-title"><?= e(__('budget.decree_title')) ?></h2>
-            <p class="section-lede"><?= e(__('budget.decree_lede')) ?></p>
-        </div>
-    </header>
-    <?php if ($decree['has_decree']): ?>
-        <dl class="budget-decree-figures">
-            <div>
-                <dt><?= e(__('budget.decree_admitted')) ?></dt>
-                <dd>
-                    <?= e($currency->format($decree['admitted_expense'])) ?>
-                    <?php if ($decreePrevDiff !== null): ?>
-                        <span class="budget-decree-meta"><?= e(__('budget.decree_compare_prev_diff', ['amount' => ($decreePrevDiff > 0 ? '+' : '') . $currency->format($decreePrevDiff)])) ?></span>
-                    <?php endif; ?>
-                </dd>
-            </div>
-            <div>
-                <dt><?= e(__('budget.decree_grant')) ?></dt>
-                <dd>
-                    <?= e($currency->format($decree['grant_awarded'])) ?>
-                    <?php if ($decree['grant_awarded'] > 0 && $decree['admitted_expense'] > 0): ?>
-                        <span class="budget-decree-meta"><?= e(__('budget.decree_grant_share', ['percent' => $decreeRate($decree['grant_share'])])) ?></span>
-                    <?php endif; ?>
-                </dd>
-            </div>
-            <?php if ($decree['volunteer_quota_enabled']): ?>
-                <div>
-                    <dt><?= e(__('budget.decree_volunteer_quota')) ?></dt>
-                    <dd>
-                        <?= e($currency->format($decree['volunteer_quota'])) ?>
-                        <span class="budget-decree-meta"><?= e($decreeRate($decree['volunteer_quota_rate']) . '%') ?></span>
-                    </dd>
-                </div>
-                <div>
-                    <dt><?= e(__('budget.decree_admitted_net')) ?></dt>
-                    <dd><?= e($currency->format($decree['admitted_net'])) ?></dd>
-                </div>
-            <?php endif; ?>
-        </dl>
-    <?php else: ?>
-        <p class="setup-hint muted"><?= e(__('budget.decree_none')) ?></p>
-    <?php endif; ?>
-    <?php if ($canManage): ?>
-        <?php
-        $decreeBases = [
-            'admitted' => (string) __('budget.decree_volunteer_base_admitted'),
-            'planned' => (string) __('budget.decree_volunteer_base_planned'),
-        ];
-        ?>
-        <h3 class="setup-subhead"><?= e(__('budget.decree_edit')) ?></h3>
-        <form method="post" action="<?= e(url('/budgets/' . $budgetId . '/decree')) ?>" class="budget-decree-form">
-            <?= csrf_field() ?>
-            <div class="budget-decree-grid">
-                <?= field('text', [
-                    'name' => 'decree_reference',
-                    'label' => (string) __('budget.decree_reference'),
-                    'value' => (string) $decree['reference'],
-                    'placeholder' => (string) __('budget.decree_reference_placeholder'),
-                    'context' => 'setup',
-                ]) ?>
-                <?= field('date', [
-                    'name' => 'decree_date',
-                    'label' => (string) __('budget.decree_date'),
-                    'value' => (string) $decree['date'],
-                    'context' => 'setup',
-                ]) ?>
-                <?= field('text', [
-                    'name' => 'admitted_expense',
-                    'label' => (string) __('budget.decree_admitted'),
-                    'value' => $decree['admitted_expense'] > 0 ? $decreeAmount($decree['admitted_expense']) : '',
-                    'hint' => (string) __('budget.decree_admitted_hint'),
-                    'context' => 'setup',
-                    'attrs' => ['inputmode' => 'decimal', 'placeholder' => '0,00'],
-                ]) ?>
-                <?= field('text', [
-                    'name' => 'grant_awarded',
-                    'label' => (string) __('budget.decree_grant'),
-                    'value' => $decree['grant_awarded'] > 0 ? $decreeAmount($decree['grant_awarded']) : '',
-                    'hint' => (string) __('budget.decree_grant_hint'),
-                    'context' => 'setup',
-                    'attrs' => ['inputmode' => 'decimal', 'placeholder' => '0,00'],
-                ]) ?>
-            </div>
-            <div class="budget-decree-grid">
-                <?= field('checkbox', [
-                    'name' => 'volunteer_quota_enabled',
-                    'label' => (string) __('budget.decree_volunteer_enabled'),
-                    'checked' => (bool) $decree['volunteer_quota_enabled'],
-                    'context' => 'setup',
-                    'label_class' => 'checkbox-row setup-check',
-                    'wrapper_class' => 'budget-decree-volunteer-toggle',
-                ]) ?>
-                <?= field('text', [
-                    'name' => 'volunteer_quota_rate',
-                    'label' => (string) __('budget.decree_volunteer_rate'),
-                    'value' => $decree['volunteer_quota_rate'] > 0 ? $decreeAmount($decree['volunteer_quota_rate']) : '',
-                    'context' => 'setup',
-                    'attrs' => ['inputmode' => 'decimal', 'placeholder' => '0'],
-                ]) ?>
-                <?= field('select', [
-                    'name' => 'volunteer_quota_base',
-                    'label' => (string) __('budget.decree_volunteer_base'),
-                    'value' => (string) $decree['volunteer_quota_base'],
-                    'options' => $decreeBases,
-                    'include_empty' => false,
-                    'context' => 'setup',
-                ]) ?>
-            </div>
-            <div class="budget-decree-actions">
-                <button class="btn btn-sm" type="submit"><?= e(__('budget.decree_save')) ?></button>
-            </div>
-        </form>
-    <?php endif; ?>
-</section>
 
 <form
     method="post"

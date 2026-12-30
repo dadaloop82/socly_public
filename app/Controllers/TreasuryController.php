@@ -1909,6 +1909,12 @@ final class TreasuryController extends BaseController
         if (mb_strlen($beneficiary) > 190) {
             $beneficiary = mb_substr($beneficiary, 0, 190);
         }
+        // Free-text counterparty search of the visible filter bar: partial, case-insensitive, every
+        // word must hit the same counterparty (free-text beneficiary or linked member).
+        $counterparty = trim((string) preg_replace('/\s+/u', ' ', (string) $request->input('counterparty', '')));
+        if (mb_strlen($counterparty) > 190) {
+            $counterparty = mb_substr($counterparty, 0, 190);
+        }
         $beneficiaries = [];
         $rawNames = $request->input('names', []);
         if (!is_array($rawNames)) {
@@ -1974,6 +1980,7 @@ final class TreasuryController extends BaseController
             'approval' => $approval,
             'anomaly' => $anomaly,
             'beneficiary' => $beneficiary,
+            'counterparty' => $counterparty,
             'beneficiaries' => $beneficiaries,
             'no_counterparty' => (string) $request->input('no_counterparty', '') === '1' ? '1' : '',
             'ids' => $ids !== [] ? implode(',', array_values($ids)) : '',

@@ -273,6 +273,7 @@ $router->post('/treasury/import/cancel', [TreasuryCsvController::class, 'cancel'
 $router->post('/budgets/{id}/reopen', [BudgetController::class, 'reopen'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/budgets/{id}/delete', [BudgetController::class, 'destroy'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/budgets/{id}/decree', [BudgetController::class, 'saveDecree'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+$router->post('/budgets/{id}/decree/{decreeId}/delete', [BudgetController::class, 'deleteDecree'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->get('/budgets/{id}/compare', [BudgetController::class, 'compare'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->get('/budgets/{id}/rendiconto', [BudgetController::class, 'rendiconto'], 'treasury.view', ['mw.locale', 'mw.install', 'mw.auth']);
 $router->post('/budgets/withholding-f24/link', [BudgetController::class, 'linkWithholdingF24'], 'treasury.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);

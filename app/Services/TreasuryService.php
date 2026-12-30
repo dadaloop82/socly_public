@@ -1102,6 +1102,35 @@ final class TreasuryService
             }
             $where[] = 'LOWER(TRIM(m.beneficiary)) IN (' . implode(', ', $placeholders) . ')';
         }
+        // Free-text counterparty search of the filter bar: partial and case-insensitive. Every word
+        // typed must hit the same counterparty, either in the free-text beneficiary or in the name
+        // of the linked member, so “rossi mario” finds “Mario Rossi” in both shapes.
+        $counterpartySearch = trim((string) preg_replace('/\s+/u', ' ', (string) ($filters['counterparty'] ?? '')));
+        if ($counterpartySearch !== '') {
+            if (mb_strlen($counterpartySearch) > 190) {
+                $counterpartySearch = mb_substr($counterpartySearch, 0, 190);
+            }
+            $counterpartyParts = [];
+            $words = [];
+            foreach (preg_split('/\s+/u', $counterpartySearch) ?: [] as $word) {
+                if ($word !== '') {
+                    $words[] = $word;
+                }
+            }
+            if ($words !== []) {
+                $beneficiaryConds = [];
+                foreach ($words as $index => $word) {
+                    $param = 'filter_counterparty_' . $index;
+                    $params[$param] = '%' . $this->escapeLike(mb_strtolower($word)) . '%';
+                    $beneficiaryConds[] = "LOWER(COALESCE(m.beneficiary, '')) LIKE :" . $param;
+                }
+                $counterpartyParts[] = '(' . implode(' AND ', $beneficiaryConds) . ')';
+            }
+            $this->appendMemberNameSearch($counterpartySearch, $params, $counterpartyParts, 'like_counterparty_');
+            if ($counterpartyParts !== []) {
+                $where[] = '(' . implode(' OR ', $counterpartyParts) . ')';
+            }
+        }
         // Drill-down from a register row without any counterparty (no linked member and no
         // free-text beneficiary, e.g. after a member was deleted).
         if ((string) ($filters['no_counterparty'] ?? '') === '1') {
@@ -7299,7 +7328,7 @@ final class TreasuryService
      * @param array<string,mixed> $params
      * @param list<string> $parts
      */
-    private function appendMemberNameSearch(string $query, array &$params, array &$parts): void
+    private function appendMemberNameSearch(string $query, array &$params, array &$parts, string $prefix = 'like_member_'): void
     {
         $tokens = [];
         foreach (preg_split('/\s+/u', $query) ?: [] as $token) {
@@ -7316,7 +7345,7 @@ final class TreasuryService
         }
         $conditions = [];
         foreach ($tokens as $index => $token) {
-            $param = 'like_member_' . $index;
+            $param = $prefix . $index;
             $params[$param] = '%' . $this->escapeLike($token) . '%';
             $conditions[] = 'MAX(CASE WHEN mfv.value LIKE :' . $param . ' THEN 1 ELSE 0 END) = 1';
         }

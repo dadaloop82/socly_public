@@ -772,6 +772,151 @@ final class BudgetService
     }
 
     /**
+     * Estimate lines of the given budgets, split by direction: the decree form picks the line the
+     * decree refers to from here (income lines first, then expense lines).
+     *
+     * @param list<int> $budgetIds
+     * @return array<int, array{income: array<string,string>, expense: array<string,string>}>
+     */
+    public function decreeItemOptions(array $budgetIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $budgetIds),
+            static fn (int $budgetId): bool => $budgetId > 0
+        )));
+        if ($ids === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->db->fetchAll(
+            'SELECT id, budget_id, direction, label FROM budget_items
+             WHERE budget_id IN (' . implode(', ', $ids) . ')
+             ORDER BY sort_order ASC, id ASC'
+        ) as $row) {
+            $budgetId = (int) $row['budget_id'];
+            $direction = (string) ($row['direction'] ?? '') === 'income' ? 'income' : 'expense';
+            $label = trim((string) ($row['label'] ?? ''));
+            $out[$budgetId][$direction][(string) (int) $row['id']] = $label !== ''
+                ? $label
+                : ('#' . (int) $row['id']);
+        }
+
+        return array_map(
+            static fn (array $byDirection): array => [
+                'income' => $byDirection['income'] ?? [],
+                'expense' => $byDirection['expense'] ?? [],
+            ],
+            $out
+        );
+    }
+
+    /**
+     * Public-grant decrees of several budgets at once, keyed by budget id: the decrees page lists
+     * every year. Each row carries its figures and the estimate line it refers to (label + direction).
+     *
+     * @param list<int> $budgetIds
+     * @return array<int, list<array<string,mixed>>>
+     */
+    public function decreesForBudgets(array $budgetIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $budgetIds),
+            static fn (int $budgetId): bool => $budgetId > 0
+        )));
+        if ($ids === []) {
+            return [];
+        }
+        $in = implode(', ', $ids);
+        $plannedByBudget = [];
+        foreach ($this->db->fetchAll(
+            "SELECT budget_id, COALESCE(SUM(amount), 0) AS planned_expense
+             FROM budget_items WHERE direction = 'expense' AND budget_id IN ({$in})
+             GROUP BY budget_id"
+        ) as $row) {
+            $plannedByBudget[(int) $row['budget_id']] = (float) ($row['planned_expense'] ?? 0);
+        }
+        $out = [];
+        foreach ($this->db->fetchAll(
+            "SELECT d.*, i.label AS item_label, i.direction AS item_direction
+             FROM budget_decrees d
+             LEFT JOIN budget_items i ON i.id = d.budget_item_id
+             WHERE d.budget_id IN ({$in})
+             ORDER BY d.decree_date DESC, d.id DESC"
+        ) as $row) {
+            $budgetId = (int) $row['budget_id'];
+            $row['budget_id'] = $budgetId;
+            $row['budget_item_id'] = (int) ($row['budget_item_id'] ?? 0);
+            $row['figures'] = self::decreeFigures($row + [
+                'planned_expense' => $plannedByBudget[$budgetId] ?? 0.0,
+            ]);
+            $out[$budgetId][] = $row;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return list<array<string,mixed>>
+     */
+    public function decrees(int $budgetId): array
+    {
+        return $this->decreesForBudgets([$budgetId])[$budgetId] ?? [];
+    }
+
+    /**
+     * Figures of a budget summed over its decrees, in the same shape as decreeFigures() so the
+     * card, the comparison and the list read one set of keys. The volunteer quota is the sum of
+     * the per-decree quotas (each decree has its own rate and base), so the rate is a number only
+     * when every decree shares it — the label lists the distinct rates otherwise.
+     *
+     * @param list<array<string,mixed>> $decrees Rows from decrees()/decreesForBudgets().
+     * @return array<string,mixed>
+     */
+    public static function decreeSummary(array $decrees): array
+    {
+        $summary = self::decreeFigures([]);
+        $summary['decrees'] = $decrees;
+        $summary['has_decree'] = $decrees !== [];
+        if ($decrees === []) {
+            $summary['volunteer_quota_rate_label'] = '';
+
+            return $summary;
+        }
+        $admitted = 0.0;
+        $grant = 0.0;
+        $quota = 0.0;
+        $enabled = false;
+        $rates = [];
+        foreach ($decrees as $decree) {
+            $figures = is_array($decree['figures'] ?? null) ? $decree['figures'] : self::decreeFigures($decree);
+            $admitted += (float) ($figures['admitted_expense'] ?? 0);
+            $grant += (float) ($figures['grant_awarded'] ?? 0);
+            $quota += (float) ($figures['volunteer_quota'] ?? 0);
+            if (!empty($figures['volunteer_quota_enabled'])) {
+                $enabled = true;
+                $rate = round((float) ($figures['volunteer_quota_rate'] ?? 0), 2);
+                $rates[(string) $rate] = $rate;
+            }
+        }
+        $rateLabels = [];
+        foreach ($rates as $rate) {
+            $rateLabels[] = rtrim(rtrim(number_format($rate, 2, ',', '.'), '0'), ',');
+        }
+        $summary['admitted_expense'] = round($admitted, 2);
+        $summary['grant_awarded'] = round($grant, 2);
+        $summary['grant_share'] = $admitted > 0 ? round(($grant / $admitted) * 100, 1) : 0.0;
+        $summary['volunteer_quota_enabled'] = $enabled;
+        $summary['volunteer_quota_rate'] = count($rates) === 1 ? (float) array_values($rates)[0] : 0.0;
+        $summary['volunteer_quota_rate_label'] = implode(' · ', $rateLabels);
+        $summary['volunteer_quota'] = round($quota, 2);
+        $summary['admitted_net'] = round(max(0.0, $admitted - $quota), 2);
+        $summary['reference'] = count($decrees) === 1 ? (string) ($decrees[0]['decree_reference'] ?? '') : '';
+        $summary['date'] = count($decrees) === 1 ? (string) ($decrees[0]['decree_date'] ?? '') : '';
+
+        return $summary;
+    }
+
+    /**
      * Save the public-grant decree. The decree usually arrives after the estimate was approved, so
      * this stays editable on approved budgets (the estimate lines themselves stay locked).
      *
@@ -806,8 +951,36 @@ final class BudgetService
         if (!in_array($base, self::DECREE_VOLUNTEER_BASES, true)) {
             $base = 'admitted';
         }
-        $before = self::decreeFigures($budget);
+        // The line the decree refers to must belong to this budget: the comparison reads the
+        // decree amount for that line only.
+        $itemId = (int) ($input['budget_item_id'] ?? 0);
+        if ($itemId > 0) {
+            $item = $this->db->fetch(
+                'SELECT id FROM budget_items WHERE id = :id AND budget_id = :budget_id',
+                ['id' => $itemId, 'budget_id' => $id]
+            );
+            if ($item === null) {
+                return ['ok' => false, 'error' => (string) __('budget.decree_error_item')];
+            }
+        } else {
+            $itemId = 0;
+        }
+        // `decree_id` picks the row to update: 0 or missing adds a new decree, so a year can hold
+        // several of them (one per funding body or per project).
+        $decreeId = (int) ($input['decree_id'] ?? 0);
+        $existing = null;
+        if ($decreeId > 0) {
+            $existing = $this->db->fetch(
+                'SELECT * FROM budget_decrees WHERE id = :id AND budget_id = :budget_id',
+                ['id' => $decreeId, 'budget_id' => $id]
+            );
+            if ($existing === null) {
+                return ['ok' => false, 'error' => 'not_found'];
+            }
+        }
+        $before = self::decreeFigures(($existing ?? []) + ['planned_expense' => $budget['planned_expense'] ?? 0]);
         $values = [
+            'budget_item_id' => $itemId > 0 ? $itemId : null,
             'decree_reference' => $reference !== '' ? $reference : null,
             'decree_date' => $date !== '' ? $date : null,
             'admitted_expense' => $admitted > 0 ? $admitted : null,
@@ -816,18 +989,27 @@ final class BudgetService
             'volunteer_quota_rate' => $rate > 0 ? $rate : null,
             'volunteer_quota_base' => $base,
         ];
-        $this->db->update('budgets', $values, 'id = :id', ['id' => $id]);
+        if ($decreeId > 0) {
+            $this->db->update('budget_decrees', $values, 'id = :id', ['id' => $decreeId]);
+        } else {
+            $values['budget_id'] = $id;
+            $decreeId = (int) $this->db->insert('budget_decrees', $values);
+        }
         $this->audit->log(
             'budget.decree_saved',
             'budget',
             (string) $id,
             [
+                'decree_id' => $existing !== null ? (int) ($existing['id'] ?? 0) : 0,
+                'budget_item_id' => $existing !== null ? (int) ($existing['budget_item_id'] ?? 0) : 0,
                 'admitted_expense' => $before['admitted_expense'],
                 'grant_awarded' => $before['grant_awarded'],
                 'volunteer_quota_enabled' => $before['volunteer_quota_enabled'],
                 'volunteer_quota_rate' => $before['volunteer_quota_rate'],
             ],
             [
+                'decree_id' => $decreeId,
+                'budget_item_id' => $values['budget_item_id'],
                 'admitted_expense' => $values['admitted_expense'],
                 'grant_awarded' => $values['grant_awarded'],
                 'volunteer_quota_enabled' => (bool) $values['volunteer_quota_enabled'],
@@ -835,6 +1017,40 @@ final class BudgetService
             ],
             $ip
         );
+
+        return ['ok' => true, 'id' => $decreeId];
+    }
+
+    /**
+     * Remove one decree of the budget: the estimate line it refers to stays untouched.
+     *
+     * @return array{ok:bool,error?:string}
+     */
+    public function deleteDecree(int $id, int $decreeId, string $ip): array
+    {
+        $decree = $this->db->fetch(
+            'SELECT * FROM budget_decrees WHERE id = :id AND budget_id = :budget_id',
+            ['id' => $decreeId, 'budget_id' => $id]
+        );
+        if ($decree === null) {
+            return ['ok' => false, 'error' => 'not_found'];
+        }
+        $this->db->query('DELETE FROM budget_decrees WHERE id = :id', ['id' => $decreeId]);
+        $this->audit->log(
+            'budget.decree_deleted',
+            'budget',
+            (string) $id,
+            [
+                'decree_id' => $decreeId,
+                'budget_item_id' => (int) ($decree['budget_item_id'] ?? 0),
+                'decree_reference' => $decree['decree_reference'] ?? null,
+                'admitted_expense' => $decree['admitted_expense'] ?? null,
+                'grant_awarded' => $decree['grant_awarded'] ?? null,
+            ],
+            null,
+            $ip
+        );
+
         return ['ok' => true];
     }
 
@@ -899,6 +1115,25 @@ final class BudgetService
         }
 
         $itemIds = array_map(static fn (array $item): int => (int) $item['id'], $budget['items']);
+        // Public-grant decrees of the year, linked to an estimate line: for that line the actual
+        // figure is the decree amount (the grant awarded on an income line, the admitted expense on
+        // an expense line), not the sum of the bank statement movements — the funding body's own
+        // figures say how much of the grant belongs to the exercise. Several decrees on the same
+        // line add up; without a decree the line keeps its cash movements.
+        $decrees = $this->decrees($id);
+        $decreeByItem = [];
+        foreach ($decrees as $decree) {
+            $itemId = (int) ($decree['budget_item_id'] ?? 0);
+            if ($itemId < 1) {
+                continue;
+            }
+            $figures = is_array($decree['figures'] ?? null) ? $decree['figures'] : self::decreeFigures($decree);
+            $direction = (string) ($decree['item_direction'] ?? '') === 'income' ? 'income' : 'expense';
+            $amount = $direction === 'income'
+                ? (float) ($figures['grant_awarded'] ?? 0)
+                : (float) ($figures['admitted_expense'] ?? 0);
+            $decreeByItem[$itemId][$direction] = ($decreeByItem[$itemId][$direction] ?? 0.0) + $amount;
+        }
         $actuals = [];
         if ($itemIds !== [] && $fiscalYear >= 2000) {
             $in = implode(', ', array_map('intval', $itemIds));
@@ -939,7 +1174,10 @@ final class BudgetService
             foreach ($section['items'] as $item) {
                 $direction = (string) $item['direction'] === 'income' ? 'income' : 'expense';
                 $planned = (float) ($item['amount'] ?? 0);
-                $actual = (float) ($actuals[(int) $item['id']][$direction] ?? 0);
+                $cashActual = (float) ($actuals[(int) $item['id']][$direction] ?? 0);
+                $decreeActual = $decreeByItem[(int) $item['id']][$direction] ?? null;
+                // A decree linked to this line replaces the cash figure with the decree amount.
+                $actual = $decreeActual !== null ? $decreeActual : $cashActual;
                 $percent = $planned > 0 ? ($actual / $planned) * 100 : ($actual > 0 ? 100.0 : 0.0);
                 $rows[] = [
                     'id' => (int) $item['id'],
@@ -950,6 +1188,8 @@ final class BudgetService
                     'direction' => $direction,
                     'planned' => $planned,
                     'actual' => $actual,
+                    'cash_actual' => $cashActual,
+                    'decree_actual' => $decreeActual,
                     'residual' => $planned - $actual,
                     'percent' => $percent,
                     'status' => self::budgetStatus($direction, $percent),
@@ -1069,7 +1309,7 @@ final class BudgetService
             'unallocated' => $unallocated,
             'totals' => $totals,
             'alerts' => $this->overBudgetAlerts($sections),
-            'decree' => self::decreeFigures($budget),
+            'decree' => self::decreeSummary($decrees),
         ];
     }
 

@@ -112,6 +112,9 @@ $decreeGrant = (float) ($decree['grant_awarded'] ?? 0);
 $decreeQuotaEnabled = !empty($decree['volunteer_quota_enabled']);
 $decreeQuota = (float) ($decree['volunteer_quota'] ?? 0);
 $decreeQuotaRate = (float) ($decree['volunteer_quota_rate'] ?? 0);
+// The rate is a single number when every decree shares it; several decrees with different rates
+// are listed («20 · 30») and the summary carries the ready label.
+$decreeQuotaRateLabel = trim((string) ($decree['volunteer_quota_rate_label'] ?? ''));
 $decreeCash = (float) ($totals['cash_expense'] ?? 0);
 $includeQuota = !isset($include_volunteer_quota) || (bool) $include_volunteer_quota;
 // The volunteer quota is a notional cost inside the admitted expense: when the quota is counted
@@ -185,7 +188,7 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                         <?= e(__($decreeQuotaApplied
                             ? 'budget.decree_compare_ceiling_in_meta'
                             : 'budget.decree_compare_ceiling_out_meta', [
-                                'rate' => $decreePercent($decreeQuotaRate),
+                                'rate' => $decreeQuotaRateLabel !== '' ? $decreeQuotaRateLabel : $decreePercent($decreeQuotaRate),
                                 'quota' => $currency->format($decreeQuota),
                             ])) ?>
                     </span>
@@ -224,7 +227,9 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
         <?php if ($decreeQuotaApplied): ?>
             <p class="setup-hint muted">
                 <?= e(__('budget.decree_compare_quota_note', [
-                    'rate' => number_format((float) ($decree['volunteer_quota_rate'] ?? 0), 0, ',', '.'),
+                    'rate' => $decreeQuotaRateLabel !== ''
+                        ? $decreeQuotaRateLabel
+                        : number_format((float) ($decree['volunteer_quota_rate'] ?? 0), 0, ',', '.'),
                     'amount' => $currency->format($decreeQuota),
                 ])) ?>
             </p>
@@ -289,7 +294,16 @@ $decreePercent = static fn (float $value): string => rtrim(rtrim(number_format($
                             <?php endif; ?>
                         </td>
                         <td class="budget-th-amount"><?= e($currency->format((float) $item['planned'])) ?></td>
-                        <td class="budget-th-amount"><?= e($currency->format((float) $item['actual'])) ?></td>
+                        <td class="budget-th-amount">
+                            <?= e($currency->format((float) $item['actual'])) ?>
+                            <?php if (($item['decree_actual'] ?? null) !== null): ?>
+                                <div class="muted budget-compare-decree-note">
+                                    <?= e(__('budget.decree_item_actual_note', [
+                                        'cash' => $currency->format((float) ($item['cash_actual'] ?? 0)),
+                                    ])) ?>
+                                </div>
+                            <?php endif; ?>
+                        </td>
                         <td class="budget-th-amount<?= $residualClass ?>"><?= e($residualText) ?></td>
                         <td class="budget-th-progress">
                             <div class="budget-progress" data-status="<?= e($status) ?>" style="--pct: <?= e(number_format($barWidth, 1, '.', '')) ?>">

@@ -43,6 +43,14 @@ final class PdfBuilder
     private static ?array $selection = null;
 
     /**
+     * Extra checkbox groups of a document (columns of a table, which lines to print…), keyed by
+     * document and group: `pdf_<group>[]` in the query string, the chosen values only.
+     *
+     * @var array<string,array<string,list<string>>>|null
+     */
+    private static ?array $options = null;
+
+    /**
      * Every printable document with its sections. `group` splits plain sections from charts.
      *
      * @return array<string,array{title:string,sections:list<array{key:string,label:string,group:string}>}>
@@ -173,9 +181,12 @@ final class PdfBuilder
      *
      * @param list<array{key:string,label:string,group?:string}> $extra entries known only at render
      *        time (e.g. the individual organs of the officers declaration)
+     * @param list<array{key:string,label:string,hint?:string,values:array<string,string>,checked?:list<string>,scroll?:bool}>
+     *        $options extra checkbox groups (table columns, which plan lines to print…): every value
+     *        is checked by default and, without a builder submission, everything is printed.
      * @return bool true when the builder was rendered and the caller must stop (`return;`)
      */
-    public static function gate(string $doc, array $extra = []): bool
+    public static function gate(string $doc, array $extra = [], array $options = []): bool
     {
         $definition = self::documents()[$doc] ?? null;
         if ($definition === null) {
@@ -193,18 +204,60 @@ final class PdfBuilder
                 'group' => (string) ($entry['group'] ?? 'sections'),
             ];
         }
+        $optionGroups = [];
+        foreach ($options as $group) {
+            $key = (string) ($group['key'] ?? '');
+            if ($key === '') {
+                continue;
+            }
+            $values = is_array($group['values'] ?? null) ? $group['values'] : [];
+            if ($values === []) {
+                continue;
+            }
+            $optionGroups[] = [
+                'key' => $key,
+                'label' => (string) ($group['label'] ?? $key),
+                'hint' => (string) ($group['hint'] ?? ''),
+                'values' => array_map('strval', $values),
+                'checked' => is_array($group['checked'] ?? null)
+                    ? array_map('strval', $group['checked'])
+                    : array_map('strval', array_keys($values)),
+                'scroll' => !empty($group['scroll']),
+            ];
+        }
 
         if (self::confirmed()) {
             $posted = $_GET['pdf_sections'] ?? [];
             $posted = is_array($posted) ? array_map('strval', $posted) : [];
             self::$selection ??= [];
             self::$selection[$doc] = array_values(array_intersect(array_column($sections, 'key'), $posted));
+            foreach ($optionGroups as $group) {
+                $chosen = $_GET['pdf_' . $group['key']] ?? [];
+                $chosen = is_array($chosen) ? array_map('strval', $chosen) : [];
+                self::$options[$doc][$group['key']] = array_values(array_intersect(
+                    array_map('strval', array_keys($group['values'])),
+                    $chosen
+                ));
+            }
             return false;
         }
 
-        echo self::page((string) $definition['title'], $sections);
+        echo self::page((string) $definition['title'], $sections, $optionGroups);
 
         return true;
+    }
+
+    /**
+     * Whether one value of an option group must be printed: everything when the builder was not
+     * used (or the group was not offered), otherwise only the values that stayed checked.
+     */
+    public static function optionEnabled(string $doc, string $key, string $value): bool
+    {
+        $chosen = self::$options[$doc][$key] ?? null;
+        if ($chosen === null) {
+            return true;
+        }
+        return in_array((string) $value, $chosen, true);
     }
 
     /** True when the builder form was submitted (the page must render the document). */
@@ -254,18 +307,23 @@ final class PdfBuilder
 
     /**
      * Standalone builder page: same document URL, submitted with `pdf_build=1` plus the chosen
-     * `pdf_lang` and `pdf_sections[]`. The document language travels as `pdf_lang` so it is never
-     * confused with the interface switch (`lang`).
+     * `pdf_lang`, `pdf_sections[]` and the extra `pdf_<group>[]` checkbox groups. The document
+     * language travels as `pdf_lang` so it is never confused with the interface switch (`lang`).
      *
      * @param list<array{key:string,label:string,group:string}> $sections
+     * @param list<array{key:string,label:string,hint:string,values:array<string,string>,checked:list<string>,scroll:bool}> $optionGroups
      */
-    private static function page(string $title, array $sections): string
+    private static function page(string $title, array $sections, array $optionGroups = []): string
     {
         $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
         $path = (string) (parse_url($uri, PHP_URL_PATH) ?: '');
         parse_str((string) (parse_url($uri, PHP_URL_QUERY) ?: ''), $params);
-        foreach (['pdf_build', 'pdf_sections', 'pdf_lang', 'lang', 'locale'] as $drop) {
-            unset($params[$drop]);
+        // Every `pdf_*` parameter belongs to a previous builder submission: the form rebuilds them.
+        foreach (array_keys($params) as $name) {
+            $name = (string) $name;
+            if (str_starts_with($name, 'pdf_') || in_array($name, ['lang', 'locale'], true)) {
+                unset($params[$name]);
+            }
         }
         $locale = self::locale();
         $groups = ['sections' => [], 'charts' => []];
@@ -297,6 +355,11 @@ final class PdfBuilder
         .pb-actions button { font: inherit; font-weight: 600; border-radius: 10px; border: 1px solid #c9c4c0; background: #fff; color: #16181d; padding: 0.45rem 0.9rem; cursor: pointer; }
         .pb-actions .pb-primary { background: #0D6E66; border-color: #0D6E66; color: #fff; }
         .pb-hint { margin: 0.8rem 0 0; font-size: 0.8rem; color: #666; }
+        .pb-group-hint { margin: -0.15rem 0 0.55rem; font-size: 0.8rem; color: #666; }
+        .pb-group-tools { display: flex; gap: 0.4rem; margin: 0 0 0.5rem; }
+        .pb-group-tools button { font: inherit; font-size: 0.78rem; font-weight: 600; border-radius: 8px; border: 1px solid #c9c4c0; background: #fff; color: #16181d; padding: 0.2rem 0.6rem; cursor: pointer; }
+        /* Long lists (the plan lines of a whole year) scroll inside their box. */
+        .pb-scroll { max-height: 15rem; overflow-y: auto; padding-right: 0.35rem; }
     </style>
     <script src="<?= e(asset('js/pdf-builder.js')) ?>?v=<?= e($jsVersion) ?>" defer></script>
 </head>
@@ -331,6 +394,28 @@ final class PdfBuilder
                     <?php foreach ($entries as $key => $label): ?>
                         <label class="pb-option">
                             <input type="checkbox" name="pdf_sections[]" value="<?= e((string) $key) ?>" checked>
+                            <span><?= e((string) $label) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </fieldset>
+        <?php endforeach; ?>
+        <?php foreach ($optionGroups as $optionGroup): ?>
+            <fieldset data-pdf-option-group>
+                <legend><?= e($optionGroup['label']) ?></legend>
+                <?php if ($optionGroup['hint'] !== ''): ?>
+                    <p class="pb-group-hint"><?= e($optionGroup['hint']) ?></p>
+                <?php endif; ?>
+                <div class="pb-group-tools">
+                    <button type="button" data-pdf-option-all><?= e(__('pdfbuilder.select_all')) ?></button>
+                    <button type="button" data-pdf-option-none><?= e(__('pdfbuilder.select_none')) ?></button>
+                </div>
+                <div class="pb-grid<?= $optionGroup['scroll'] ? ' pb-scroll' : '' ?>">
+                    <?php foreach ($optionGroup['values'] as $value => $label): ?>
+                        <label class="pb-option">
+                            <input type="checkbox" name="pdf_<?= e($optionGroup['key']) ?>[]"
+                                   value="<?= e((string) $value) ?>" data-pdf-option
+                                   <?= in_array((string) $value, $optionGroup['checked'], true) ? 'checked' : '' ?>>
                             <span><?= e((string) $label) ?></span>
                         </label>
                     <?php endforeach; ?>

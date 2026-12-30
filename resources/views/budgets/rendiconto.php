@@ -45,11 +45,52 @@ $assocName = trim((string) ($assocName ?? '')) !== '' ? (string) $assocName : 'S
 $assocLegalCode = strtoupper(trim((string) ($assocLegalCode ?? '')));
 $assocLegalLabel = trim((string) ($assocLegalLabel ?? ''));
 $brandStyle = brand_root_style_decls($brandPrimary ?? null, $brandAccent ?? null);
-// Language + sections builder: the sheet is generated only after the operator confirms it.
-if (\Socly\Support\PdfBuilder::gate('budget_rendiconto')) {
+// Plan lines offered one by one in the builder: every line of the sheet, label + section when
+// two lines of different sections share the same label.
+$planItemOptions = [];
+$planItemLabelCounts = [];
+foreach ($sections as $planSection) {
+    foreach ((array) ($planSection['items'] ?? []) as $planItem) {
+        $planItemLabel = (string) ($planItem['label'] ?? '');
+        $planItemLabelCounts[$planItemLabel] = ($planItemLabelCounts[$planItemLabel] ?? 0) + 1;
+    }
+}
+foreach ($sections as $planSection) {
+    foreach ((array) ($planSection['items'] ?? []) as $planItem) {
+        $planItemLabel = (string) ($planItem['label'] ?? '');
+        if (($planItemLabelCounts[$planItemLabel] ?? 0) > 1) {
+            $planItemLabel .= ' · ' . (string) ($planSection['title'] ?? '');
+        }
+        $planItemOptions[(string) (int) ($planItem['id'] ?? 0)] = $planItemLabel;
+    }
+}
+// Language + sections builder: the sheet is generated only after the operator confirms it. Two
+// extra groups travel with it: the columns printed on the income rows (Preventivo / Consuntivo /
+// Residuo) and which plan lines to print (all of them by default).
+if (\Socly\Support\PdfBuilder::gate('budget_rendiconto', [], [
+    [
+        'key' => 'income_cols',
+        'label' => (string) __('pdfbuilder.opt_income_columns'),
+        'hint' => (string) __('pdfbuilder.opt_income_columns_hint'),
+        'values' => [
+            'planned' => (string) __('budget.planned'),
+            'actual' => (string) __('budget.actual'),
+            'residual' => (string) __('budget.residual'),
+        ],
+    ],
+    [
+        'key' => 'items',
+        'label' => (string) __('pdfbuilder.opt_plan_items'),
+        'hint' => (string) __('pdfbuilder.opt_plan_items_hint'),
+        'values' => $planItemOptions,
+        'scroll' => true,
+    ],
+])) {
     return;
 }
 $pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('budget_rendiconto', $section);
+$incomeCol = static fn (string $col): bool => \Socly\Support\PdfBuilder::optionEnabled('budget_rendiconto', 'income_cols', $col);
+$itemShown = static fn (int $itemId): bool => \Socly\Support\PdfBuilder::optionEnabled('budget_rendiconto', 'items', (string) $itemId);
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(app_locale()) ?>">
@@ -160,24 +201,57 @@ $pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('
 
     <?php if ($pdf('plan')): ?>
     <?php foreach ($sections as $section): ?>
+        <?php
+        // Lines kept for the print: the builder can leave some out (all of them by default).
+        $sectionItems = array_values(array_filter(
+            (array) ($section['items'] ?? []),
+            static fn (array $item): bool => $itemShown((int) ($item['id'] ?? 0))
+        ));
+        if ($sectionItems === []) {
+            continue;
+        }
+        // The column choice (Preventivo / Consuntivo / Residuo) belongs to the income rows: a
+        // section with any expense row keeps all three columns, so the table stays aligned.
+        $sectionHasExpense = false;
+        foreach ($sectionItems as $sectionItem) {
+            if ((string) ($sectionItem['direction'] ?? '') !== 'income') {
+                $sectionHasExpense = true;
+                break;
+            }
+        }
+        $showPlanned = $sectionHasExpense || $incomeCol('planned');
+        $showActual = $sectionHasExpense || $incomeCol('actual');
+        $showResidual = $sectionHasExpense || $incomeCol('residual');
+        // Section totals follow the printed lines: hidden rows are not in the printed sum.
+        $sectionPlannedNeed = 0.0;
+        $sectionActualNeed = 0.0;
+        foreach ($sectionItems as $sectionItem) {
+            $sectionSign = (string) ($sectionItem['direction'] ?? '') === 'income' ? -1 : 1;
+            $sectionPlannedNeed += $sectionSign * (float) ($sectionItem['planned'] ?? 0);
+            $sectionActualNeed += $sectionSign * (float) ($sectionItem['actual'] ?? 0);
+        }
+        $sectionPlannedNeed = round($sectionPlannedNeed, 2);
+        $sectionActualNeed = round($sectionActualNeed, 2);
+        $sectionResidualNeed = round($sectionPlannedNeed - $sectionActualNeed, 2);
+        ?>
         <h2><?= e((string) ($section['title'] ?? '')) ?></h2>
         <table>
             <thead>
             <tr>
                 <th><?= e(__('budget.item_label')) ?></th>
-                <th class="num"><?= e(__('budget.planned')) ?></th>
-                <th class="num"><?= e(__('budget.actual')) ?></th>
-                <th class="num"><?= e(__('budget.residual')) ?></th>
+                <?php if ($showPlanned): ?><th class="num"><?= e(__('budget.planned')) ?></th><?php endif; ?>
+                <?php if ($showActual): ?><th class="num"><?= e(__('budget.actual')) ?></th><?php endif; ?>
+                <?php if ($showResidual): ?><th class="num"><?= e(__('budget.residual')) ?></th><?php endif; ?>
                 <th><?= e(__('budget.evidence')) ?></th>
             </tr>
             </thead>
             <tbody>
-            <?php foreach ($section['items'] as $item): ?>
+            <?php foreach ($sectionItems as $item): ?>
                 <tr>
                     <td><?= e((string) $item['label']) ?></td>
-                    <td class="num"><?= e($currency->format((float) $item['planned'])) ?></td>
-                    <td class="num"><?= e($currency->format((float) $item['actual'])) ?></td>
-                    <td class="num"><?= e($currency->format((float) $item['residual'])) ?></td>
+                    <?php if ($showPlanned): ?><td class="num"><?= e($currency->format((float) $item['planned'])) ?></td><?php endif; ?>
+                    <?php if ($showActual): ?><td class="num"><?= e($currency->format((float) $item['actual'])) ?></td><?php endif; ?>
+                    <?php if ($showResidual): ?><td class="num"><?= e($currency->format((float) $item['residual'])) ?></td><?php endif; ?>
                     <td class="evidence">
                         <?php $rows = $evidence[(int) $item['id']] ?? []; ?>
                         <?php if ($rows === []): ?>
@@ -201,9 +275,9 @@ $pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('
             <?php endforeach; ?>
             <tr class="section-total">
                 <td><?= e(__('budget.section_total_row')) ?></td>
-                <td class="num"><?= e($currency->format((float) ($section['planned_need'] ?? 0))) ?></td>
-                <td class="num"><?= e($currency->format((float) ($section['actual_need'] ?? 0))) ?></td>
-                <td class="num"><?= e($currency->format((float) ($section['residual_need'] ?? 0))) ?></td>
+                <?php if ($showPlanned): ?><td class="num"><?= e($currency->format($sectionPlannedNeed)) ?></td><?php endif; ?>
+                <?php if ($showActual): ?><td class="num"><?= e($currency->format($sectionActualNeed)) ?></td><?php endif; ?>
+                <?php if ($showResidual): ?><td class="num"><?= e($currency->format($sectionResidualNeed)) ?></td><?php endif; ?>
                 <td></td>
             </tr>
             </tbody>
@@ -272,6 +346,9 @@ $pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('
     $evidenceCount = 0;
     foreach ($sections as $sectionRow) {
         foreach ((array) ($sectionRow['items'] ?? []) as $itemRow) {
+            if (!$itemShown((int) ($itemRow['id'] ?? 0))) {
+                continue;
+            }
             $evidenceCount += count($evidence[(int) ($itemRow['id'] ?? 0)] ?? []);
         }
     }
@@ -300,6 +377,10 @@ $pdf = static fn (string $section): bool => \Socly\Support\PdfBuilder::enabled('
                 <?php
                 $sectionRows = [];
                 foreach ((array) ($sectionRow['items'] ?? []) as $itemRow) {
+                    // A line left out of the plan table leaves its documents out of the annex too.
+                    if (!$itemShown((int) ($itemRow['id'] ?? 0))) {
+                        continue;
+                    }
                     $itemEvidence = $evidence[(int) ($itemRow['id'] ?? 0)] ?? [];
                     if ($itemEvidence !== []) {
                         $sectionRows[] = ['label' => (string) ($itemRow['label'] ?? ''), 'rows' => $itemEvidence];

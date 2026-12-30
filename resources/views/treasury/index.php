@@ -66,6 +66,7 @@ $filterRunts = (string) ($filters['runts_line'] ?? '');
 $filterApproval = (string) ($filters['approval'] ?? '');
 $filterAnomaly = (string) ($filters['anomaly'] ?? '');
 $filterBeneficiary = (string) ($filters['beneficiary'] ?? '');
+$filterCounterparty = (string) ($filters['counterparty'] ?? '');
 $filterAmountFrom = (string) ($filters['amount_from'] ?? '');
 $filterAmountTo = (string) ($filters['amount_to'] ?? '');
 // “Mostra questi movimenti” on a merge group filters by several spellings at once (`names[]`).
@@ -94,6 +95,7 @@ $hasActiveFilters = trim((string) ($search_query ?? '')) !== ''
     || $filterRunts !== ''
     || $filterApproval !== ''
     || $filterAnomaly !== ''
+    || $filterCounterparty !== ''
     || $filterBeneficiary !== ''
     || $filterBeneficiaries !== []
     || $filterNoCounterparty !== ''
@@ -104,6 +106,7 @@ $hasActiveFilters = trim((string) ($search_query ?? '')) !== ''
 // the drill-down from budgets opens the ledger already filtered).
 $pagerQuery = array_filter([
     'q' => (string) ($search_query ?? ''),
+    'counterparty' => $filterCounterparty,
     'period' => $filterPeriod,
     'direction' => $filterDirection,
     'category' => $filterCategory,
@@ -171,6 +174,9 @@ $ledgerParams = [];
 $ledgerParams['group'] = !empty($group_by_category) ? '1' : '0';
 if (trim((string) ($search_query ?? '')) !== '') {
     $ledgerParams['q'] = (string) $search_query;
+}
+if ($filterCounterparty !== '') {
+    $ledgerParams['counterparty'] = $filterCounterparty;
 }
 if ($filterDirection !== '') {
     $ledgerParams['direction'] = $filterDirection;
@@ -469,6 +475,18 @@ if ($filterYear !== '' && !isset($yearFilterOptions[$filterYear])) {
                 'context' => 'filter',
                 'placeholder' => (string) __('treasury.search_placeholder'),
                 'maxlength' => 120,
+                'attrs' => ['enterkeyhint' => 'search', 'autocomplete' => 'off'],
+            ]) ?>
+        </div>
+        <div class="members-filter-q treasury-filter-counterparty">
+            <?= field('search', [
+                'name' => 'counterparty',
+                'id' => 'treasury-counterparty',
+                'label' => (string) __('treasury.filter_counterparty'),
+                'value' => $filterCounterparty,
+                'context' => 'filter',
+                'placeholder' => (string) __('treasury.filter_counterparty_placeholder'),
+                'maxlength' => 190,
                 'attrs' => ['enterkeyhint' => 'search', 'autocomplete' => 'off'],
             ]) ?>
         </div>

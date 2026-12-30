@@ -14096,10 +14096,10 @@ tr.doc-row-editable:focus-visible {
   border-style: solid;
 }
 
-/* Ledger filters: one row on desktop — search + period/type/month/year + advanced + grouping. */
+/* Ledger filters: one row on desktop — search + counterparty + period/type/month/year + advanced + grouping. */
 @media (min-width: 961px) {
   .treasury-filter-row {
-    grid-template-columns: minmax(11rem, 2fr) repeat(4, minmax(7rem, 1fr)) auto;
+    grid-template-columns: minmax(11rem, 2fr) minmax(10rem, 1.5fr) repeat(4, minmax(7rem, 1fr)) auto;
   }
 }
 .treasury-filter-group,
@@ -16114,12 +16114,55 @@ a.treasury-overview-year-step:focus-visible {
   background: color-mix(in srgb, var(--brand-paper) 55%, white);
 }
 .budget-decree-actions { display: flex; justify-content: flex-end; }
+/* The line the decree refers to spans two columns, the two amounts fill the row below. */
+.budget-decree-item-select,
+.budget-decree-amount { grid-column: span 2; }
+/* “Decreti” tab: one card per year, one block per decree inside it. */
+.budget-decree-list { display: grid; gap: 0.85rem; }
+.budget-decree-card { padding: 0.95rem 1.1rem 1.05rem; }
+.budget-decree-card-actions { display: flex; gap: 0.5rem; align-items: center; }
+.budget-decree-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+}
+.budget-decree-totals dt { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted, #667085); }
+.budget-decree-totals dd { margin: 0.15rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.budget-decree-items { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.6rem; }
+.budget-decree-item {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--brand-paper) 35%, white);
+}
+.budget-decree-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+.budget-decree-item-link { display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-size: 0.82rem; }
+.budget-decree-item .budget-decree-figures { margin-bottom: 0.5rem; }
+.budget-decree-item-actions { display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
+.budget-decree-edit > summary,
+.budget-decree-add > summary { list-style: none; cursor: pointer; display: inline-flex; }
+.budget-decree-edit > summary::-webkit-details-marker,
+.budget-decree-add > summary::-webkit-details-marker { display: none; }
+.budget-decree-edit[open] > form,
+.budget-decree-add[open] > form { margin-top: 0.75rem; }
+.budget-decree-add > summary { margin-bottom: 0.25rem; }
+.budget-compare-decree-note { font-size: 0.72rem; font-weight: 500; }
 @media (max-width: 960px) {
   .budget-decree-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
   .budget-decree-grid { grid-template-columns: minmax(0, 1fr); }
   .budget-decree-grid > .budget-decree-volunteer-toggle { grid-column: auto; }
+  .budget-decree-item-select,
+  .budget-decree-amount { grid-column: auto; }
 }
 .budget-card-decree {
   display: grid;

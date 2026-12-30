@@ -24,6 +24,9 @@
  * Budget — list of estimates by financial year.
  *
  * @var list<array<string,mixed>> $budgets
+ * @var array<int, list<array<string,mixed>>> $budget_decrees
+ * @var array<int, array<string,mixed>> $decree_summaries
+ * @var array<int, array{income:array<string,string>,expense:array<string,string>}> $decree_item_options
  * @var list<array<string,mixed>> $drafts
  * @var list<int> $years
  * @var int $default_year
@@ -63,7 +66,7 @@ $annualChartLayout = is_array($annual_chart_layout ?? null) ? $annual_chart_layo
 $modelDYears = is_array($model_d_years ?? null) ? $model_d_years : [];
 $modelDYear = (int) ($model_d_year ?? 0);
 $modelDReport = is_array($model_d_report ?? null) ? $model_d_report : null;
-$budgetDefaultTab = in_array((string) ($default_tab ?? ''), ['preventivo', 'consuntivo', 'model_d', 'bilancio'], true)
+$budgetDefaultTab = in_array((string) ($default_tab ?? ''), ['preventivo', 'consuntivo', 'decreti', 'model_d', 'bilancio'], true)
     ? (string) $default_tab
     : 'preventivo';
 $modelDSections = [];
@@ -104,6 +107,10 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
             <button type="button" class="dashboard-tab" role="tab" data-budget-tab="consuntivo"
                 aria-controls="budget-panel-consuntivo" aria-selected="false" tabindex="-1">
                 <?= e(__('budget.tab_consuntivo')) ?>
+            </button>
+            <button type="button" class="dashboard-tab" role="tab" data-budget-tab="decreti"
+                aria-controls="budget-panel-decreti" aria-selected="false" tabindex="-1">
+                <?= e(__('budget.tab_decreti')) ?>
             </button>
             <button type="button" class="dashboard-tab" role="tab" data-budget-tab="model_d"
                 aria-controls="budget-panel-model_d" aria-selected="false" tabindex="-1">
@@ -149,7 +156,7 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                         <?php if ($canManage): ?>
                             <?= page_action_link([
                                 'label' => (string) __('budget.decree_add'),
-                                'href' => url('/budgets/' . $budgetId) . '#budget-decree',
+                                'href' => url('/budgets') . '?tab=decreti&year=' . $fiscalYear . '#budget-decreti-' . $budgetId,
                             ]) ?>
                         <?php endif; ?>
                     </div>
@@ -169,7 +176,11 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                     </div>
                 </dl>
                 <?php
-                $decree = \Socly\Services\BudgetService::decreeFigures($row);
+                // Decrees live in their own tab (they arrive after the estimate): the card only
+                // summarises them, summed over every decree of the year.
+                $decree = is_array($decree_summaries[$budgetId] ?? null)
+                    ? $decree_summaries[$budgetId]
+                    : \Socly\Services\BudgetService::decreeSummary($budget_decrees[$budgetId] ?? []);
                 // Scarto = ceiling − cash of the year: negative when the year went past the
                 // ceiling (the admitted expense, or the part to cover in cash once volunteering
                 // is counted).
@@ -381,6 +392,17 @@ $annualCategoriesIncome = is_array($annualCategories['income'] ?? null) ? $annua
                 </div>
             </div>
         <?php endif; ?>
+    </section>
+
+    <section class="dashboard-panel" id="budget-panel-decreti" role="tabpanel" data-budget-panel="decreti" hidden>
+        <?= view_partial('budgets/_decrees_panel', [
+            'budgets' => $budgets,
+            'budget_decrees' => $budget_decrees ?? [],
+            'decree_summaries' => $decree_summaries ?? [],
+            'decree_item_options' => $decree_item_options ?? [],
+            'currency' => $currency,
+            'canManage' => $canManage,
+        ]) ?>
     </section>
 
     <section class="dashboard-panel" id="budget-panel-model_d" role="tabpanel" data-budget-panel="model_d" hidden>

@@ -77,6 +77,15 @@ final class BudgetController extends BaseController
             $requestedTab = 'bilancio';
         }
         $budgets = $this->budgets->listDocuments();
+        // “Decreti” tab: every public-grant decree of every year, each linked (when chosen) to the
+        // estimate line it refers to, plus the lines the association can pick from.
+        $decreeBudgetIds = array_map(static fn (array $row): int => (int) ($row['id'] ?? 0), $budgets);
+        $budgetDecrees = $this->budgets->decreesForBudgets($decreeBudgetIds);
+        $decreeSummaries = [];
+        foreach ($decreeBudgetIds as $decreeBudgetId) {
+            $decreeSummaries[$decreeBudgetId] = BudgetService::decreeSummary($budgetDecrees[$decreeBudgetId] ?? []);
+        }
+        $decreeItemOptions = $this->budgets->decreeItemOptions($decreeBudgetIds);
         // One budget per social year, and one open draft at a time: until the existing draft is
         // completed (approved) or deleted, the page does not propose creating another one.
         $drafts = array_values(array_filter(
@@ -105,12 +114,17 @@ final class BudgetController extends BaseController
         $defaultTab = 'preventivo';
         if ($requestedTab === 'bilancio') {
             $defaultTab = 'bilancio';
+        } elseif ($requestedTab === 'decreti') {
+            $defaultTab = 'decreti';
         } elseif ($requestedModelDYear > 0) {
             $defaultTab = 'model_d';
         }
         $this->render('budgets/index', [
             'title' => __('budget.title'),
             'budgets' => $budgets,
+            'budget_decrees' => $budgetDecrees,
+            'decree_summaries' => $decreeSummaries,
+            'decree_item_options' => $decreeItemOptions,
             'drafts' => $drafts,
             'years' => $years,
             'default_year' => $defaultYear,
@@ -218,13 +232,14 @@ final class BudgetController extends BaseController
             'category_groups' => $this->treasury->categorySelectGroups(false),
             'currency' => $this->currency,
             'canManage' => can('treasury.manage'),
-            'decree' => BudgetService::decreeFigures($budget),
         ]);
     }
 
     /**
-     * “Decreto ente pubblico”: admitted expense, grant awarded and the volunteer quota of the year.
-     * The decree arrives after the estimate is approved, so it saves on any budget status.
+     * “Decreti ente pubblico”: admitted expense, grant awarded and the volunteer quota. A year can
+     * hold several decrees (one per funding body or project), each optionally linked to the
+     * estimate line it refers to; the decree arrives after the estimate is approved, so it saves
+     * on any budget status.
      */
     public function saveDecree(Request $request, string $id): void
     {
@@ -247,7 +262,33 @@ final class BudgetController extends BaseController
             $message = (string) ($result['error'] ?? '');
             $this->flash('errors', ['decree' => $message !== '' ? $message : (string) __('budget.decree_error_amount')]);
         }
-        redirect('/budgets/' . (int) $id . '#budget-decree');
+        redirect('/budgets?tab=decreti&year=' . (int) ($budget['fiscal_year'] ?? 0) . '#budget-decreti');
+    }
+
+    /**
+     * Delete one public-grant decree of the budget: the estimate line stays untouched.
+     */
+    public function deleteDecree(Request $request, string $id, string $decreeId): void
+    {
+        require_component('treasury');
+        if (!can('treasury.manage')) {
+            http_response_code(403);
+            $this->render('errors/403');
+            return;
+        }
+        $budget = $this->budgets->find((int) $id);
+        if ($budget === null) {
+            http_response_code(404);
+            $this->render('errors/404');
+            return;
+        }
+        $result = $this->budgets->deleteDecree((int) $id, (int) $decreeId, $request->ip());
+        if (!empty($result['ok'])) {
+            $this->flash('success', __('budget.decree_deleted'));
+        } else {
+            $this->flash('errors', ['decree' => (string) __('budget.decree_error_item')]);
+        }
+        redirect('/budgets?tab=decreti&year=' . (int) ($budget['fiscal_year'] ?? 0) . '#budget-decreti');
     }
 
     public function save(Request $request, string $id): void

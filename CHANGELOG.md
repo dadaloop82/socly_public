@@ -11,11 +11,20 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Ricerca per controparte nel libro cassa**: il filtro «Controparte» è sempre visibile accanto alla
+  ricerca generale e lavora sul testo libero del beneficiario o sul nome del socio collegato, parola
+  per parola («rossi mario» trova «Mario Rossi»); il filtro esatto dentro «Filtri» resta per i
+  drill-down di «Gestione Controparti».
 - **Builder dei PDF: lingua e sezioni prima di generare**: ogni documento stampabile (rendiconto di
   preventivo, bilancio annuale, dichiarazione degli organi sociali, organigramma, libro soci, domanda di
   iscrizione, rendiconto Modello D) chiede prima la lingua del documento (italiano, tedesco, inglese) e
   quali sezioni e grafici includere: il PDF nasce già senza le parti non spuntate. Dopo «Genera PDF» si
   apre la stampa del browser; con `?pdf_build=1` si salta il builder (tutte le sezioni).
+- **Rendiconto di preventivo su misura: colonne delle entrate e voci da stampare**: nel builder del PDF
+  del piano finanziario si sceglie quali colonne stampare nelle righe di entrata (Preventivo,
+  Consuntivo, Residuo — le uscite tengono tutte e tre) e si tolgono le voci che non servono, una per
+  una; le voci escluse escono dal piano e dall'annesso dei documenti, i totali di sezione sommano solo
+  quelle stampate.
 - **Lingua e sezioni del verbale**: nel passo finale della creazione del verbale si sceglie la lingua
   del PDF e quali sezioni stampare (presenze e quorum, ordine del giorno ed esiti, note, chiusura,
   firme); il documento archiviato conserva la lingua scelta.
@@ -33,6 +42,13 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più
+  dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti»,
+  subito dopo «Consuntivo», con un blocco per ogni anno, quanti decreti servono e per ciascuno la
+  voce di preventivo a cui si riferisce. Nel confronto preventivo/consuntivo quella voce usa la cifra
+  del decreto (contributo concesso per un'entrata, spesa ammessa per un'uscita) invece dell'estratto
+  conto bancario, e la tabella lo segnala con «da decreto · cassa: …». I decreti già registrati
+  vengono migrati nella nuova tabella.
 - **Bottoni di testa con l'etichetta, non più la sola icona**: «Esporta PDF», «Scarica il modello»,
   «Scarica il report» e gli altri comandi in testa alle pagine dicono cosa fanno invece di mostrare
   un foglio o una freccia.
