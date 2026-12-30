@@ -28,7 +28,9 @@ every 100 patches bump the series, and each bump is published to this rep come o
   l'abbinamento si può sempre togliere. Le previsioni si inseriscono e si modificano sia sul preventivo
   in bozza sia su quello approvato: gli importi approvati delle voci restano congelati, la previsione
   aggiunge solo informazione. L'ingresso «Spese previste» è in alto nella pagina Prima cassa e apre il
-  preventivo dell'anno direttamente sul pannello Previsioni.
+  preventivo dell'anno direttamente sul pannello Previsioni. Il modulo di inserimento di una previsione
+  ha lo stesso aspetto del nuovo movimento di cassa: le due schede Spesa/Entrata in alto e poi i
+  riquadri di importo e data, previsione, controparte e documento.
 - **Ricerca per controparte nel libro cassa**: il filtro «Controparte» è sempre visibile accanto alla
   ricerca generale e lavora sul testo libero del beneficiario o sul nome del socio collegato, parola
   per parola («rossi mario» trova «Mario Rossi»); il filtro esatto dentro «Filtri» resta per i

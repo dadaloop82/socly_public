@@ -18429,10 +18429,15 @@ a.treasury-overview-year-step:focus-visible {
 .budget-forecast-edit { margin-top: 0.65rem; }
 .budget-forecast-status-form { display: flex; align-items: flex-end; gap: 0.5rem; }
 .budget-forecast-form { margin-top: 0.6rem; }
-.budget-forecast-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 0.65rem;
+/* The forecast joins the same operation sheet as “Nuovo movimento” (.tmf), with two direction cards. */
+.budget-forecast-form .tmf { gap: 0.6rem; margin: 0.2rem 0 0; }
+.budget-forecast-form .tmf-card { padding: 0.7rem 0.85rem 0.8rem; gap: 0.55rem; border-radius: 14px; }
+.budget-forecast-form .tmf-grid { gap: 0.55rem 0.8rem; }
+.budget-forecast-form .tmf-card-title { font-size: 0.74rem; }
+.budget-forecast-form .tmf-direction { margin-bottom: 0.5rem; }
+.budget-forecast-direction-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .budget-forecast-direction-cards { grid-template-columns: 1fr; }
 }
 .budget-amount-source { margin-top: 0.25rem; font-size: 0.72rem; padding: 0.1rem 0.25rem; }
 .budget-amount.is-derived { background: var(--surface); }
