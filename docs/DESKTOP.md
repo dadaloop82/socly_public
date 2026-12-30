@@ -17,6 +17,21 @@ needed:
 | Linux x86_64 | `socly_<ver>_amd64.deb` | `sudo apt install ./socly_<ver>_amd64.deb` (installs `/opt/socly` + launcher `socly`) |
 | Linux x86_64 (portable) | `socly-desktop-<ver>-linux-x86_64.tar.gz` | Extract anywhere and run `./socly.sh` |
 
+The same files are also published with a **stable name** (no version in it): these are the links to
+put on a website, because `/releases/latest/download/<name>` always resolves to the newest release.
+
+| System | Always-latest link |
+|---|---|
+| Windows 10/11 x64 (installer) | <https://github.com/dadaloop82/socly_public/releases/latest/download/SoclySetup-windows-x64.exe> |
+| Windows 10/11 x64 (zip) | <https://github.com/dadaloop82/socly_public/releases/latest/download/socly-desktop-windows-x86_64.zip> |
+| Linux x86_64 (`.deb`) | <https://github.com/dadaloop82/socly_public/releases/latest/download/socly-desktop-amd64.deb> |
+| Linux x86_64 (portable) | <https://github.com/dadaloop82/socly_public/releases/latest/download/socly-desktop-linux-x86_64.tar.gz> |
+| Checksums | <https://github.com/dadaloop82/socly_public/releases/latest/download/SHA256SUMS> |
+
+Every release carries both the versioned files and the copies without the version; only the newest
+desktop release is kept (the workflow removes the older `desktop-v*` releases and tags after a
+successful publish).
+
 The Windows build is unsigned (no paid certificate yet): Windows may show a SmartScreen warning
 (“More info → Run anyway”). On macOS there is no desktop installer yet: use the one-click script
 `bin/install/macos.sh` (Homebrew PHP + SQLite, see [INSTALLATION.md](INSTALLATION.md)).
