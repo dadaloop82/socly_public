@@ -28,6 +28,7 @@ namespace Socly\Controllers;
 use Socly\Core\Http\Request;
 use Socly\Core\View;
 use Socly\Services\DocumentService;
+use Socly\Services\DocumentTextService;
 use Socly\Services\FileRepositoryService;
 use Socly\Services\MemberService;
 use Socly\Services\MinutesService;
@@ -39,7 +40,8 @@ final class DocumentsController extends BaseController
         private readonly DocumentService $documents,
         private readonly MemberService $members,
         private readonly FileRepositoryService $files,
-        private readonly MinutesService $minutes
+        private readonly MinutesService $minutes,
+        private readonly DocumentTextService $texts
     ) {
         parent::__construct($view);
     }
@@ -79,6 +81,8 @@ final class DocumentsController extends BaseController
             'repository_sections' => $sections,
             'repository_years' => $this->files->years(),
             'repository_stats' => $this->files->stats(),
+            // Text read from the PDFs (search inside the files): how many are indexed, how many wait.
+            'text_stats' => $this->texts->stats(),
         ]);
     }
 
@@ -284,6 +288,8 @@ final class DocumentsController extends BaseController
             'section_label' => $this->files->sectionLabel((string) ($doc['source_section'] ?? 'documents')),
             'repository_links' => $repositoryLinks,
             'signed_url' => $signed,
+            // Text read from the file: shown on demand, it is what the archive search looks into.
+            'document_text' => $this->texts->textFor($repoId),
         ]);
     }
 

@@ -51,7 +51,8 @@ final class MaintenanceService
         private readonly SettingsService $settings,
         private readonly AuditService $audit,
         private readonly RecurringService $recurring,
-        private readonly TreasuryService $treasury
+        private readonly TreasuryService $treasury,
+        private readonly DocumentTextService $documentTexts
     ) {
     }
 
@@ -87,6 +88,26 @@ final class MaintenanceService
                         return 0;
                     }
                     return $this->treasury->linkCounterpartiesToMembers($ip)['movements'];
+                },
+            ],
+            'documents.text_index' => [
+                'label' => 'maintenance.job_document_text',
+                'lede' => 'maintenance.job_document_text_lede',
+                // Every 15 minutes: a newly uploaded PDF enters the archive search within the
+                // quarter hour. OCR is slow, so a check triggered by a page load only reads the
+                // PDFs with a text layer and leaves the scans to the CLI cron or “run now”.
+                'interval' => 900,
+                'handler' => function (string $ip, ?int $userId): int {
+                    if (!component_enabled('documents')) {
+                        return 0;
+                    }
+                    $allowOcr = PHP_SAPI === 'cli' || $userId !== null;
+
+                    return $this->documentTexts->processPending(
+                        $allowOcr ? 3 : 2,
+                        $allowOcr ? 90 : 15,
+                        $allowOcr
+                    );
                 },
             ],
         ];

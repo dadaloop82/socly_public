@@ -1,11 +1,12 @@
 {
-    "version": "1.18.4",
-    "released_at": "2026-12-31T08:00:21+00:00",
+    "version": "1.18.6",
+    "released_at": "2026-12-31T08:24:55+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
     "install_guide_url": "https://github.com/dadaloop82/socly_public/blob/main/README.md#updates",
     "changelog": [
+        "**Ricerca dentro il contenuto dei documenti**: la ricerca di «Verbali e Documenti» guarda anche dentro i file e non più solo titolo e note. Il testo di ogni PDF archiviato viene letto in sottofondo (la scelta del docu…",
         "**Anteprima dei documenti dentro la pagina, con l'XML che si legge come fattura**: nell'add-on Fatture Agenzia delle Entrate il nome di ogni file caricato è il collegamento all'anteprima, che si apre in un popup dentr…",
         "**Previsioni di spesa e di entrata nel preventivo**: ogni voce del preventivo può essere composta da ipotesi documentate (preventivo, contratto, storico, stima) con importo, periodo atteso, controparte e documento di …",
         "**Ricerca per controparte nel libro cassa**: il filtro «Controparte» è sempre visibile accanto alla ricerca generale e lavora sul testo libero del beneficiario o sul nome del socio collegato, parola per parola («rossi…",
@@ -16,7 +17,6 @@
         "**Ogni documento si apre in un'anteprima ingrandibile, e sotto il file ci sono i collegamenti che lo usano**: nella scheda del movimento la «Pezza giustificativa» diventa una riga compatta (miniatura, nome, stato, bot…",
         "**Importazione manuale: l'anteprima si apre dalla lente in fondo alla riga, il movimento si sceglie a mano e la conferma dice fattura per fattura a quale movimento è abbinata**: nell'add-on Fatture Agenzia delle Entra…",
         "**Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o data del movimento non tor…",
-        "**Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti», subito dopo «Consuntiv…",
-        "**Bottoni di testa con l'etichetta, non più la sola icona**: «Esporta PDF», «Scarica il modello», «Scarica il report» e gli altri comandi in testa alle pagine dicono cosa fanno invece di mostrare un foglio o una freccia."
+        "**Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti», subito dopo «Consuntiv…"
     ]
 }

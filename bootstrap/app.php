@@ -95,6 +95,7 @@ use Socly\Services\ComponentService;
 use Socly\Services\CurrencyService;
 use Socly\Services\DeadlineService;
 use Socly\Services\DocumentService;
+use Socly\Services\DocumentTextService;
 use Socly\Services\FileRepositoryService;
 use Socly\Services\MinutesPdfService;
 use Socly\Services\MinutesService;
@@ -390,7 +391,8 @@ $app->bind(MaintenanceService::class, fn (App $a) => new MaintenanceService(
     $a->get(SettingsService::class),
     $a->get(AuditService::class),
     $a->get(RecurringService::class),
-    $a->get(TreasuryService::class)
+    $a->get(TreasuryService::class),
+    $a->get(DocumentTextService::class)
 ));
 $app->bind(SetupGate::class, fn (App $a) => new SetupGate($a->get(SetupService::class)));
 $app->bind('mw.setup', fn (App $a) => $a->get(SetupGate::class));
@@ -411,6 +413,12 @@ $app->bind(AssociationWebsiteScrapeService::class, fn () => new AssociationWebsi
 $app->bind(RuntsLookupService::class, fn () => new RuntsLookupService());
 $app->bind(RuntsDetailScrapeService::class, fn () => new RuntsDetailScrapeService());
 $app->bind(PdfTextExtractor::class, fn () => new PdfTextExtractor());
+// Full-text index of the document archive: reads the PDFs in background (maintenance job
+// `documents.text_index`) and feeds the search inside the files.
+$app->bind(DocumentTextService::class, fn (App $a) => new DocumentTextService(
+    $a->get(Database::class),
+    $a->get(PdfTextExtractor::class)
+));
 $app->bind(MailService::class, fn (App $a) => new MailService($a->get(SettingsService::class)));
 $app->bind(EmailTemplateService::class, fn (App $a) => new EmailTemplateService(
     $a->get(Database::class),
@@ -690,7 +698,8 @@ $app->bind(DocumentsController::class, fn (App $a) => new DocumentsController(
     $a->get(DocumentService::class),
     $a->get(MemberService::class),
     $a->get(FileRepositoryService::class),
-    $a->get(MinutesService::class)
+    $a->get(MinutesService::class),
+    $a->get(DocumentTextService::class)
 ));
 $app->bind(FilesController::class, fn (App $a) => new FilesController(
     $a->get(View::class),

@@ -17464,6 +17464,49 @@ a.treasury-overview-year-step:focus-visible {
 .documents-repository-stat.is-warning {
   color: var(--danger, #b42318);
 }
+.documents-repository-hint {
+  margin: 0.55rem 0 0;
+  font-size: 0.88rem;
+}
+.documents-text-preview {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0.6rem 0 0;
+}
+.doc-text-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  align-items: baseline;
+  font-size: 0.9rem;
+  margin: 0.5rem 0 0;
+}
+.doc-text-status {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-muted, #eef1f5);
+  color: var(--text, #1f2733);
+  font-size: 0.85rem;
+}
+.doc-text-status-done {
+  background: var(--success-soft, #e7f6ec);
+  color: var(--success, #1a7f37);
+}
+.doc-text-status-failed {
+  background: var(--danger-soft, #fdecea);
+  color: var(--danger, #b42318);
+}
+.doc-text-details {
+  margin-top: 0.6rem;
+}
+.doc-text-details summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
 .documents-section-badge {
   display: inline-block;
   padding: 0.1rem 0.45rem;

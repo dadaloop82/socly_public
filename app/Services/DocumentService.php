@@ -28,6 +28,7 @@ namespace Socly\Services;
 use Socly\Core\Database;
 use Socly\Core\Validator;
 use Socly\Support\PlausibleDate;
+use Socly\Support\Sql;
 
 final class DocumentService
 {
@@ -331,10 +332,19 @@ final class DocumentService
         ];
 
         $boolean = $this->toBooleanFulltext($query);
-        if ($boolean !== '') {
+        if ($boolean !== '' && !Sql::isSqlite()) {
             $params['ft'] = $boolean;
             $parts[] = 'MATCH(d.title, d.summary, d.category, d.language) AGAINST (:ft IN BOOLEAN MODE)';
+            // Inside the file too: the text read from the PDF by the `documents.text_index` job.
+            $params['ft_text'] = $boolean;
+            $parts[] = 'd.id IN (SELECT t.document_id FROM document_texts t'
+                . ' WHERE MATCH(t.text) AGAINST (:ft_text IN BOOLEAN MODE))';
         }
+
+        // LIKE on the extracted text as well: it catches the short words the FULLTEXT index
+        // ignores and it is the only path on SQLite, where the FULLTEXT index does not exist.
+        $params['like_text'] = $like;
+        $parts[] = 'd.id IN (SELECT t.document_id FROM document_texts t WHERE t.text LIKE :like_text)';
 
         $needle = mb_strtolower($query);
         $catKeys = [];

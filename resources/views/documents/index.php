@@ -202,6 +202,9 @@ $repoSize = (int) ($repoStats['size'] ?? 0);
 $repoSizeLabel = $repoSize >= 1048576
     ? number_format($repoSize / 1048576, 1, ',', '.') . ' MB'
     : (string) max(0, (int) round($repoSize / 1024)) . ' KB';
+$textStats = is_array($text_stats ?? null) ? $text_stats : [];
+$textIndexed = (int) ($textStats['done'] ?? 0);
+$textQueued = (int) ($textStats['pending'] ?? 0);
 ?>
 <section class="panel documents-repository">
     <div class="panel-header">
@@ -224,7 +227,14 @@ $repoSizeLabel = $repoSize >= 1048576
         <?php if ((int) ($repoStats['duplicates'] ?? 0) > 0): ?>
             <span class="documents-repository-stat is-warning"><strong><?= (int) $repoStats['duplicates'] ?></strong> <?= e(__('documents.repository_duplicates')) ?></span>
         <?php endif; ?>
+        <?php if ($textIndexed > 0): ?>
+            <span class="documents-repository-stat"><strong><?= $textIndexed ?></strong> <?= e(__('documents.repository_text_indexed')) ?></span>
+        <?php endif; ?>
+        <?php if ($textQueued > 0): ?>
+            <span class="documents-repository-stat is-warning"><strong><?= $textQueued ?></strong> <?= e(__('documents.repository_text_queued')) ?></span>
+        <?php endif; ?>
     </div>
+    <p class="muted documents-repository-hint"><?= e(__('documents.repository_text_hint')) ?></p>
 </section>
 
 <?php if ($documents !== [] || $hasActiveFilters): ?>

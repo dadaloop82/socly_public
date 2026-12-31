@@ -11,6 +11,15 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Added
 
+- **Ricerca dentro il contenuto dei documenti**: la ricerca di «Verbali e Documenti» guarda anche dentro
+  i file e non più solo titolo e note. Il testo di ogni PDF archiviato viene letto in sottofondo (la
+  scelta del documento nel frattempo non cambia), con riconoscimento del testo (OCR) per le scansioni:
+  si trova un documento cercando una parola che compare solo dentro il PDF, per esempio il nome di una
+  controparte in un verbale o in un estratto conto. La lettura avviene da sola, in background, con
+  controlli periodici (`documents.text_index`, ogni quarto d'ora, e dal cron di sistema l'OCR delle
+  scansioni): nessuna operazione da lanciare a mano dopo l'aggiornamento, e gli archivi esistenti si
+  indicizzano da soli. Nella pagina dell'archivio compaiono i documenti già letti e quelli in attesa,
+  e la scheda di ogni documento mostra lo stato della lettura con l'anteprima del testo estratto.
 - **Anteprima dei documenti dentro la pagina, con l'XML che si legge come fattura**: nell'add-on
   Fatture Agenzia delle Entrate il nome di ogni file caricato è il collegamento all'anteprima, che
   si apre in un popup dentro la pagina (non più in una scheda nuova) e si chiude con «Chiudi», con

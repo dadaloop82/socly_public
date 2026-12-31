@@ -24,6 +24,7 @@
 /** @var string $category_label */
 /** @var array<string,mixed>|null $minutes */
 /** @var list<array<string,mixed>> $repository_links */
+/** @var array{text:string,status:string,method:string,pages:int,error:string,extracted_at:string} $document_text */
 $docId = (int) ($document['id'] ?? 0);
 $docTitle = (string) ($document['title'] ?? '');
 $language = trim((string) ($document['language'] ?? ''));
@@ -275,6 +276,43 @@ $showSummary = !is_array($minutes ?? null) && trim((string) ($document['summary'
         <?php endif; ?>
     </section>
 <?php endif; ?>
+
+<?php
+$textInfo = is_array($document_text ?? null) ? $document_text : [];
+$textBody = trim((string) ($textInfo['text'] ?? ''));
+$textStatus = (string) ($textInfo['status'] ?? 'pending');
+$textMethod = (string) ($textInfo['method'] ?? '');
+$textPages = (int) ($textInfo['pages'] ?? 0);
+$textError = (string) ($textInfo['error'] ?? '');
+$textLabel = match ($textStatus) {
+    'done' => __('documents.text_status_done'),
+    'empty' => __('documents.text_status_empty'),
+    'failed' => __('documents.text_status_failed'),
+    default => __('documents.text_status_pending'),
+};
+?>
+<section class="panel doc-text-index">
+    <h2 class="section-title"><?= e(__('documents.text_title')) ?></h2>
+    <p class="muted"><?= e(__('documents.text_lede')) ?></p>
+    <p class="doc-text-meta">
+        <span class="doc-text-status doc-text-status-<?= e($textStatus) ?>"><?= e($textLabel) ?></span>
+        <?php if ($textPages > 0): ?>
+            <span class="muted"><?= e(__('documents.text_pages', ['count' => (string) $textPages])) ?></span>
+        <?php endif; ?>
+        <?php if ($textMethod === 'ocr'): ?>
+            <span class="muted"><?= e(__('documents.text_method_ocr')) ?></span>
+        <?php endif; ?>
+        <?php if ($textError !== ''): ?>
+            <span class="muted"><?= e(__('documents.text_error_hint')) ?></span>
+        <?php endif; ?>
+    </p>
+    <?php if ($textBody !== ''): ?>
+        <details class="doc-text-details">
+            <summary><?= e(__('documents.text_show')) ?></summary>
+            <pre class="documents-text-preview"><?= e($textBody) ?></pre>
+        </details>
+    <?php endif; ?>
+</section>
 
 <?php if (can('documents.manage') && (string) ($document['status'] ?? '') === 'draft'): ?>
     <section class="panel treasury-danger-zone documents-danger-zone">
