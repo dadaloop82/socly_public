@@ -32,12 +32,19 @@ declare(strict_types=1);
  *   php bin/maintenance.php run-due      # same, for a system cron
  *   php bin/maintenance.php run <id>     # force one job now (ids come from `list`)
  *   php bin/maintenance.php list         # registry, state and next run
+ *   php bin/maintenance.php cron         # system cron entry: state and line
+ *   php bin/maintenance.php cron --install  # add the entry to this user's crontab
  *
  * Cron (hourly):
  *   20 * * * * php /path/to/socly/bin/maintenance.php run-due >> /path/to/socly/storage/logs/maintenance.log 2>&1
  *
+ * The instance installs that entry by itself in the crontab of the user running PHP
+ * (CronService: at the end of the installation, then a daily self-check from the scheduler or
+ * the button in Settings → Operazioni periodiche).
+ *
  * Authenticated requests already run the same registry (at most every 5 minutes, then only the
- * jobs whose frequency is over), so this script is only needed on installations that stay idle.
+ * jobs whose frequency is over), so the entry matters on installations that stay idle: it is
+ * what gives the OCR of the scanned documents a clock of its own.
  *
  * Exit codes: 0 = ok, 1 = one job failed or the command is unknown.
  */
@@ -83,6 +90,35 @@ if ($command === 'run') {
         exit(1);
     }
     echo $job . ': ' . $result['count'] . PHP_EOL;
+    exit(0);
+}
+
+if ($command === 'cron') {
+    /** @var \Socly\Services\CronService $cron */
+    $cron = $app->get(\Socly\Services\CronService::class);
+    if (in_array('--install', $args, true)) {
+        $result = $cron->ensure();
+        if ($result['line'] !== '') {
+            echo $result['line'] . PHP_EOL;
+        }
+        if (!$result['ok']) {
+            fwrite(STDERR, 'Cron non installato: ' . $result['reason'] . PHP_EOL);
+            exit(1);
+        }
+        echo $result['changed'] ? 'Cron installato.' . PHP_EOL : 'Cron già presente.' . PHP_EOL;
+        exit(0);
+    }
+    $status = $cron->status();
+    if ($status['installed']) {
+        echo 'installato' . PHP_EOL;
+    } elseif ($status['available']) {
+        echo 'non installato' . PHP_EOL;
+    } else {
+        echo 'non gestibile da qui: ' . $status['reason'] . PHP_EOL;
+    }
+    if ($status['line'] !== '') {
+        echo $status['line'] . PHP_EOL;
+    }
     exit(0);
 }
 

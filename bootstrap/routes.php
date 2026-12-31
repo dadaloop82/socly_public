@@ -372,6 +372,8 @@ $router->post('/settings/platform', [SettingsController::class, 'savePlatform'],
 // Periodic operations (“cron” in Settings): enable/disable one job and run it now.
 $router->post('/settings/maintenance/{job}/toggle', [SettingsController::class, 'toggleMaintenanceJob'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/maintenance/{job}/run', [SettingsController::class, 'runMaintenanceJob'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
+// System cron entry of the instance (`bin/maintenance.php run-due`), added on demand.
+$router->post('/settings/maintenance/cron', [SettingsController::class, 'installMaintenanceCron'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/mail', [SettingsController::class, 'saveMail'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/email-templates', [SettingsController::class, 'saveEmailTemplate'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);
 $router->post('/settings/workflow', [SettingsController::class, 'saveWorkflow'], 'settings.manage', ['mw.locale', 'mw.install', 'mw.auth', 'mw.csrf']);

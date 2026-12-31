@@ -40,6 +40,12 @@ $offerPrice = trim((string) ($offer['price'] ?? '')) !== ''
     : (string) __('addon_offer.price_missing');
 ?>
 <div class="page-header">
+    <?php /* Picture in the page header, never wider than a quarter of it: the text leads the page. */ ?>
+    <?php if (trim((string) ($offer['image'] ?? '')) !== ''): ?>
+        <figure class="addon-offer-figure">
+            <img src="<?= e((string) $offer['image']) ?>" alt="<?= e($offerTitle) ?>" loading="eager" decoding="async">
+        </figure>
+    <?php endif; ?>
     <div class="titles">
         <h1 class="page-title"><?= e($offerTitle) ?></h1>
         <?php if (trim((string) ($offer['premise'] ?? '')) !== ''): ?>
@@ -52,11 +58,6 @@ $offerPrice = trim((string) ($offer['price'] ?? '')) !== ''
 </div>
 
 <section class="panel addon-offer">
-    <?php if (trim((string) ($offer['image'] ?? '')) !== ''): ?>
-        <figure class="addon-offer-figure">
-            <img src="<?= e((string) $offer['image']) ?>" alt="<?= e($offerTitle) ?>" loading="lazy" decoding="async">
-        </figure>
-    <?php endif; ?>
     <div class="addon-offer-main">
         <p class="addon-offer-price">
             <span class="addon-offer-price-label"><?= e(__('addon_offer.price_label')) ?></span>

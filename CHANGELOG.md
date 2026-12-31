@@ -15,11 +15,15 @@ every 100 patches bump the series, and each bump is published to this rep come o
   i file e non più solo titolo e note. Il testo di ogni PDF archiviato viene letto in sottofondo (la
   scelta del documento nel frattempo non cambia), con riconoscimento del testo (OCR) per le scansioni:
   si trova un documento cercando una parola che compare solo dentro il PDF, per esempio il nome di una
-  controparte in un verbale o in un estratto conto. La lettura avviene da sola, in background, con
-  controlli periodici (`documents.text_index`, ogni quarto d'ora, e dal cron di sistema l'OCR delle
-  scansioni): nessuna operazione da lanciare a mano dopo l'aggiornamento, e gli archivi esistenti si
-  indicizzano da soli. Nella pagina dell'archivio compaiono i documenti già letti e quelli in attesa,
-  e la scheda di ogni documento mostra lo stato della lettura con l'anteprima del testo estratto.
+  controparte in un verbale o in un estratto conto. La lettura avviene da sola, in background: i
+  controlli periodici girano durante l'uso dell'app (`documents.text_index`, ogni quarto d'ora), e
+  l'OCR delle scansioni ha una voce di cron di sistema tutta sua (`bin/maintenance.php run-due`, ogni
+  ora) che Socly installa da sé, alla fine dell'installazione o al primo controllo dell'istanza: se
+  il server non lo permette, la riga da aggiungere a mano è in Impostazioni → Operazioni periodiche,
+  insieme allo stato («Installato» / «Non installato») e al pulsante per installarla. In ogni caso
+  nessuna operazione da lanciare a mano dopo l'aggiornamento, e gli archivi esistenti si indicizzano
+  da soli. Nella pagina dell'archivio compaiono i documenti già letti e quelli in attesa, e la scheda
+  di ogni documento mostra lo stato della lettura con l'anteprima del testo estratto.
 - **Anteprima dei documenti dentro la pagina, con l'XML che si legge come fattura**: nell'add-on
   Fatture Agenzia delle Entrate il nome di ogni file caricato è il collegamento all'anteprima, che
   si apre in un popup dentro la pagina (non più in una scheda nuova) e si chiude con «Chiudi», con
@@ -71,6 +75,12 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Pagina di offerta degli add-on: l'immagine sta in testata e i testi senza prezzo o senza link
+  mandano su socly.it**: la figura dell'offerta non occupa più una colonna a sé ma la testata della
+  pagina, per non più di un quarto della sua larghezza, e il testo resta il protagonista. Quando il
+  catalogo non pubblica un prezzo la voce «Prezzo» dice «Visita socly.it per maggiori dettagli»
+  invece di «Non disponibile all'acquisto», e senza pulsanti d'acquisto l'avviso invita a visitare
+  socly.it o a scrivere a info@socly.it per informazioni e modalità d'acquisto.
 - **Ogni documento si apre in un'anteprima ingrandibile, e sotto il file ci sono i collegamenti che
   lo usano**: nella scheda del movimento la «Pezza giustificativa» diventa una riga compatta
   (miniatura, nome, stato, bottoni a destra) e il clic sul documento — come sul nome del file nel

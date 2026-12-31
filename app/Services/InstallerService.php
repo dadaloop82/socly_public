@@ -328,6 +328,14 @@ final class InstallerService
     {
         file_put_contents(storage_path('installed.lock'), date('c'));
         $this->audit->log('install.completed', 'system', null, null, ['installed' => true], $ip);
+        // The instance owns its hourly cron entry (`bin/maintenance.php run-due`): the periodic
+        // operations — the OCR of the scanned documents first — must not wait for a page load.
+        // A hosting without cron (or with exec disabled) completes the installation all the same.
+        try {
+            app(CronService::class)->ensure();
+        } catch (\Throwable) {
+            // CronService already logs the failure; nothing here may break the installation.
+        }
     }
 
     public static function defaultFields(): array

@@ -92,6 +92,7 @@ use Socly\Services\BrandingService;
 use Socly\Services\BudgetForecastService;
 use Socly\Services\BudgetService;
 use Socly\Services\ComponentService;
+use Socly\Services\CronService;
 use Socly\Services\CurrencyService;
 use Socly\Services\DeadlineService;
 use Socly\Services\DocumentService;
@@ -387,12 +388,16 @@ $app->bind(RecurringService::class, fn (App $a) => new RecurringService(
 ));
 // Periodic operations (“cron” in Settings): one registry, run by the authenticated middleware,
 // the settings panel and bin/maintenance.php.
+// System cron entry of the instance (`bin/maintenance.php run-due`): no dependencies on purpose,
+// so the installer can call it before the container is wired to the new database.
+$app->bind(CronService::class, fn () => new CronService());
 $app->bind(MaintenanceService::class, fn (App $a) => new MaintenanceService(
     $a->get(SettingsService::class),
     $a->get(AuditService::class),
     $a->get(RecurringService::class),
     $a->get(TreasuryService::class),
-    $a->get(DocumentTextService::class)
+    $a->get(DocumentTextService::class),
+    $a->get(CronService::class)
 ));
 $app->bind(SetupGate::class, fn (App $a) => new SetupGate($a->get(SetupService::class)));
 $app->bind('mw.setup', fn (App $a) => $a->get(SetupGate::class));

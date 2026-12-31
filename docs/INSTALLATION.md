@@ -235,7 +235,34 @@ php -r 'require "vendor/autoload.php"; print_r((new Socly\Services\PdfTextExtrac
 Useful logs: `storage/logs/app.log`, `storage/cache/runts_ocr_job.log`,
 `storage/cache/runts_ocr_last.json`.
 
-## 7. Updates
+## 7. Periodic jobs (system cron)
+
+Socly runs its periodic operations on page loads (`MaintenanceService::runDue`, throttled), so
+nothing is required to keep the association data up to date. The slow work that must not wait for
+a visitor — the OCR of the scanned documents above all — gets a clock of its own: one crontab line
+per instance, hourly at minute 20.
+
+```cron
+20 * * * * '/usr/bin/php' '/path/to/socly/bin/maintenance.php' run-due >> '/path/to/socly/storage/logs/maintenance.log' 2>&1 # socly-maintenance
+```
+
+- Socly adds the line by itself at the end of the guided installation (`InstallerService::finalize`),
+  and re-checks it once a day from the scheduler (`MaintenanceService::ensureCron`), so instances
+  installed before this feature get it too without any manual step.
+- The entry belongs to the **instance**: it is recognised by the path of `bin/maintenance.php`
+  inside the crontab of the user running PHP, so two instances on the same server (or the same
+  user) each keep their own line. Rest of the crontab is written back untouched.
+- Settings → **Periodic operations** shows the state (*Installed* / *Not installed*), the exact
+  line and an **Install** button. `php bin/maintenance.php cron` prints the same line,
+  `php bin/maintenance.php cron --install` adds it (run it as the web user: `sudo -u www-data php
+  bin/maintenance.php cron --install`).
+- When the hosting does not allow it — Windows, desktop edition, `proc_open` disabled, no `crontab`
+  binary, no PHP CLI — Socly does not fail: the panel shows the reason and the line to paste by
+  hand, and page-load scheduling keeps working.
+- With a split install (`SOCLY_CODE_PATH` / `SOCLY_INSTANCE_PATH`) the same line carries both
+  roots, so the CLI finds code and instance data.
+
+## 8. Updates
 
 Installed instances read the public `latest.json` manifest and notify administrators when a new
 version is published. Manual update:

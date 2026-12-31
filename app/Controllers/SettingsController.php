@@ -165,6 +165,7 @@ final class SettingsController extends BaseController
             'treasuryOpeningBalances' => $this->treasury->openingBalances(),
             // Periodic operations (“cron”): registry, last run and enable switch per job.
             'maintenanceJobs' => $this->maintenance->jobsForUi(),
+            'maintenanceCron' => $this->maintenance->cronSnapshot(),
             'panelUsers' => $this->users->panelUsers(),
             'memberOptions' => $this->users->memberOptions(),
             'emailTemplates' => $this->emailTemplates->all(),
@@ -709,6 +710,23 @@ final class SettingsController extends BaseController
                 'job' => $name,
                 'count' => (string) (int) $result['count'],
             ]));
+        }
+        redirect('/settings#maintenance');
+    }
+
+    /**
+     * Periodic operations: install the system cron entry of this instance when it is missing
+     * (same entry the installer adds and the scheduler self-checks once a day).
+     */
+    public function installMaintenanceCron(Request $request): void
+    {
+        $result = $this->maintenance->ensureCron(true, $request->ip());
+        if (!$result['ok']) {
+            $this->flash('errors', ['maintenance' => __('maintenance.cron_install_failed')]);
+        } else {
+            $this->flash('success', $result['changed']
+                ? __('maintenance.cron_install_done')
+                : __('maintenance.cron_install_present'));
         }
         redirect('/settings#maintenance');
     }

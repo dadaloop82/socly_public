@@ -1,6 +1,6 @@
 {
-    "version": "1.18.6",
-    "released_at": "2026-12-31T08:24:55+00:00",
+    "version": "1.18.8",
+    "released_at": "2026-12-31T09:07:28+00:00",
     "repository_url": "https://github.com/dadaloop82/socly_public",
     "notes_url": "https://github.com/dadaloop82/socly_public/blob/main/CHANGELOG.md",
     "download_url": "https://github.com/dadaloop82/socly_public/archive/refs/heads/main.zip",
@@ -14,9 +14,9 @@
         "**Rendiconto di preventivo su misura: colonne delle entrate e voci da stampare**: nel builder del PDF del piano finanziario si sceglie quali colonne stampare nelle righe di entrata (Preventivo, Consuntivo, Residuo — l…",
         "**Lingua e sezioni del verbale**: nel passo finale della creazione del verbale si sceglie la lingua del PDF e quali sezioni stampare (presenze e quorum, ordine del giorno ed esiti, note, chiusura, firme); il documento…",
         "**Importazione manuale delle fatture elettroniche nell'add-on Agenzia delle Entrate**: la pagina dell'add-on ha due schede, «Importazione dal sito AdE» (estensione Chrome) e «Importazione manuale». La scheda manuale è…",
+        "**Pagina di offerta degli add-on: l'immagine sta in testata e i testi senza prezzo o senza link mandano su socly.it**: la figura dell'offerta non occupa più una colonna a sé ma la testata della pagina, per non più di …",
         "**Ogni documento si apre in un'anteprima ingrandibile, e sotto il file ci sono i collegamenti che lo usano**: nella scheda del movimento la «Pezza giustificativa» diventa una riga compatta (miniatura, nome, stato, bot…",
         "**Importazione manuale: l'anteprima si apre dalla lente in fondo alla riga, il movimento si sceglie a mano e la conferma dice fattura per fattura a quale movimento è abbinata**: nell'add-on Fatture Agenzia delle Entra…",
-        "**Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o data del movimento non tor…",
-        "**Decreti dell'ente pubblico in una scheda propria, più di uno per anno**: il decreto non sta più dentro il bilancio preventivo (arriva dopo l'approvazione): i decreti hanno la scheda «Decreti», subito dopo «Consuntiv…"
+        "**Importazione manuale: gli abbinamenti in tre sotto-passi e senza caselle da spuntare**: il passo «Abbinamenti» mostra prima gli abbinamenti sicuri (e quelli da correggere, quando importo o data del movimento non tor…"
     ]
 }

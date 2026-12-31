@@ -1163,7 +1163,52 @@
                 </tbody>
             </table>
         </div>
-        <p class="setup-hint muted"><?= e(__('maintenance.cli_hint')) ?></p>
+        <?php
+        $cron = (array) ($maintenanceCron ?? []);
+        $cronInstalled = !empty($cron['installed']);
+        $cronLine = (string) ($cron['line'] ?? '');
+        $cronState = (string) ($cron['state'] ?? '');
+        // Why the entry could not be installed: the panel tells the operator, without pretending
+        // the line can be added where there is no cron at all (Windows, desktop build, no PHP CLI).
+        $cronReasonKeys = [
+            'windows' => 'cron_reason_windows',
+            'desktop' => 'cron_reason_desktop',
+            'exec_disabled' => 'cron_reason_exec_disabled',
+            'php_missing' => 'cron_reason_php_missing',
+            'crontab_unavailable' => 'cron_reason_crontab_unavailable',
+            'write_failed' => 'cron_reason_write_failed',
+            'failed' => 'cron_reason_failed',
+        ];
+        $cronReasonKey = (string) ($cronReasonKeys[$cronState] ?? '');
+        $cronBlocked = in_array($cronState, ['windows', 'desktop', 'exec_disabled', 'php_missing'], true);
+        ?>
+        <div class="maintenance-cron">
+            <p class="setup-hint muted">
+                <strong><?= e(__('maintenance.cron_title')) ?></strong>
+                <span class="badge <?= $cronInstalled ? 'badge-ok' : 'badge-muted' ?>">
+                    <?= e($cronInstalled ? __('maintenance.cron_installed') : __('maintenance.cron_missing')) ?>
+                </span>
+            </p>
+            <p class="setup-hint muted"><?= e(__('maintenance.cron_lede')) ?></p>
+            <?php if (!$cronInstalled && $cronReasonKey !== ''): ?>
+                <p class="setup-hint muted"><?= e(__('maintenance.' . $cronReasonKey)) ?></p>
+            <?php endif; ?>
+            <?php if ($cronLine !== ''): ?>
+                <p class="setup-hint muted"><?= e(__('maintenance.cron_line')) ?></p>
+                <pre class="maintenance-cron-line"><code><?= e($cronLine) ?></code></pre>
+            <?php endif; ?>
+            <?php if (!$cronInstalled && $cronLine !== ''): ?>
+                <?php if (!$cronBlocked): ?>
+                    <div class="maintenance-actions">
+                        <form method="post" action="<?= e(url('/settings/maintenance/cron')) ?>">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn btn-sm"><?= e(__('maintenance.cron_install')) ?></button>
+                        </form>
+                    </div>
+                <?php endif; ?>
+                <p class="setup-hint muted"><?= e(__('maintenance.cron_manual_hint')) ?></p>
+            <?php endif; ?>
+        </div>
     </div>
 </details>
 <?php endif; ?>

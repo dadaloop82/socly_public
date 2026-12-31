@@ -32,7 +32,8 @@ namespace Socly\Services;
  * Nothing here needs an operating-system cron: a throttled check on ordinary authenticated
  * requests (AuthMiddleware) runs the jobs that are due, exactly like the recurring cash-book
  * entries already did. The same jobs can be forced from Settings → Operazioni periodiche or from
- * `bin/maintenance.php` (a real cron, when the hosting provides one).
+ * `bin/maintenance.php`, whose hourly entry is installed on the server by CronService (a daily
+ * self-check here makes sure it is there, so the scans do not depend on a page load).
  */
 final class MaintenanceService
 {
@@ -46,13 +47,18 @@ final class MaintenanceService
     private const LAST_RUN_KEY = 'maintenance.job.%s.last_run';
     /** Last time a whole sweep ran (even when no job was due): the console shows it. */
     private const LAST_SWEEP_KEY = 'maintenance.last_sweep';
+    /** Cron entry of the instance: last probe and outcome (self-check, at most once a day). */
+    private const CRON_CHECK_KEY = 'maintenance.cron.checked_at';
+    private const CRON_STATE_KEY = 'maintenance.cron.state';
+    private const CRON_CHECK_SECONDS = 86400;
 
     public function __construct(
         private readonly SettingsService $settings,
         private readonly AuditService $audit,
         private readonly RecurringService $recurring,
         private readonly TreasuryService $treasury,
-        private readonly DocumentTextService $documentTexts
+        private readonly DocumentTextService $documentTexts,
+        private readonly CronService $cron
     ) {
     }
 
@@ -270,6 +276,9 @@ final class MaintenanceService
         // Timestamp of the last whole sweep: the console distinguishes “no job was due” from
         // “the scheduler never ran”.
         $this->settings->set(self::LAST_SWEEP_KEY, time());
+        // Every instance owns its cron entry: the self-check runs on the sweep (at most once a
+        // day) and is a no-op when the entry is already in the crontab.
+        $this->ensureCron(false, $ip);
         $done = [];
         foreach (array_keys($this->jobs()) as $job) {
             if (!$this->isEnabled($job) || !$this->isDue($job)) {
@@ -282,6 +291,62 @@ final class MaintenanceService
         }
 
         return $done;
+    }
+
+    /**
+     * Install the system cron entry of this instance when it is missing. The crontab is probed at
+     * most once a day: on a hosting where cron cannot be used the failed attempt must not cost a
+     * process spawn on every sweep.
+     *
+     * @return array{ok:bool, installed:bool, changed:bool, line:string, reason:string}
+     */
+    public function ensureCron(bool $force = false, string $ip = 'system'): array
+    {
+        $checkedAt = (int) $this->settings->get(self::CRON_CHECK_KEY, 0);
+        $state = (string) $this->settings->get(self::CRON_STATE_KEY, '');
+        if (!$force && $checkedAt > 0 && (time() - $checkedAt) < self::CRON_CHECK_SECONDS) {
+            return [
+                'ok' => $state === 'installed',
+                'installed' => $state === 'installed',
+                'changed' => false,
+                'line' => $this->cron->commandLine(),
+                'reason' => $state === 'installed' ? '' : $state,
+            ];
+        }
+        $result = $this->cron->ensure();
+        $this->settings->set(self::CRON_CHECK_KEY, time());
+        $this->settings->set(self::CRON_STATE_KEY, $result['installed']
+            ? 'installed'
+            : ($result['reason'] !== '' ? $result['reason'] : 'failed'));
+        if ($result['changed']) {
+            $audit = function () use ($result, $ip): void {
+                $this->audit->log('maintenance.cron_installed', 'cron', 'maintenance.cron', null, [
+                    'line' => $result['line'],
+                ], $ip);
+            };
+            // Without an operator (page-load sweep) the row is attributed to the operation itself.
+            $force ? $audit() : AuditService::runAsCron('maintenance.cron', $audit);
+        }
+
+        return $result;
+    }
+
+    /**
+     * State of the cron entry for the settings panel: what the last check saw, no probe (the
+     * panel must not spawn a process to draw a page).
+     *
+     * @return array{installed:bool, checked_at:int, state:string, line:string}
+     */
+    public function cronSnapshot(): array
+    {
+        $state = (string) $this->settings->get(self::CRON_STATE_KEY, '');
+
+        return [
+            'installed' => $state === 'installed',
+            'checked_at' => max(0, (int) $this->settings->get(self::CRON_CHECK_KEY, 0)),
+            'state' => $state,
+            'line' => $this->cron->commandLine(),
+        ];
     }
 
     /**
