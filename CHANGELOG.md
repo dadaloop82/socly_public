@@ -129,6 +129,17 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Fixed
 
+- **Elenco soci non si apriva più (pagina di errore)**: la pagina «Soci» rispondeva con «Si è verificato
+  un problema tecnico interno», sia nell'edizione stand-alone sia nelle installazioni con database
+  MySQL/MariaDB: la condizione che cerca i minorenni senza genitore collegato aveva una parentesi in più
+  e il database rifiutava l'intera query. Ora l'elenco soci torna a caricarsi, con i suoi filtri per
+  anomalia (dati obbligatori mancanti, pagamenti non allineati alla prima cassa, «qualsiasi anomalia») e
+  il contatore del banner. Un controllo automatico di rilascio esegue davvero quelle query su SQLite:
+  una parentesi sbagliata non può più passare inosservata.
+- **Statistiche non si aprivano nell'edizione stand-alone**: la pagina «Statistiche» chiedeva al
+  database la funzione `WEEKDAY`, che nell'edizione stand-alone (SQLite) non esisteva. Ora è fornita
+  dallo strato di compatibilità, quindi giorno della settimana, stagioni e registrazioni si mostrano di
+  nuovo anche nell'app desktop.
 - **Previsioni del preventivo — salvataggio di nuovo possibile**: salvando una previsione di spesa o
   di entrata Socly rispondeva con la pagina di errore «Si è verificato un problema tecnico interno»
   (codice di riferimento da indicare all’assistenza): il modulo chiamava un metodo che esisteva solo

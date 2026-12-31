@@ -35,6 +35,7 @@ final class SqliteFunctions
         $pdo->sqliteCreateFunction('DAY', static fn ($v) => self::datePart($v, 8, 2), 1, $det);
         $pdo->sqliteCreateFunction('DAYOFMONTH', static fn ($v) => self::datePart($v, 8, 2), 1, $det);
         $pdo->sqliteCreateFunction('DAYOFWEEK', static fn ($v) => self::dayOfWeek($v), 1, $det);
+        $pdo->sqliteCreateFunction('WEEKDAY', static fn ($v) => self::weekDay($v), 1, $det);
         $pdo->sqliteCreateFunction('DATE_FORMAT', static fn ($v, $fmt) => self::dateFormat($v, $fmt), 2, $det);
 
         $pdo->sqliteCreateFunction('CONCAT', static fn (...$args) => self::concat($args), -1, $det);
@@ -82,6 +83,17 @@ final class SqliteFunctions
         $ts = strtotime($text);
         // MySQL: 1 = Sunday … 7 = Saturday; PHP 'w': 0 = Sunday.
         return $ts === false ? null : ((int) date('w', $ts)) + 1;
+    }
+
+    private static function weekDay($value): ?int
+    {
+        $text = self::asDate($value);
+        if ($text === null) {
+            return null;
+        }
+        $ts = strtotime($text);
+        // MySQL WEEKDAY(): 0 = Monday … 6 = Sunday; PHP 'w': 0 = Sunday.
+        return $ts === false ? null : (((int) date('w', $ts)) + 6) % 7;
     }
 
     private static function dateFormat($value, $format): ?string

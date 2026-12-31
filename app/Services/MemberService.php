@@ -2043,6 +2043,10 @@ final class MemberService
     /**
      * Minor members (junior/minor member type or under 18) without a linked parent/guardian.
      * Mirrors memberNeedsGuardian() in SQL; the outer query must join `member_types mt`.
+     *
+     * The fragment is a self-contained parenthesised expression: the outer `(`, the one around
+     * the minor test and the one of `EXISTS (…)` all close at the end, so nothing else needs to
+     * wrap it (a stray parenthesis is a syntax error in every driver).
      */
     private function guardianAnomalyCondition(string $alias): string
     {
@@ -2055,7 +2059,7 @@ final class MemberService
                                  INNER JOIN member_field_definitions gd
                                          ON gd.id = gv.field_definition_id AND gd.`key` = 'birth_date'
                                  WHERE gv.member_id = {$alias}.id
-                                   AND gv.`value` > '{$adultBefore}'))))";
+                                   AND gv.`value` > '{$adultBefore}')))";
     }
 
     /**
