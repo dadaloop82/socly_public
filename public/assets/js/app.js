@@ -254,6 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTreasuryCategory(document);
   initTreasuryEmbedSaved();
   initMovementsDialog();
+  initDocumentPreviewDialog();
   initLeaveGuards(document);
   initConfirmForms(document);
   initConfirmLinks(document);
@@ -2668,6 +2669,151 @@ function initTreasuryStatementCropZoom() {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     applyCropZoom(cropZoom + (event.deltaY < 0 ? 0.25 : -0.25));
+  }, { passive: false });
+}
+
+/**
+ * Document preview popup (`partials/doc_preview_dialog`): every element marked
+ * `data-doc-preview-url` opens the file here instead of a new tab — pictures in a zoomable frame
+ * (buttons and Ctrl/⌘ + wheel, like the statement excerpt), PDFs in the browser viewer. The click
+ * is delegated: the treasury attachment row builds its trigger when a file is chosen.
+ */
+function initDocumentPreviewDialog() {
+  const dialog = document.querySelector('[data-doc-preview-dialog]');
+  if (!(dialog instanceof HTMLElement)) return;
+  const image = dialog.querySelector('[data-doc-preview-image]');
+  const frame = dialog.querySelector('[data-doc-preview-frame]');
+  const body = dialog.querySelector('[data-doc-preview-body]');
+  const titleEl = dialog.querySelector('[data-doc-preview-title]');
+  const newTab = dialog.querySelector('[data-doc-preview-newtab]');
+  const zoomIn = dialog.querySelector('[data-doc-preview-zoom-in]');
+  const zoomOut = dialog.querySelector('[data-doc-preview-zoom-out]');
+  const zoomReset = dialog.querySelector('[data-doc-preview-zoom-reset]');
+  const defaultTitle = titleEl ? String(titleEl.textContent || '').trim() : '';
+  const msgTitle = dialog.getAttribute('data-msg-title') || defaultTitle;
+  const msgPdf = dialog.getAttribute('data-msg-pdf') || defaultTitle;
+  let lastFocus = null;
+  let zoom = 1;
+
+  const applyZoom = (value) => {
+    zoom = Math.min(8, Math.max(1, Math.round(value * 10) / 10));
+    if (!(image instanceof HTMLImageElement)) return;
+    // At 100% the picture is sized by CSS (fits the box in both directions, no scrollbars); above
+    // that it takes its zoomed pixel size and the body scrolls so the detail can be panned.
+    if (zoom <= 1) {
+      image.style.removeProperty('width');
+      image.style.removeProperty('height');
+      dialog.classList.remove('is-zoomed');
+      return;
+    }
+    dialog.classList.add('is-zoomed');
+    const naturalWidth = image.naturalWidth || 0;
+    if (naturalWidth > 0) {
+      image.style.width = Math.round(naturalWidth * zoom) + 'px';
+      image.style.height = 'auto';
+    } else {
+      image.style.width = (zoom * 100) + '%';
+    }
+  };
+
+  const showZoomTools = (visible) => {
+    dialog.classList.toggle('is-image', visible);
+    [zoomIn, zoomOut, zoomReset].forEach((button) => {
+      if (button instanceof HTMLElement) button.hidden = !visible;
+    });
+  };
+
+  const closePreview = () => {
+    if (dialog instanceof HTMLDialogElement && typeof dialog.close === 'function') {
+      dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+    dialog.classList.remove('is-zoomed', 'is-image');
+    if (lastFocus instanceof HTMLElement) lastFocus.focus();
+    lastFocus = null;
+  };
+
+  const openPreview = (url, title, kind) => {
+    const isImage = kind === 'image'
+      || (kind === '' && /\.(?:jpe?g|png|webp|gif)(?:[?#]|$)/i.test(url));
+    if (titleEl) titleEl.textContent = title !== '' ? title : msgTitle;
+    if (newTab instanceof HTMLAnchorElement) {
+      newTab.href = url;
+      newTab.textContent = isImage ? String(title || msgTitle) : msgPdf;
+      newTab.hidden = false;
+    }
+    if (isImage) {
+      if (frame instanceof HTMLIFrameElement) {
+        frame.hidden = true;
+        frame.removeAttribute('src');
+      }
+      if (image instanceof HTMLImageElement) {
+        image.hidden = false;
+        image.classList.remove('is-broken');
+        image.src = url;
+      }
+      applyZoom(1);
+      showZoomTools(true);
+    } else {
+      if (image instanceof HTMLImageElement) {
+        image.hidden = true;
+        image.removeAttribute('src');
+      }
+      if (frame instanceof HTMLIFrameElement) {
+        frame.hidden = false;
+        frame.src = url;
+      }
+      showZoomTools(false);
+    }
+    if (dialog instanceof HTMLDialogElement && typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute('open', 'open');
+    }
+    dialog.querySelector('[data-doc-preview-close]')?.focus();
+  };
+
+  // Delegated: clicking a document anywhere in the page (rows, thumbnails, generated triggers).
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-doc-preview-url]') : null;
+    if (!target) return;
+    // The operator asked for a new tab on purpose (middle click, Ctrl/⌘ click…): leave it alone.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    const url = target.getAttribute('data-doc-preview-url') || '';
+    if (url === '') return;
+    event.preventDefault();
+    lastFocus = document.activeElement;
+    openPreview(
+      url,
+      target.getAttribute('data-doc-preview-title') || '',
+      (target.getAttribute('data-doc-preview-kind') || '').toLowerCase()
+    );
+  });
+
+  zoomIn?.addEventListener('click', () => applyZoom(zoom + 0.5));
+  zoomOut?.addEventListener('click', () => applyZoom(zoom - 0.5));
+  zoomReset?.addEventListener('click', () => applyZoom(1));
+  dialog.querySelector('[data-doc-preview-close]')?.addEventListener('click', closePreview);
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) closePreview();
+  });
+  dialog.addEventListener('close', () => {
+    if (image instanceof HTMLImageElement) {
+      image.hidden = true;
+      image.removeAttribute('src');
+    }
+    if (frame instanceof HTMLIFrameElement) {
+      frame.hidden = true;
+      frame.removeAttribute('src');
+    }
+    dialog.classList.remove('is-zoomed', 'is-image');
+  });
+  body?.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    if (!dialog.classList.contains('is-image')) return;
+    event.preventDefault();
+    applyZoom(zoom + (event.deltaY < 0 ? 0.25 : -0.25));
   }, { passive: false });
 }
 
@@ -14692,6 +14838,7 @@ function initTreasuryFileField(form) {
   const msgLoaded = form.dataset.msgDocLoaded || 'Documento caricato (:size)';
   const msgIdle = form.dataset.msgDocIdle || '';
   const msgChange = form.dataset.msgDocChange || '';
+  const msgPreview = form.dataset.msgDocPreview || '';
   const chooseLabel = pickLabel?.textContent?.trim() || '';
 
   let objectUrl = '';
@@ -14703,7 +14850,7 @@ function initTreasuryFileField(form) {
     }
   };
 
-  const setPreview = (url, isImage = false) => {
+  const setPreview = (url, isImage = false, label = '') => {
     if (!preview) {
       return;
     }
@@ -14715,10 +14862,34 @@ function initTreasuryFileField(form) {
     }
     preview.hidden = false;
     preview.classList.toggle('is-image', isImage);
-    // Images render as <img>; PDFs need the browser viewer inside an iframe.
-    preview.innerHTML = isImage
-      ? '<img src="' + url + '" alt="">'
-      : '<iframe src="' + url + '#toolbar=0" title="PDF" loading="lazy"></iframe>';
+    // A small thumbnail, not a live preview: the click opens the shared document popup, where a
+    // picture zooms and a PDF is read by the browser viewer.
+    preview.innerHTML = '';
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'doc-file-thumb' + (isImage ? ' is-image' : ' is-pdf');
+    trigger.setAttribute('data-doc-preview-url', url);
+    trigger.setAttribute('data-doc-preview-kind', isImage ? 'image' : 'pdf');
+    if (label !== '') {
+      trigger.setAttribute('data-doc-preview-title', label);
+    }
+    if (msgPreview !== '') {
+      trigger.setAttribute('title', msgPreview);
+      trigger.setAttribute('aria-label', msgPreview);
+    }
+    if (isImage) {
+      const thumb = document.createElement('img');
+      thumb.src = url;
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      trigger.appendChild(thumb);
+    } else {
+      const badge = document.createElement('span');
+      badge.className = 'doc-file-thumb-badge';
+      badge.textContent = 'PDF';
+      trigger.appendChild(badge);
+    }
+    preview.appendChild(trigger);
   };
 
   const setUploaded = (name, size, previewUrl, isImage = false) => {
@@ -14740,7 +14911,7 @@ function initTreasuryFileField(form) {
     if (detachInput) {
       detachInput.value = '';
     }
-    setPreview(previewUrl, isImage);
+    setPreview(previewUrl, isImage, name);
   };
 
   const setIdle = () => {

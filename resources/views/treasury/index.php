@@ -1479,7 +1479,14 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
                                             ?>
                                             <div><?= e(__('treasury.withholding_gross')) ?>: <?= e($currency->format((float) ($row['gross_amount'] ?? 0))) ?> · <?= e(__('treasury.withholding_tax_rate', ['rate' => $withholdingRateLabel])) ?>: <?= e($currency->format((float) ($row['withholding_amount'] ?? 0))) ?></div>
                                         <?php endif; ?>
-                                        <?php if (!empty($row['attachment_path'])): ?><div><a href="<?= e(url('/treasury/' . $rowId . '/attachment')) ?>" target="_blank" rel="noopener"><?= e(__('treasury.upload_document')) ?></a></div><?php endif; ?>
+                                        <?php if (!empty($row['attachment_path'])): ?>
+                                            <?php $rowAttachmentIsImage = preg_match('/\.(?:jpe?g|png|webp|gif)$/i', (string) $row['attachment_path']) === 1; ?>
+                                            <div><a href="<?= e(url('/treasury/' . $rowId . '/attachment')) ?>"
+                                                data-doc-preview-url="<?= e(url('/treasury/' . $rowId . '/attachment')) ?>"
+                                                data-doc-preview-kind="<?= $rowAttachmentIsImage ? 'image' : 'pdf' ?>"
+                                                data-doc-preview-title="<?= e(trim((string) ($row['description'] ?? '')) ?: (string) __('treasury.upload_document')) ?>"
+                                                target="_blank" rel="noopener"><?= e(__('treasury.upload_document')) ?></a></div>
+                                        <?php endif; ?>
                                         <?php if (empty($row['member_id']) && empty($row['beneficiary']) && empty($row['invoice_number']) && empty($row['invoice_title']) && $rowBudgetLabel === '' && $rowCategoryLabel === '' && $rowRuntsLabel === '' && empty($row['invoice_date']) && empty($row['attachment_path']) && $documentTypeLabel === ''): ?><?= e(__('treasury.none')) ?><?php endif; ?>
                                     </td>
                                     <td class="<?= $isTransfer ? 'amount-transfer' : 'amount-income' ?>"><?= $isIncome || $isTransfer ? ($isTransfer ? '↔ ' : '') . e($currency->format($amount)) : '—' ?></td>
@@ -1508,6 +1515,11 @@ if ($filterIds !== '' && count($duplicateGroup) > 1):
                                                 'href' => !empty($row['attachment_path']) ? url('/treasury/' . $rowId . '/attachment') : '',
                                                 'target' => '_blank',
                                                 'rel' => 'noopener',
+                                                'attrs' => [
+                                                    'data-doc-preview-url' => !empty($row['attachment_path']) ? url('/treasury/' . $rowId . '/attachment') : '',
+                                                    'data-doc-preview-kind' => preg_match('/\.(?:jpe?g|png|webp|gif)$/i', (string) ($row['attachment_path'] ?? '')) === 1 ? 'image' : 'pdf',
+                                                    'data-doc-preview-title' => trim((string) ($row['description'] ?? '')),
+                                                ],
                                             ],
                                             [
                                                 'icon' => 'copy',

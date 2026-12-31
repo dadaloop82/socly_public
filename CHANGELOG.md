@@ -62,6 +62,16 @@ every 100 patches bump the series, and each bump is published to this rep come o
 
 ### Changed
 
+- **Ogni documento si apre in un'anteprima ingrandibile, e sotto il file ci sono i collegamenti che
+  lo usano**: nella scheda del movimento la «Pezza giustificativa» diventa una riga compatta
+  (miniatura, nome, stato, bottoni a destra) e il clic sul documento — come sul nome del file nel
+  libro mastro, nella scheda del movimento e in Verbali e Documenti — apre un popup dentro la
+  pagina invece di una scheda nuova: le immagini si ingrandiscono con i bottoni −/100%/+ e con
+  Ctrl/⌘ + rotellina, i PDF si leggono con il visualizzatore del browser, e c'è «Apri in una nuova
+  scheda». Sotto ogni file compare in piccolo «Collegato a» con i movimenti, le previsioni, le
+  votazioni o i forum che puntano allo stesso documento: ogni voce è un collegamento alla sua
+  pagina. Il repository degli allegati resta uno solo — Verbali e Documenti: una migrazione collega
+  al proprio archivio i documenti che non avevano ancora un collegamento.
 - **Importazione manuale: l'anteprima si apre dalla lente in fondo alla riga, il movimento si sceglie
   a mano e la conferma dice fattura per fattura a quale movimento è abbinata**: nell'add-on Fatture
   Agenzia delle Entrate il nome del file non è più un collegamento di testo: accanto c'è una lente

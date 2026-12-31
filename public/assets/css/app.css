@@ -15472,32 +15472,96 @@ select.is-remote-choice {
   padding: 0 1.15rem 1.15rem;
   border-top: 1px solid color-mix(in srgb, var(--border, #d0d7de) 80%, transparent);
 }
+/* Attachment thumbnail: a small tile, not a live preview — the click opens the document popup. */
 .doc-file-preview {
-  margin-top: 0.35rem;
-  width: min(100%, 12rem);
-  aspect-ratio: 3 / 4;
+  flex: 0 0 auto;
+  margin-top: 0;
+  width: 3.4rem;
+  height: 4.4rem;
   border: 1px solid color-mix(in srgb, var(--border, #d0d7de) 85%, transparent);
-  border-radius: 0.35rem;
+  border-radius: 0.5rem;
   overflow: hidden;
   background: #f8f9fa;
 }
-.doc-file-preview iframe {
+.doc-file-preview[hidden] {
+  display: none;
+}
+/* Pictures keep the square of the photo instead of the page shape of a PDF. */
+.doc-file-preview.is-image {
+  height: 3.4rem;
+}
+.doc-file-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 100%;
+  padding: 0;
   border: 0;
-  display: block;
+  background: transparent;
+  cursor: zoom-in;
 }
-/* Image attachments: show the photo as-is instead of a page-shaped frame. */
-.doc-file-preview.is-image {
-  aspect-ratio: auto;
-  max-height: 14rem;
-}
-.doc-file-preview.is-image img {
+.doc-file-thumb img {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 14rem;
-  object-fit: contain;
+  height: 100%;
+  object-fit: cover;
+}
+.doc-file-thumb-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--brand-primary-ink, var(--brand-primary, #0D6E66));
+}
+.doc-file-thumb:hover,
+.doc-file-thumb:focus-visible {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--brand-primary) 55%, transparent);
+}
+/* Right-hand column of the attachment row: choose/change and detach, one under the other. */
+.doc-file-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+.doc-file-side .sf-field {
+  margin: 0;
+}
+.doc-file-side .btn {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .doc-file-side {
+    align-items: flex-start;
+    margin-left: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+/* Small print under a file: the elements that reference the same document. */
+.doc-references {
+  margin: 0.1rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--ink, #1a1a1a) 68%, transparent);
+}
+.doc-references[hidden] {
+  display: none;
+}
+.doc-references-label {
+  font-weight: 700;
+  margin-right: 0.3rem;
+}
+.doc-references-link {
+  color: var(--brand-primary-ink, var(--brand-primary, #0D6E66));
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+.doc-references-sep {
+  margin: 0 0.3rem;
+  opacity: 0.5;
 }
 .doc-file-archive-link {
   font-size: 0.82rem;
@@ -17748,6 +17812,94 @@ a.treasury-overview-year-step:focus-visible {
 .treasury-crop-dialog.is-zoomed .treasury-crop-dialog-body img {
   max-width: none;
   max-height: none;
+}
+/* Shared document popup (`partials/doc_preview_dialog`): pictures zoom like the crop popup above,
+   PDFs are read by the browser viewer inside the same frame. */
+.doc-preview-dialog {
+  width: min(1100px, 94vw);
+  max-width: 94vw;
+  height: 90vh;
+  max-height: 90vh;
+  padding: 0;
+  border: 1px solid var(--line, #d7e3df);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.doc-preview-dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.doc-preview-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.doc-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--line, #d7e3df);
+}
+.doc-preview-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
+}
+.doc-preview-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+.doc-preview-tools [hidden] {
+  display: none;
+}
+.doc-preview-body {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0.5rem;
+  overflow: hidden;
+  background: #fff;
+}
+.doc-preview-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+}
+.doc-preview-image[hidden] {
+  display: none;
+}
+.doc-preview-dialog.is-zoomed .doc-preview-body {
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow: auto;
+}
+.doc-preview-dialog.is-zoomed .doc-preview-image {
+  max-width: none;
+  max-height: none;
+}
+.doc-preview-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.doc-preview-frame[hidden] {
+  display: none;
 }
 .tmf-field-anomaly {
   margin-left: 0.3rem;

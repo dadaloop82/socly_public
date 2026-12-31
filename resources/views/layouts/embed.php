@@ -74,6 +74,8 @@ $assocName = (string) ($branding['name'] ?? 'SOCLY');
     <?php endif; ?>
     <?= $content ?>
 </main>
+<?php // Same document popup as the app layout: the treasury form also runs inside add-on dialogs. ?>
+<?= view_partial('partials/doc_preview_dialog') ?>
 <script src="<?= e(asset('js/confirm.js')) ?>?v=<?= e((string) (@filemtime(base_path('public/assets/js/confirm.js')) ?: time())) ?>"></script>
 <script src="<?= e(asset('js/app.js')) ?>?v=<?= e((string) (@filemtime(base_path('public/assets/js/app.js')) ?: time())) ?>"></script>
 </body>

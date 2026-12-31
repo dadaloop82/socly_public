@@ -770,6 +770,7 @@ $showVersionFooter = true;
         </footer>
         <?= view_partial('partials/leave_guard_dialog') ?>
         <?= view_partial('partials/movements_dialog') ?>
+        <?= view_partial('partials/doc_preview_dialog') ?>
     </div>
 </div>
 <?php else: ?>

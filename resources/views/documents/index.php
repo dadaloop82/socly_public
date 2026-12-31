@@ -26,6 +26,7 @@
  * rows.
  *
  * @var list<array> $documents
+ * @var array<int,list<array{section:string,section_label:string,label:string,url:string}>> $document_references
  * @var array{total:int,draft:int,approved:int,expiring:int} $counts
  * @var array{status:string,category:string,expiring:bool} $filters
  * @var list<array{key:string,label:string,builtin:bool}> $categories
@@ -476,6 +477,10 @@ $repoSizeLabel = $repoSize >= 1048576
                                         <?php if ($displaySummary !== ''): ?>
                                             <div class="muted documents-summary"><?= e($displaySummary) ?></div>
                                         <?php endif; ?>
+                                        <?= view_partial('partials/doc_references', [
+                                            'references' => (array) ($document_references[(int) ($doc['id'] ?? 0)] ?? []),
+                                            'references_title' => (string) __('documents.references_title'),
+                                        ]) ?>
                                     </td>
 
                                     <td data-label="<?= e(__('documents.number')) ?>"><?= e($docNumber !== '' ? $docNumber : '—') ?></td>

@@ -452,6 +452,8 @@ final class TreasuryController extends BaseController
             'attachment_name' => (int) ($movement['document_id'] ?? 0) > 0
                 ? (string) (($this->files->fileInfo((int) $movement['document_id']) ?? [])['original_name'] ?? '')
                 : '',
+            // Small print under the attachment: the other elements using the same file.
+            'attachment_references' => $this->attachmentReferences($movement),
             'statement_crops' => $this->files->linkedDocumentsForRefs(
                 'treasury',
                 ['movement:' . (int) $movement['id']],
@@ -1273,6 +1275,28 @@ final class TreasuryController extends BaseController
         header('X-Content-Type-Options: nosniff');
         header('Content-Length: ' . (string) (filesize($path) ?: 0));
         readfile($path);
+    }
+
+    /**
+     * Small clickable references of the movement attachment: where else the same file is used
+     * (another movement, a forecast, a poll…). The movement being edited is not listed.
+     *
+     * @param array<string,mixed> $movement
+     * @return list<array{section:string,section_label:string,label:string,url:string}>
+     */
+    private function attachmentReferences(array $movement): array
+    {
+        $documentId = (int) ($movement['document_id'] ?? 0);
+        if ($documentId < 1) {
+            return [];
+        }
+        $ownUrl = url('/treasury/' . (int) ($movement['id'] ?? 0) . '/edit');
+        $references = $this->files->referenceTargetsFor([$documentId])[$documentId] ?? [];
+
+        return array_values(array_filter(
+            $references,
+            static fn (array $reference): bool => (string) ($reference['url'] ?? '') !== $ownUrl
+        ));
     }
 
     /**

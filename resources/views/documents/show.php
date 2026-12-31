@@ -66,8 +66,13 @@ $languageLabel = $language !== '' ? __('documents.language_' . $language) : '—
         <div><span class="muted"><?= e(__('documents.downloads')) ?></span><br><strong><?= (int) ($document['download_count'] ?? 0) ?></strong></div>
     </div>
     <?php if (!empty($document['file_path'])): ?>
+        <?php $docFileIsImage = preg_match('/\.(?:jpe?g|png|webp|gif)$/i', (string) $document['file_path']) === 1; ?>
         <div class="doc-file-actions">
-            <a class="doc-file-link" href="<?= e(url('/documents/' . $docId . '/file')) ?>" target="_blank" rel="noopener">
+            <a class="doc-file-link" href="<?= e(url('/documents/' . $docId . '/file')) ?>"
+                data-doc-preview-url="<?= e(url('/documents/' . $docId . '/file')) ?>"
+                data-doc-preview-kind="<?= $docFileIsImage ? 'image' : 'pdf' ?>"
+                data-doc-preview-title="<?= e($docTitle) ?>"
+                target="_blank" rel="noopener">
                 <?= row_action_icon_svg('view') ?><span><?= e(__('documents.open_file')) ?></span>
             </a>
             <a class="doc-file-link" href="<?= e(url('/documents/' . $docId . '/download')) ?>">
@@ -255,18 +260,10 @@ $showSummary = !is_array($minutes ?? null) && trim((string) ($document['summary'
 
         <?php if (!empty($repository_links)): ?>
             <div class="doc-links">
-                <span class="doc-hash-label"><?= e(__('documents.repository_links_title')) ?></span>
-                <ul class="documents-repository-links">
-                    <?php foreach ($repository_links as $repoLink): ?>
-                        <li>
-                            <span class="documents-section-badge"><?= e((string) ($repoLink['section_label'] ?? $repoLink['section'] ?? '')) ?></span>
-                            <?php if (trim((string) ($repoLink['context_label'] ?? '')) !== ''): ?>
-                                <span><?= e((string) $repoLink['context_label']) ?></span>
-                            <?php endif; ?>
-                            <span class="muted"><?= e(format_datetime($repoLink['created_at'] ?? null) ?: '') ?></span>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
+                <?= view_partial('partials/doc_references', [
+                    'references' => $repository_links,
+                    'references_title' => (string) __('documents.repository_links_title'),
+                ]) ?>
             </div>
         <?php endif; ?>
 

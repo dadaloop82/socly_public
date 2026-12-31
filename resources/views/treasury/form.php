@@ -291,6 +291,7 @@ if ($forecastProbe !== null && $movementId > 0
       data-msg-doc-loaded="<?= e(__('treasury.document_loaded')) ?>"
       data-msg-doc-idle="<?= e(__('documents.upload_idle')) ?>"
       data-msg-doc-change="<?= e(__('treasury.document_change')) ?>"
+      data-msg-doc-preview="<?= e(__('documents.file_preview_open')) ?>"
       data-similar-url="<?= e(url('/treasury/similar')) ?>"
       data-original-category="<?= e((string) ($movement['category'] ?? '')) ?>"
       data-original-runts-line="<?= e((string) ($movement['runts_line'] ?? '')) ?>"

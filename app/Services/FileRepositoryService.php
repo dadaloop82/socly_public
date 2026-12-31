@@ -447,6 +447,300 @@ final class FileRepositoryService
     }
 
     /**
+     * Clickable references of a document: every place that points to the same file through
+     * `document_links`, resolved into a readable label and the URL of that element. The repository
+     * itself (section `documents`) is not a reference — it is where the file lives.
+     *
+     * @param list<int> $documentIds
+     * @return array<int,list<array{section:string,section_label:string,label:string,url:string}>>
+     */
+    public function referenceTargetsFor(array $documentIds): array
+    {
+        $ids = [];
+        foreach ($documentIds as $documentId) {
+            $documentId = (int) $documentId;
+            if ($documentId > 0) {
+                $ids[$documentId] = $documentId;
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+        $ids = array_values($ids);
+        $rows = [];
+        try {
+            // Batches of 200: the archive page lists thousands of documents but only a few hundred
+            // links, and a single IN list would grow with the page.
+            foreach (array_chunk($ids, 200) as $chunk) {
+                $placeholders = [];
+                $params = [];
+                foreach ($chunk as $position => $documentId) {
+                    $placeholder = ':doc' . $position;
+                    $placeholders[] = $placeholder;
+                    $params[$placeholder] = $documentId;
+                }
+                foreach ($this->db->fetchAll(
+                    'SELECT document_id, section, context_ref FROM document_links
+                      WHERE document_id IN (' . implode(', ', $placeholders) . ')
+                      ORDER BY section ASC, context_ref ASC',
+                    $params
+                ) as $row) {
+                    $rows[] = $row;
+                }
+            }
+        } catch (\Throwable) {
+            return [];
+        }
+        // Collect the ids of the referenced elements, so a label can name them (date, description…).
+        $movementIds = [];
+        $forecastIds = [];
+        $grouped = [];
+        foreach ($rows as $row) {
+            $documentId = (int) ($row['document_id'] ?? 0);
+            $section = $this->normalizeSection((string) ($row['section'] ?? ''));
+            $ref = trim((string) ($row['context_ref'] ?? ''));
+            if ($documentId < 1 || $section === '' || $section === 'documents' || $ref === '') {
+                continue;
+            }
+            $grouped[$documentId][] = ['section' => $section, 'ref' => $ref];
+            $targetId = $this->referenceTargetId($ref);
+            if ($targetId < 1) {
+                continue;
+            }
+            if ($this->isMovementSection($section)) {
+                $movementIds[$targetId] = $targetId;
+            } elseif ($section === 'budget_forecasts') {
+                $forecastIds[$targetId] = $targetId;
+            }
+        }
+        $movements = $this->referenceMovements($movementIds);
+        $forecasts = $this->referenceForecasts($forecastIds);
+
+        $out = [];
+        foreach ($grouped as $documentId => $references) {
+            $targets = [];
+            foreach ($references as $reference) {
+                $section = (string) $reference['section'];
+                $ref = (string) $reference['ref'];
+                $target = $this->referenceTarget(
+                    $section,
+                    $ref,
+                    $this->referenceTargetId($ref),
+                    $movements,
+                    $forecasts
+                );
+                if ($target === null) {
+                    continue;
+                }
+                $key = $this->referenceKey($section, $ref);
+                // A statement excerpt is linked both by the bank-statement add-on and by the
+                // treasury: one single entry per element, the treasury label reads better.
+                if (!isset($targets[$key]) || $section === 'treasury') {
+                    $targets[$key] = $target;
+                }
+            }
+            if ($targets !== []) {
+                $out[(int) $documentId] = array_values($targets);
+            }
+        }
+
+        return $out;
+    }
+
+    /** Numeric id at the end of a context reference (`movement:42`, `poll:7`, `minutes` → 0). */
+    private function referenceTargetId(string $ref): int
+    {
+        if (preg_match('/:(\d+)$/', $ref, $match) !== 1) {
+            return 0;
+        }
+
+        return (int) $match[1];
+    }
+
+    /**
+     * Identity of the referenced element, independent of the section that wrote the link: the
+     * bank-statement add-on and the treasury both write `movement:<id>` for the same movement.
+     */
+    private function referenceKey(string $section, string $ref): string
+    {
+        $targetId = $this->referenceTargetId($ref);
+        if ($targetId > 0) {
+            if ($this->isMovementSection($section)) {
+                return 'movement:' . $targetId;
+            }
+            return match ($section) {
+                'budget_forecasts' => 'forecast:' . $targetId,
+                'internal_forum' => 'forum:' . $targetId,
+                'board_voting' => 'poll:' . $targetId,
+                'members' => 'member:' . $targetId,
+                default => $section . '|' . $ref,
+            };
+        }
+
+        return $section . '|' . $ref;
+    }
+
+    /** Sections whose context reference points to a cash-book movement. */
+    private function isMovementSection(string $section): bool
+    {
+        return in_array($section, [
+            'treasury',
+            'bank_statement_import',
+            'agenzia_entrate_invoices',
+            'amazon_orders_reconciliation',
+        ], true);
+    }
+
+    /**
+     * @param array<int,int> $ids
+     * @return array<int,array<string,mixed>>
+     */
+    private function referenceMovements(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $out = [];
+        try {
+            foreach (array_chunk(array_values(array_map('intval', $ids)), 200) as $chunk) {
+                $rows = $this->db->fetchAll(
+                    'SELECT id, movement_date, description FROM treasury_movements
+                      WHERE id IN (' . implode(', ', $chunk) . ')'
+                );
+                foreach ($rows as $row) {
+                    $out[(int) ($row['id'] ?? 0)] = $row;
+                }
+            }
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<int,int> $ids
+     * @return array<int,array<string,mixed>>
+     */
+    private function referenceForecasts(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $out = [];
+        try {
+            foreach (array_chunk(array_values(array_map('intval', $ids)), 200) as $chunk) {
+                $rows = $this->db->fetchAll(
+                    'SELECT id, budget_id, title FROM budget_forecasts
+                      WHERE id IN (' . implode(', ', $chunk) . ')'
+                );
+                foreach ($rows as $row) {
+                    $out[(int) ($row['id'] ?? 0)] = $row;
+                }
+            }
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return $out;
+    }
+    /**
+     * Readable label + clickable URL of one reference (`document_links` row).
+     *
+     * @param array<int,array<string,mixed>> $movements
+     * @param array<int,array<string,mixed>> $forecasts
+     * @return array{section:string,section_label:string,label:string,url:string}|null
+     */
+    private function referenceTarget(string $section, string $ref, int $targetId, array $movements, array $forecasts): ?array
+    {
+        $sectionLabel = $this->sectionLabel($section);
+        if ($targetId > 0 && $this->isMovementSection($section)) {
+            $movement = $movements[$targetId] ?? null;
+            if ($movement === null) {
+                return null;
+            }
+            $parts = [(string) __('documents.reference_movement', ['id' => (string) $targetId])];
+            $date = trim((string) ($movement['movement_date'] ?? ''));
+            if ($date !== '') {
+                $parts[] = format_date($date) ?: $date;
+            }
+            $label = implode(' · ', $parts);
+            $description = trim((string) ($movement['description'] ?? ''));
+            if ($description !== '') {
+                $label .= ' — ' . $description;
+            }
+            if ($section !== 'treasury') {
+                $label = $sectionLabel . ' · ' . $label;
+            }
+            $canOpen = component_enabled('treasury') && can('treasury.manage');
+
+            return [
+                'section' => $section,
+                'section_label' => $sectionLabel,
+                'label' => $label,
+                'url' => $canOpen ? url('/treasury/' . $targetId . '/edit') : '',
+            ];
+        }
+        if ($targetId > 0 && $section === 'budget_forecasts') {
+            $forecast = $forecasts[$targetId] ?? null;
+            if ($forecast === null) {
+                return null;
+            }
+            $label = (string) __('documents.reference_forecast', ['id' => (string) $targetId]);
+            $title = trim((string) ($forecast['title'] ?? ''));
+            if ($title !== '') {
+                $label .= ' — ' . $title;
+            }
+            $budgetId = (int) ($forecast['budget_id'] ?? 0);
+            $canOpen = $budgetId > 0 && component_enabled('treasury') && can('treasury.view');
+
+            return [
+                'section' => $section,
+                'section_label' => $sectionLabel,
+                'label' => $label,
+                'url' => $canOpen ? url('/budgets/' . $budgetId) : '',
+            ];
+        }
+        if ($targetId > 0 && $section === 'internal_forum') {
+            $canOpen = addon_active('internal_forum') && can('members.manage');
+
+            return [
+                'section' => $section,
+                'section_label' => $sectionLabel,
+                'label' => (string) __('documents.reference_forum', ['id' => (string) $targetId]),
+                'url' => $canOpen ? url('/internal-forum/' . $targetId) : '',
+            ];
+        }
+        if ($targetId > 0 && $section === 'board_voting') {
+            $canOpen = addon_active('board_voting') && can('documents.manage');
+
+            return [
+                'section' => $section,
+                'section_label' => $sectionLabel,
+                'label' => (string) __('documents.reference_poll', ['id' => (string) $targetId]),
+                'url' => $canOpen ? url('/board-voting/' . $targetId . '/wizard/info') : '',
+            ];
+        }
+        if ($targetId > 0 && $section === 'members') {
+            $canOpen = component_enabled('members') && can('members.view');
+
+            return [
+                'section' => $section,
+                'section_label' => $sectionLabel,
+                'label' => (string) __('documents.reference_member', ['id' => (string) $targetId]),
+                'url' => $canOpen ? url('/members/' . $targetId) : '',
+            ];
+        }
+        // Unknown section: keep a readable trace instead of dropping the link silently.
+        return [
+            'section' => $section,
+            'section_label' => $sectionLabel,
+            'label' => $sectionLabel . ' · ' . $ref,
+            'url' => '',
+        ];
+    }
+
+    /**
      * Validate a document chosen through the “already uploaded file” picker.
      * When a section is given, the document must belong to it (origin or link).
      *

@@ -56,9 +56,15 @@ final class DocumentsController extends BaseController
         foreach ($this->files->sections() as $sectionKey) {
             $sections[$sectionKey] = $this->files->sectionLabel($sectionKey);
         }
+        $documents = $this->documents->all(5000, $query, $filters);
         $this->render('documents/index', [
             'title' => __('documents.title'),
-            'documents' => $this->documents->all(5000, $query, $filters),
+            'documents' => $documents,
+            // Small print under each file: the elements that reference it, as clickable links.
+            'document_references' => $this->files->referenceTargetsFor(array_map(
+                static fn (array $row): int => (int) ($row['id'] ?? 0),
+                $documents
+            )),
             'counts' => $this->documents->counts(),
             'minutes_overview' => $this->minutesOverviewWithWizard(),
             'filters' => $filters,
@@ -268,18 +274,8 @@ final class DocumentsController extends BaseController
         }
         $repoId = (int) ($doc['id'] ?? 0);
         $signed = $this->files->signedUrl($repoId, 900);
-        // “Referenze da altre sezioni”: readable labels instead of the raw section/ref codes.
-        $repositoryLinks = [];
-        foreach ($this->files->linksFor($repoId) as $link) {
-            $section = (string) ($link['section'] ?? '');
-            $ref = trim((string) ($link['context_ref'] ?? ''));
-            $repositoryLinks[] = [
-                'section' => $section,
-                'section_label' => $this->files->sectionLabel($section),
-                'context_label' => $this->contextRefLabel($section, $ref),
-                'created_at' => (string) ($link['created_at'] ?? ''),
-            ];
-        }
+        // “Referenze da altre sezioni”: readable, clickable labels instead of the raw section/ref codes.
+        $repositoryLinks = $this->files->referenceTargetsFor([$repoId])[$repoId] ?? [];
         $this->render('documents/show', [
             'title' => (string) ($doc['title'] ?? __('documents.title')),
             'document' => $doc,
@@ -291,17 +287,6 @@ final class DocumentsController extends BaseController
         ]);
     }
 
-    /** Human label of a repository context (“minutes” → “Verbale”, “treasury_bank” → “Banca”). */
-    private function contextRefLabel(string $section, string $ref): string
-    {
-        if ($ref === '') {
-            return '';
-        }
-        $key = 'documents.source_' . preg_replace('/[^a-z0-9_]/', '_', strtolower($ref));
-        $label = (string) __($key);
-
-        return $label !== $key ? $label : ucfirst(str_replace('_', ' ', $ref));
-    }
 
     public function update(Request $request, string $id): void
     {

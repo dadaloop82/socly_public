@@ -838,43 +838,56 @@ foreach (\Socly\Services\TreasuryService::WITHHOLDING_KINDS as $withholdingKindS
         <p class="section-lede treasury-attach-lede"><?= e(__('treasury.attachment_lede')) ?></p>
             <div class="doc-file-field<?= $fileReady ? ' is-uploaded' : '' ?>" data-treasury-doc-field>
                 <div class="doc-file-row">
-                    <?= field('file', [
-                        'label' => (string) __('treasury.upload_document'),
-                        'name' => 'invoice_pdf',
-                        'button_label' => $fileReady ? (string) __('treasury.document_change') : (string) __('treasury.document_choose'),
-                        'accept' => 'application/pdf,image/jpeg,image/png,image/webp',
-                        'as_button' => true,
-                        'button_class' => 'btn btn-ghost file-btn sf-field__file-btn',
-                        'attrs' => ['data-treasury-doc-input' => true],
-                        'pick_label_attrs' => ['data-treasury-doc-pick-label' => true],
-                    ]) ?>
+                    <div class="doc-file-preview<?= $attachmentIsImage ? ' is-image' : '' ?>" data-treasury-doc-preview <?= ($fileReady && $attachmentPreviewUrl !== '') ? '' : 'hidden' ?>>
+                        <?php if ($fileReady && $attachmentPreviewUrl !== ''): ?>
+                            <button type="button" class="doc-file-thumb<?= $attachmentIsImage ? ' is-image' : ' is-pdf' ?>"
+                                data-doc-preview-url="<?= e($attachmentPreviewUrl) ?>"
+                                data-doc-preview-title="<?= e($attachmentName) ?>"
+                                data-doc-preview-kind="<?= $attachmentIsImage ? 'image' : 'pdf' ?>"
+                                title="<?= e(__('documents.file_preview_open')) ?>"
+                                aria-label="<?= e(__('documents.file_preview_open')) ?>">
+                                <?php if ($attachmentIsImage): ?>
+                                    <img src="<?= e($attachmentPreviewUrl) ?>" alt="" loading="lazy">
+                                <?php else: ?>
+                                    <span class="doc-file-thumb-badge" aria-hidden="true">PDF</span>
+                                <?php endif; ?>
+                            </button>
+                        <?php endif; ?>
+                    </div>
                     <div class="doc-file-meta">
                         <strong class="doc-file-name" data-treasury-doc-name <?= $attachmentName === '' ? 'hidden' : '' ?>><?= e($attachmentName) ?></strong>
                         <span class="doc-file-status muted" data-treasury-doc-status>
                             <?= e($fileReady ? __('treasury.document_attached') : __('documents.upload_idle')) ?>
                         </span>
-                        <div class="doc-file-preview<?= $attachmentIsImage ? ' is-image' : '' ?>" data-treasury-doc-preview <?= ($fileReady && $attachmentPreviewUrl !== '') ? '' : 'hidden' ?>>
-                            <?php if ($fileReady && $attachmentPreviewUrl !== ''): ?>
-                                <?php if ($attachmentIsImage): ?>
-                                    <img src="<?= e($attachmentPreviewUrl) ?>" alt="<?= e(__('treasury.upload_document')) ?>" loading="lazy">
-                                <?php else: ?>
-                                    <iframe src="<?= e($attachmentPreviewUrl) ?>#toolbar=0" title="<?= e(__('treasury.upload_document')) ?>" loading="lazy"></iframe>
-                                <?php endif; ?>
-                            <?php endif; ?>
-                        </div>
-                        <span class="doc-file-hint muted"><?= e(__('documents.upload_hint', ['max' => upload_max_mb()])) ?></span>
+                        <?= view_partial('partials/doc_references', [
+                            'references' => is_array($attachment_references ?? null) ? $attachment_references : [],
+                            'references_title' => (string) __('documents.references_also'),
+                        ]) ?>
                         <?php if ($documentEditUrl !== ''): ?>
-                            <a class="doc-file-archive-link" href="<?= e($documentEditUrl) ?>" target="_blank" rel="noopener"><?= e(__('treasury.document_in_archive')) ?></a>
+                            <a class="doc-file-archive-link" href="<?= e($documentEditUrl) ?>"><?= e(__('treasury.document_in_archive')) ?></a>
+                        <?php endif; ?>
+                        <span class="doc-file-hint muted"><?= e(__('documents.upload_hint', ['max' => upload_max_mb()])) ?></span>
+                    </div>
+                    <div class="doc-file-side">
+                        <?= field('file', [
+                            'label' => '',
+                            'name' => 'invoice_pdf',
+                            'button_label' => $fileReady ? (string) __('treasury.document_change') : (string) __('treasury.document_choose'),
+                            'accept' => 'application/pdf,image/jpeg,image/png,image/webp',
+                            'as_button' => true,
+                            'button_class' => 'btn btn-ghost btn-sm file-btn sf-field__file-btn',
+                            'attrs' => ['data-treasury-doc-input' => true],
+                            'pick_label_attrs' => ['data-treasury-doc-pick-label' => true],
+                        ]) ?>
+                        <?php if ($fileReady || !empty($values['attachment_path'])): ?>
+                            <button type="button" class="btn btn-ghost btn-sm" data-treasury-doc-detach><?= e(__('treasury.document_detach')) ?></button>
+                            <?= field('hidden', [
+                                'name' => 'detach_invoice_pdf',
+                                'value' => '',
+                                'attrs' => ['data-treasury-doc-detach-input' => true],
+                            ]) ?>
                         <?php endif; ?>
                     </div>
-                    <?php if ($fileReady || !empty($values['attachment_path'])): ?>
-                        <button type="button" class="btn btn-ghost btn-sm" data-treasury-doc-detach><?= e(__('treasury.document_detach')) ?></button>
-                        <?= field('hidden', [
-                            'name' => 'detach_invoice_pdf',
-                            'value' => '',
-                            'attrs' => ['data-treasury-doc-detach-input' => true],
-                        ]) ?>
-                    <?php endif; ?>
                 </div>
             </div>
             <?php
